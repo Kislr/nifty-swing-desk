@@ -95,6 +95,11 @@ details.note>summary .verdict{color:var(--fg-2);flex:1 1 220px;min-width:0}
 details.note>summary .chev{margin-left:auto;color:var(--fg-3);font-size:11px;transition:transform .15s} details.note[open]>summary .chev{transform:rotate(180deg)}
 details.note>.body{padding:0 10px 10px}
 @media (max-width:560px){details.card>summary h2{flex-wrap:wrap;gap:4px 10px} details.card>summary h2 .sub{flex:1 1 100%;order:3}}
+/* A fold button on every other card (1 Dec 2026, owner): app.js adds it to the title; open on every load, nothing is remembered. */
+.fold{flex:none;margin-left:auto;display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--fg-3);font-size:12px;line-height:1;cursor:pointer}
+.fold.tight{margin-left:0} .fold:hover{background:var(--surface-2);color:var(--fg)} .fold:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.fold span{display:block;transition:transform .15s;transform:rotate(180deg)} .card.folded .fold span{transform:none}
+.card.folded>:not(h2){display:none!important} .card.folded>h2{margin-bottom:0} .grid>.card.folded{align-self:start}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline}
 .kv dt{color:var(--fg-3);font-size:12.5px} .kv dd{margin:0;font-weight:600}
 .stat{display:flex;flex-direction:column;gap:2px}
@@ -212,6 +217,7 @@ h1 .help{vertical-align:3px;margin-left:4px}
 /* Results drift card (drift.js) */
 .drift-season{margin:14px 0 6px;font-size:13px}
 .drift-tbl tr.star td{background:var(--up-soft)} .drift-tbl tr.star .sym{font-weight:700}
+.tag.buy{background:var(--accent);color:var(--accent-fg);margin-left:6px;white-space:nowrap;cursor:help}
 .tag.star{background:var(--up);color:var(--surface);font-weight:700} .tag.fwd{background:var(--accent-soft);color:var(--accent)} .tag.open{background:var(--warn-soft);color:var(--warn)}
 #driftBody code{font-family:var(--font-num);font-size:12px}
 </style>
@@ -333,6 +339,12 @@ h1 .help{vertical-align:3px;margin-left:4px}
     </div>
   </section>
 
+  <!-- Results drift (21 Nov 2026). Since 1 Dec 2026 (owner): above the manual snapshot, and open when the page loads; the summary still folds it. -->
+  <details class="card" id="driftCard" open hidden>
+    <summary><h2>Results drift <button type="button" class="help" data-help="drift">?</button> <span class="sub" id="driftSub"></span><span class="chev" aria-hidden="true">&#9660;</span></h2></summary>
+    <div id="driftBody"></div>
+  </details>
+
   <section class="card" id="importCard">
     <h2>Manual snapshot <button type="button" class="help" data-help="import">?</button> <span class="sub">normally the daily job does this; use it if the job fails or for an intraday check</span></h2>
     <div class="grid">
@@ -354,11 +366,6 @@ h1 .help{vertical-align:3px;margin-left:4px}
       <div class="snaplist" id="snaplist"></div>
     </div>
   </section>
-
-  <details class="card" id="driftCard" hidden>
-    <summary><h2>Results drift <button type="button" class="help" data-help="drift">?</button> <span class="sub" id="driftSub"></span><span class="chev" aria-hidden="true">&#9660;</span></h2></summary>
-    <div id="driftBody"></div>
-  </details>
 
   <details class="card" id="backtestCard">
     <summary><h2>What the rules have earned <button type="button" class="help" data-help="backtest">?</button> <span class="sub">walk-forward backtests on ten years, Jun 2017 &rarr; Nov 2026, point-in-time NIFTY 500 members, costs included &middot; four findings, tap one to read it</span><span class="chev" aria-hidden="true">&#9660;</span></h2></summary>
