@@ -1,9 +1,9 @@
 {
-  "asOf": "2026-11-28",
+  "asOf": "2026-12-01",
   "source": "Yahoo Finance chart API (adjusted closes)",
   "index": "^RUT",
-  "symbols": 3134,
-  "missing": 18,
+  "symbols": 3132,
+  "missing": 20,
   "errors": 0,
   "years": [
     "2014",
@@ -20,10 +20,11 @@
     "2025",
     "2026"
   ],
-  "lastDate": "2026-11-27",
+  "lastDate": "2026-11-30",
   "missingList": [
     "NATH",
     "RAMP",
+    "MGPI",
     "BZH",
     "CBZ",
     "CCO",
@@ -36,6 +37,7 @@
     "ATKR",
     "INM",
     "ACA",
+    "BEATW",
     "BWMN",
     "SWAGW",
     "KVUE",
