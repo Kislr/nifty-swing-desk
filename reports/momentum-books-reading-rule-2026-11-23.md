@@ -136,3 +136,25 @@ How that is applied at the reading, so that it is mechanical up to the point whe
 - An "ahead" by the rule opens the call; **whether that rupee margin is tangible is the owner's judgement on the day.** No rupee figure was fixed on 23 Nov. If one is wanted in advance it can be added to this file at any time before the reading — after it, not.
 - The history table stays beside the reading: an "ahead" came up in 36% of past half years on rules that are level with the fund. The owner has seen it and kept (i).
 - A "level" or "behind" needs no judgement: the fund stays the holding.
+
+## Addendum, 1 Dec 2026 — the history table re-run on the history as it now stands
+
+Not an edit: the rule, the numbers and the owner's decisions above stand as written. The 105 readings of `reports/momentum-books-history-2026-11-23.md` were made before the trade-for-trade bars were loaded (53,793 on 23 Nov, the series of every member's bar on 25 Nov). Re-run on 1 Dec with `node scripts/paper-books.mjs --history --write` → `reports/momentum-books-history-2026-12-01.md`. Same 105 anchors, same rule, the books at close fills as they are live.
+
+| | 23 Nov | 1 Dec |
+|---|---|---|
+| ahead / level / behind, all 105 | 38 / 9 / 58 | **42 / 6 / 57** |
+| the same, 15 non-overlapping | 6 / 1 / 8 | 6 / 2 / 7 |
+| clearly better on drawdown | 43 | 41 |
+| median G | −1.1 pts | −0.5 pts |
+| after an "ahead": the next reading's G above zero | 12 of 38 | 14 of 42 |
+
+Ten of the 105 verdicts changed. Four of them are the whole of the move towards "ahead", and they are large: the anchors of 2 Dec 2020, 8 Jun, 7 Jul and 6 Aug 2021 went from G −6.8, −4.6, +0.9 and −1.8 points to **+13.1, +17.6, +25.7 and +28.2**.
+
+**Why, read from book 1 of each of those four anchors** (`paperBook.t2t`, the measure the 25 Nov line added to this rule): the share of the book's profit that came from trades held through a trade-for-trade day is **30%, 78%, 72% and 117%**. The names are ADANIENSOL and ATGL (both sold on 18 Jun 2021 with the share at its lower band), TTML (held while it closed at its upper band from 10 Dec 2021; its sale on 18 Jan 2022 was at the lower band), TRIDENT and JSWENERGY. These are bars the 23 Nov table could not see, and at close fills the books buy and sell on days a real order would not have been filled — A22's case. Only book 1 of each anchor was opened; the median book was not.
+
+What follows, and what does not:
+
+- The sentence under "The owner's decisions" — an "ahead" came up in 36% of past half years — now reads **40%** on the history as it stands, and the four readings that make the difference are ones the 25 Nov line would have reported with their trade-for-trade share, three of them far above a third. The past frequency of an "ahead" is, if anything, a little more flattering to the books than it was; an "ahead" in June 2027 is no stronger evidence than it was on 23 Nov.
+- Nothing about the live books changes. Their trade-for-trade share is printed with every digest and stands at 0 on 30 Nov (eleven books started).
+- The report's first line now prints `"bandFill":"off"` — what the books use. The 23 Nov script printed the engine's defaults there, which since 25 Nov would have said `both`; the books never ran with it (`M.paperBook` sets it off whatever it is given).
