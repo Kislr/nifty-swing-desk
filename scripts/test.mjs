@@ -733,5 +733,21 @@ for (const [script, prefix] of [['backtest-momentum.mjs', 'momentum-']]) { const
     assert(stop.status === 2 && /needs the series of the bars/.test(stop.stderr) && go.status === 0 && mdf && /## Fill rule at the band \(A22\)/.test(txt) && /Series on record for \*\*0 of \d+\*\* days/.test(txt) && /sales not made on the day they fell due: \*\*0\*\*/.test(txt),
       'backtest-momentum --set bandFill=both: asked for by name it refuses a store without the series, runs with --allow-partial-series, and the report says how many days the rule could act on' + (go.status ? '\n' + String(go.stderr).split('\n').slice(0, 6).join('\n') : '')); } }
 
+// 18. Results drift card, the owner's "buy if you can" tag (1 Dec 2026): the first five sessions of an open trade, no low at the stop,
+//     and a last close above the stop and at most 3% over the rule's entry. drift.js works it out in the browser; the rule is read here.
+{ const DR = require(path.join(ROOT, 'drift.js')); const dates = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7']; const T = (sym, entryDate, o) => Object.assign({ sym, R: 'r-' + sym, entryDate, entry: 100, stop: 92, open: true }, o || {});
+  const D = { seasons: [{ trades: [T('NEW', 'd7'), T('FOUR', 'd3'), T('FIVE', 'd2'), T('RAN', 'd5'), T('EDGE', 'd5'), T('STOPPED', 'd4'), T('UNDER', 'd6'), T('SHUT', 'd6', { open: false }), T('GAP', 'd5'), T('OLD', 'd0')] }, { trades: [T('LATER', 'd6')] }] };
+  const px = { NEW: 101, FOUR: 99, FIVE: 100, RAN: 103.5, EDGE: 103, STOPPED: 100, UNDER: 92, SHUT: 100, GAP: 100, OLD: 100, LATER: 95 };
+  const rows = d => { const o = {}; for (const [s, c] of Object.entries(px)) o[s] = { low: c - 1, ltp: c }; if (d === 'd5') o.STOPPED = { low: 91.5, ltp: 99 }; if (d === 'd6') delete o.GAP; return o; };
+  const f = DR.freshTrades(D, dates, rows); const keys = Object.keys(f).sort().join();
+  assert(DR.FRESH.sessions === 5 && DR.FRESH.above === 0.03 && keys === 'EDGE|r-EDGE,FOUR|r-FOUR,LATER|r-LATER,NEW|r-NEW',
+    `drift tag: carried by an open trade in its first five sessions with the last close above the stop and at most 3% over the entry, in any season — and by nothing else (${keys})`);
+  assert(f['NEW|r-NEW'].bar === 0 && f['FOUR|r-FOUR'].bar === 4 && !f['FIVE|r-FIVE'] && f['EDGE|r-EDGE'].over === 3 && !f['RAN|r-RAN'] && f['LATER|r-LATER'].over === -5 && f['LATER|r-LATER'].close === 95,
+    'drift tag: the entry day is session 1 and the fifth session is the last; exactly 3% over the entry still counts and 3.5% does not; a close under the entry counts while it is above the stop');
+  assert(!f['STOPPED|r-STOPPED'] && !f['UNDER|r-UNDER'] && !f['SHUT|r-SHUT'] && !f['GAP|r-GAP'] && !f['OLD|r-OLD'],
+    'drift tag: not on a trade whose low has touched the stop since the entry, whose last close is at the stop, that the list has closed, that has a session without a row, or whose entry day is not on file');
+  assert(Object.keys(DR.freshTrades(D, dates, rows, { sessions: 1 })).join() === 'NEW|r-NEW' && Object.keys(DR.freshTrades(D, [], rows)).length === 0 && Object.keys(DR.freshTrades(D, dates, () => null)).length === 0,
+    'drift tag: with a one-session window only the entry day carries it; no dates or no snapshots, no tag'); }
+
 console.log('\n' + E.digest(res, E.DEFAULTS).split('\n').slice(0, 6).join('\n'));
 if (fails) { console.error(`\n${fails} test(s) failed`); process.exit(1); } else console.log('\nall tests passed');

@@ -56,7 +56,8 @@ const HELP = {
     use: 'Before trusting any list above, read here whether its rule would have made money in the past and how it compared with simply holding an index fund. Most did not beat the fund, which is why most of this page is labelled “watch” or “paper”.' },
   drift: { title: 'Results drift',
     what: 'Stocks that jumped on unusually heavy trading on the day their quarterly results came out, and what would have happened had you bought the next morning and held for about a month. “Drift” is the idea that good news keeps nudging a price upward for weeks.',
-    use: 'Lets you watch the idea play out with no money on it. Rows marked ★ are “showing promise”: up by at least the amount risked, and ahead of the market over the same days. Some rows are always starred — about a quarter were over ten years of history — so a star is a description, not a signal to buy. The rule was fixed on 21 Nov 2026 and is only read after each results season.' },
+    use: 'Lets you watch the idea play out with no money on it. Rows marked ★ are “showing promise”: up by at least the amount risked, and ahead of the market over the same days. Some rows are always starred — about a quarter were over ten years of history — so a star is a description, not a signal to buy. The rule was fixed on 21 Nov 2026 and is only read after each results season.',
+    more: 'A row tagged “buy if you can” is a trade the rule opened within the last five trading days whose price is still above its stop and no more than 3% above the price the rule paid. The owner of this desk asked for that marker for his own use. The ten-year test bought on the morning after the results, so buying later is not what was tested, and the tag is not advice.' },
 };
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
