@@ -35,6 +35,10 @@ on:
         description: 'Force: re-save today even if unchanged and send the Telegram digest (use to test alerts)'
         type: boolean
         default: false
+      topup:
+        description: 'Results top-up only: ask NSE for the results filed since the last saved window and re-run the Results drift list. No snapshot, no digest.'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -69,14 +73,14 @@ jobs:
           node-version: '24'
       - name: Fetch NSE data and compute signals
         id: fetch
-        if: steps.gate.outputs.run == 'true'
+        if: steps.gate.outputs.run == 'true' && github.event.inputs.topup != 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: node scripts/fetch.mjs ${{ github.event.inputs.force == 'true' && '--force' || '' }}
       # pull --rebase first: if something was merged to main while this run was fetching, the push would otherwise be rejected and the run's data lost
       - name: Commit snapshot
-        if: steps.gate.outputs.run == 'true'
+        if: steps.gate.outputs.run == 'true' && github.event.inputs.topup != 'true'
         run: |
           git config user.name "swing-desk-bot"
           git config user.email "swing-desk-bot@users.noreply.github.com"
@@ -89,12 +93,15 @@ jobs:
       # was), then the trade list is re-run on today's bars either way (backtest-pead.mjs --card, no network) and data/results is pushed
       # as a commit of its own. Whether NSE's filings lists answer a GitHub runner was not known when this was written; if the warning
       # appears every evening, the top-up stays a home run (BACKFILL.md, "Results dates — the top-up") and the site's card says how far
-      # the list has been read.
+      # the list has been read. "Run workflow" with *Results top-up only* ticked runs this step by itself — no snapshot, no digest: the way
+      # to see on any day whether NSE answers the runner, and to catch the list up by hand.
       - name: Results dates top-up and the Results drift list
-        if: steps.gate.outputs.run == 'true' && steps.fetch.outputs.saved != ''
+        if: steps.gate.outputs.run == 'true' && (steps.fetch.outputs.saved != '' || github.event.inputs.topup == 'true')
         continue-on-error: true
         timeout-minutes: 4
         run: |
+          git config user.name "swing-desk-bot"
+          git config user.email "swing-desk-bot@users.noreply.github.com"
           node scripts/results-dates.mjs --tail || echo "::warning::Results-dates top-up stopped with an error; the trade list is re-run on the events already on file."
           node scripts/backtest-pead.mjs --card
           git add data/results
