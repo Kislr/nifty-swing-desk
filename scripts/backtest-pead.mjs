@@ -5,6 +5,7 @@
  *   node scripts/backtest-pead.mjs --from 2019-01-01 --to 2026-12-31
  *   node scripts/backtest-pead.mjs --no-members          # every name with bars, membership ignored (survivorship-biased control)
  *   node scripts/backtest-pead.mjs --events file --hist dir --out dir   # the test harness
+ *   node scripts/backtest-pead.mjs --card                # the daily job (2 Dec 2026): the same run, but only data/results/drift.json is written
  *
  * Event → reaction day R: the timestamp's own day if it is a trading day and the time is before 15:30, else the next trading day
  * (after-close filings, weekends, holidays, and board-meeting dates that carry no time). Reaction: ret_R = close[R]/close[R−1] − 1,
@@ -169,7 +170,22 @@ if (isMain) {
   let MEM = null; if (!flag('no-members')) { const mf = arg('members', path.join(ROOT, 'data', 'membership', 'members.json')); MEM = JSON.parse(await fs.readFile(mf, 'utf8').catch(() => 'null')); if (!MEM) console.warn('no membership list; running on every name with bars'); }
   console.log(`history: ${N} days, ${Object.keys(bars.sym).length} symbols, ${bars.dates[0]} → ${bars.dates[N - 1]}${bars.adjusted ? `; corporate actions ${bars.adjusted.events} events` : ''}; events file ${eventsDoc.built || '?'} with ${Object.values(eventsDoc.symbols || {}).reduce((n, l) => n + l.length, 0)} events on ${Object.keys(eventsDoc.symbols || {}).length} symbols${MEM ? '; point-in-time NIFTY 500 membership on' : ''}`);
   const S = study(bars, eventsDoc, { members: MEM, custom, from: arg('from'), to: arg('to') });
-  const stamp = new Date().toISOString().slice(0, 10) + (bars.adjusted && bars.adjusted.events ? '-adjusted' : '') + (MEM ? '-members' : ''); const OUT = arg('out', path.join(ROOT, 'reports')); await fs.mkdir(OUT, { recursive: true });
+  const stamp = new Date().toISOString().slice(0, 10) + (bars.adjusted && bars.adjusted.events ? '-adjusted' : '') + (MEM ? '-members' : ''); const OUT = arg('out', path.join(ROOT, 'reports')); const CARD = flag('card');
+  // The site's Results drift card reads data/results/drift.json. `events` says how far the results list it was built from reaches, so the
+  // card can tell a list with no new result from a list that has not been read (2 Dec 2026).
+  const DP = arg('drift', path.join(ROOT, 'data', 'results', 'drift.json'));
+  const cardDoc = (D, report, extra) => { const pr = S.rows.primary.stats, ds = S.rows.desk.stats; return Object.assign({ asOf: bars.dates[N - 1], report, events: { built: eventsDoc.built || null, to: eventsDoc.to || null }, verdict: S.verdict,
+    primary: { n: pr.n, expectancy: pr.expectancy, meanExcess: pr.meanExcess, maxYearShare: pr.maxYearShare, openAtEnd: (pr.byReason || {})['end of data'] || 0 }, desk: { n: ds.n, expectancy: ds.expectancy, meanExcess: ds.meanExcess } }, extra || {}, D); };
+  if (CARD) {
+    // The daily job's re-run (owner, 1 Dec 2026: the "buy if you can" tag is only as new as the trade list). The same study on the same
+    // files, and the card's copy of it is the only thing written: no dated report — the job commits data/, not reports/ — so `report`
+    // goes on naming the last report on file and `reportAsOf` the close it was written at. Not for a windowed or membership-free run.
+    if (arg('out') || arg('to') || arg('from') || !MEM) { console.error('--card writes the site\'s copy of the full run: not with --out, --from, --to or --no-members'); process.exit(2); }
+    const old = JSON.parse(await fs.readFile(DP, 'utf8').catch(() => 'null')) || {}; const D = driftReading(S.rows.primary.trades, S.rows.desk.trades);
+    await fs.mkdir(path.dirname(DP), { recursive: true }); await fs.writeFile(DP, JSON.stringify(cardDoc(D, old.report || null, { reportAsOf: old.reportAsOf || (old.report ? old.asOf : null) || null, by: 'daily job' }), null, 1));
+    const open = D.seasons.flatMap(x => x.trades).filter(t => t.open); const newest = D.seasons.flatMap(x => x.trades).reduce((p, t) => (t.entryDate > p ? t.entryDate : p), '');
+    console.log(`wrote ${path.relative(ROOT, DP)}: data to ${bars.dates[N - 1]}, results list to ${eventsDoc.to || '?'}; ${D.seasons.reduce((n, x) => n + x.trades.length, 0)} trades shown, ${open.length} open, newest entry ${newest || 'none'}; ${D.forward.n} forward`); process.exit(0); }
+  await fs.mkdir(OUT, { recursive: true });
   const f = (x, d = 2) => x == null ? '—' : Number(x).toFixed(d); const row = (name, st) => st.n ? `| ${name} | ${st.n} | ${st.expectancy >= 0 ? '+' : ''}${f(st.expectancy, 3)}R | ${f(st.profitFactor)} | ${Math.round(st.winRate * 100)}% | ${st.meanRet >= 0 ? '+' : ''}${f(st.meanRet)}% | ${st.meanExcess == null ? '—' : (st.meanExcess >= 0 ? '+' : '') + f(st.meanExcess) + '%'} | ${f(st.tStat)} | ${f(st.drawdownR, 1)}R | ${f(st.avgBars, 0)} | ${st.positiveYears}/${st.yearsWith20} | ${st.maxYearShare == null ? '—' : Math.round(st.maxYearShare * 100) + '%'} |` : `| ${name} | 0 | | | | | | | | | | |`;
   const hdr = '| row | trades | expectancy | PF | win | mean return | mean excess vs Nifty | t | max DD | avg bars | years +excess (of ≥20) | largest year share of R |\n|---|---|---|---|---|---|---|---|---|---|---|---|';
   const cov = S.coverage; const pr = S.rows.primary.stats; const V = S.verdict;
@@ -188,6 +204,6 @@ if (isMain) {
   await fs.writeFile(path.join(OUT, `pead-${stamp}.md`), md);
   await fs.writeFile(path.join(OUT, `pead-${stamp}.json`), JSON.stringify({ params: S.params, verdict: V, coverage: cov, events: S.events, ranked: S.ranked, rows: Object.fromEntries(Object.entries(S.rows).filter(([k]) => k !== 'info').map(([k, v]) => [k, { stats: v.stats, skipped: v.skipped }])), info: S.rows.info, trades: S.rows.primary.trades, deskTrades: S.rows.desk.trades, drift: D }, null, 1));
   // The site's Results drift card reads this copy. Written only by a run into the repository's own reports folder on the full data: not by a test (--out) and not by a windowed run.
-  if (!arg('out') && !arg('to') && !arg('from') && MEM) { const dp = path.join(ROOT, 'data', 'results', 'drift.json'); await fs.writeFile(dp, JSON.stringify(Object.assign({ asOf: bars.dates[N - 1], report: `reports/pead-${stamp}.md`, verdict: V, primary: { n: pr.n, expectancy: pr.expectancy, meanExcess: pr.meanExcess, maxYearShare: pr.maxYearShare, openAtEnd: (pr.byReason || {})['end of data'] || 0 }, desk: { n: S.rows.desk.stats.n, expectancy: S.rows.desk.stats.expectancy, meanExcess: S.rows.desk.stats.meanExcess } }, D), null, 1)); console.log(`wrote ${path.relative(ROOT, dp)}`); }
+  if (!arg('out') && !arg('to') && !arg('from') && MEM) { await fs.writeFile(DP, JSON.stringify(cardDoc(D, `reports/pead-${stamp}.md`), null, 1)); console.log(`wrote ${path.relative(ROOT, DP)}`); }
   console.log(md.split('\n').slice(0, 14).join('\n')); console.log(`\nfull report: reports/pead-${stamp}.md (and .json with every primary-row trade)`);
 }

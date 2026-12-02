@@ -211,8 +211,11 @@ try {
   }
   // One Telegram message whenever possible: the watch-only lists give way first (E.DIGEST_CAPS); momentum, the paper book, the pullbacks and the reminders never do.
   // Open positions pasted into config.json get one rule line each (E.positionLine); a hand-bought momentum name is read against today's ranking.
+  // A reminder is printed once (2 Dec 2026): in the first digest on or after its date. The digest before this one is the last snapshot on file
+  // from an earlier day — the job saves a snapshot on every day it runs, and a home backfill writes bars, not snapshots.
+  const prevDigest = hist.map(s => s.date).filter(d => d < date).sort().pop() || null;
   const rankOf = Object.fromEntries(mom.ranked.map(r => [r.sym, r.rank])); const positions = E.positionsDigest(config.positions, result.bars, { rank: rankOf, holdRank: (config.momentum && config.momentum.holdRank) || M.DEFAULTS.holdRank });
-  const fit = E.digestFit(result, config.risk, { momentum: M.digest(mom, E.fmt), paper: M.paperDigest(paper, E.fmt, books), positions, notices, reminders: E.remindersDue(config.reminders, date) }); const text = fit.text;
+  const fit = E.digestFit(result, config.risk, { momentum: M.digest(mom, E.fmt), paper: M.paperDigest(paper, E.fmt, books), positions, notices, reminders: E.remindersDue(config.reminders, date, undefined, prevDigest) }); const text = fit.text;
   console.log('\n' + text + '\n'); console.log(`digest: ${text.length} characters, ${fit.fits ? 'one message' + (fit.level ? ` (lists trimmed to level ${fit.level})` : '') : 'over the cap — sent in parts'}`);
 
   if (DRY) process.exit(0);
@@ -240,6 +243,9 @@ try {
   await fs.writeFile(path.join(DATA, 'latest.json'), JSON.stringify({ date, time, regime: { ...result.reg }, leaders: [...result.board.leaders], laggards: [...result.board.laggards], signals: result.signals.map(strip), momentum: momOut, paper, paperBooks: books ? (({ list, ...rest }) => rest)(books) : null, digest: text }, null, 1));
   console.log(`wrote data/snapshots/${date}.json, data/index.json, data/latest.json`);
   const intraday = result.reg.intraday;
+  // Tells the workflow that this run saved the day's closing snapshot (2 Dec 2026): only that run goes on to the results-dates top-up and
+  // the Results drift list, so the slots after it still do not call NSE at all (A19).
+  if (process.env.GITHUB_OUTPUT && (!intraday || config.alertIntraday)) await fs.appendFile(process.env.GITHUB_OUTPUT, `saved=${date}\n`).catch(() => {});
   if (!intraday || config.alertIntraday || FORCE) await telegram(text);
 } catch (e) {
   console.error('FETCH FAILED:', e.message); if (LAST_NSE && !String(e.message).includes(LAST_NSE)) console.error('last answer from NSE:', LAST_NSE);

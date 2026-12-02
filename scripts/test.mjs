@@ -749,5 +749,87 @@ for (const [script, prefix] of [['backtest-momentum.mjs', 'momentum-']]) { const
   assert(Object.keys(DR.freshTrades(D, dates, rows, { sessions: 1 })).join() === 'NEW|r-NEW' && Object.keys(DR.freshTrades(D, [], rows)).length === 0 && Object.keys(DR.freshTrades(D, dates, () => null)).length === 0,
     'drift tag: with a one-session window only the entry day carries it; no dates or no snapshots, no tag'); }
 
+// 19. a reminder is printed once (owner, 2 Dec 2026): in the first digest on or after its date, told by the date of the digest before — the
+//     30 Nov and 1 Dec 2026 digests carried the 25 Nov reminder for the fourth and fifth time and went out as two messages
+{ const R = [{ date: '2026-11-25', text: 'slot ladder' }, { date: '2026-11-30', text: 'month-end', repeat: 'monthly' }, { date: '2026-12-01', text: 'monthly re-run', repeat: 'monthly' }, { date: '2026-12-05', text: 'falls on a Saturday' }, { date: '2026-12-15', days: 2, text: 'two-day note' }];
+  const due = (today, prev) => (E.remindersDue(R, today, undefined, prev) || '').split('\n').slice(1).map(l => l.slice(2, 12)).join();
+  assert(due('2026-11-25', '2026-11-23') === '2026-11-25' && due('2026-11-26', '2026-11-25') === '' && due('2026-11-27', '2026-11-26') === '', 'reminders, printed once: on its date, and not in the digests after it');
+  assert(due('2026-11-30', '2026-11-27') === '2026-11-30' && due('2026-12-01', '2026-11-30') === '2026-12-01' && due('2026-12-02', '2026-12-01') === '', 'reminders, printed once: 30 Nov and 1 Dec 2026 each carry the one that fell due that day (they carried two and three)');
+  assert(due('2026-12-07', '2026-12-04') === '2026-12-05' && due('2026-12-08', '2026-12-07') === '', 'reminders, printed once: one dated on a day without a digest is in the next digest, once');
+  assert(due('2026-11-30', '2026-11-24') === '2026-11-25,2026-11-30' && due('2026-12-03', '2026-11-24') === '2026-11-30,2026-12-01', 'reminders, printed once: after days without a digest the missed ones come together — and one more than a week old has lapsed, as before');
+  assert(due('2026-12-15', '2026-12-14') === '2026-12-15' && due('2026-12-16', '2026-12-15') === '2026-12-15' && due('2026-12-17', '2026-12-16') === '', 'reminders, printed once: a note with `days` keeps its days');
+  assert(due('2026-11-25', null) === '2026-11-25' && due('2026-11-27', null) === '2026-11-25', 'reminders, printed once: with no digest before it, a reminder inside its week is printed');
+  assert(/slot ladder/.test(E.remindersDue(R, '2026-11-27')) && /slot ladder/.test(E.remindersDue(R, '2026-11-27', 7)), 'reminders: without the previous digest\'s date the week applies, as before'); }
+
+// 20. the "buy if you can" tag kept current (owner's call of 1 Dec, built 2 Dec 2026): the daily job tops up the results dates
+//     (results-dates.mjs --tail) and re-runs the trade list for the site's card (backtest-pead.mjs --card); the card says how far its
+//     results list has been read. NSE is a stand-in here: a preload that answers the three filings lists from a JSON given in the environment.
+{ const RD = await import('./results-dates.mjs'); const DR = require(path.join(ROOT, 'drift.js'));
+  const names = ['fr-2026-09-16-2026-11-12.json', 'fr-2026-09-16-2026-11-18.json', 'if-2026-09-23-2026-11-18-p1.json', 'if-2026-09-23-2026-11-18-p5.json', 'bm-2026-09-16-2026-11-10.json', 'notes.txt', 'tail'];
+  assert(JSON.stringify(RD.rawWindow('if-2026-09-23-2026-11-18-p5.json')) === '{"src":"if","from":"2026-09-23","to":"2026-11-18","page":5}' && RD.rawWindow('bm-2026-09-16-2026-11-10.json').page === null && RD.rawWindow('events.json') === null && JSON.stringify(RD.windowEnds(names)) === '{"fr":"2026-11-18","if":"2026-11-18","bm":"2026-11-10"}',
+    'results top-up: a saved window is read from its name, and each list reaches as far as its latest one');
+  assert(JSON.stringify(RD.tailWindow(names, 'if', '2026-12-01')) === '{"from":"2026-11-18","to":"2026-12-01"}' && RD.tailWindow(names, 'bm', '2026-12-01').from === '2026-11-10' && RD.tailWindow(names, 'if', '2026-11-18').from === '2026-11-18' && RD.tailWindow(names, 'if', '2026-11-17') === null && RD.tailWindow([], 'if', '2026-12-01') === null,
+    'results top-up: a list is asked from the last day its saved windows reach, that day again, to today; nothing to ask without a saved window or before its end');
+  const tails = ['bm-2026-11-18-2026-12-01.json', 'if-2026-11-18-2026-12-01-p2.json', 'if-2026-11-18-2026-12-01-p1.json', 'if-2026-12-01-2026-12-02-p1.json', 'fr-2026-11-18-2026-12-01.json', 'fr-2026-12-01-2026-12-02.json'];
+  assert(RD.tailOrder(tails).join() === 'bm-2026-11-18-2026-12-01.json,fr-2026-11-18-2026-12-01.json,fr-2026-12-01-2026-12-02.json,if-2026-11-18-2026-12-01-p1.json,if-2026-11-18-2026-12-01-p2.json,if-2026-12-01-2026-12-02-p1.json',
+    'results top-up: its files are read list by list, the oldest window first and its pages in order — as the home run\'s windows are');
+  assert(RD.coveredTail(tails, ['fr-2026-09-16-2026-12-01.json', 'if-2026-09-23-2026-12-01-p1.json', 'bm-2026-09-16-2026-11-30.json']).sort().join() === 'fr-2026-11-18-2026-12-01.json,if-2026-11-18-2026-12-01-p1.json,if-2026-11-18-2026-12-01-p2.json' && RD.coveredTail(tails, []).length === 0,
+    'results top-up: a full pull makes redundant the tail files its own windows reach, list by list, and no others');
+  const sess = ['2026-11-18', '2026-11-19', '2026-11-20', '2026-11-23'];
+  assert(JSON.stringify(DR.listAge({ asOf: '2026-11-23', events: { to: '2026-11-23' } }, sess)) === '{"behind":0,"eventsBehind":0,"eventsTo":"2026-11-23","stale":false}' && DR.listAge({ asOf: '2026-11-20', events: { to: '2026-11-20' } }, sess).stale === false && DR.listAge({ asOf: '2026-11-23', events: { to: '2026-11-19' } }, sess).stale === true && DR.listAge({ asOf: '2026-11-23', events: { to: '2026-11-19' } }, sess).eventsBehind === 2
+    && DR.listAge({ asOf: '2026-11-18' }, sess).behind === 3 && DR.listAge({ asOf: '2026-11-18' }, sess).eventsBehind === null && DR.listAge({ asOf: '2026-11-18' }, sess).stale === false,
+    'drift card: a results list one session behind is the evening\'s ordinary minute; two or more is said on the card; a file that does not say how far it reaches is not called stale');
+
+  // the top-up end to end, three evenings: results arrive, a later filing the same day replaces the earlier one as a home pull would have it, and NSE refuses
+  const tdir = await fs.mkdtemp(path.join(os.tmpdir(), 'tail-')); const raw = path.join(tdir, 'raw'); await fs.mkdir(raw, { recursive: true }); await fs.mkdir(path.join(tdir, 'hist'), { recursive: true });
+  await fs.writeFile(path.join(raw, 'fr-2026-01-01-2026-01-10.json'), '[]'); await fs.writeFile(path.join(raw, 'bm-2026-01-01-2026-01-10.json'), '[]');
+  await fs.writeFile(path.join(raw, 'if-2026-01-01-2026-01-10-p1.json'), JSON.stringify({ data: [{ symbol: 'ZZTESTA', broadcast_Date: '09-Jan-2026 18:00:00', qe_Date: '31-DEC-2025' }], page: 0, size: 1000, totalCount: 1 }));
+  const pre = path.join(tdir, 'nse-stand-in.mjs'); await fs.writeFile(pre, `const A = JSON.parse(process.env.FAKE_NSE || '{}'); const asked = [];
+globalThis.fetch = async url => { const u = new URL(String(url)); if (!/^www\\.nseindia\\.(com|in)$/.test(u.hostname)) throw new Error('no network in the tests: ' + u.hostname);
+  if (!u.pathname.startsWith('/api/')) return new Response('<html></html>', { status: 200, headers: { 'set-cookie': 'nsit=test; Path=/' } });
+  if (process.env.FAKE_NSE_REFUSE) return new Response('<html>Access Denied</html>', { status: 403 });
+  const src = u.pathname.endsWith('/corporates-financial-results') ? 'fr' : u.pathname.endsWith('/integrated-filing-results') ? 'if' : 'bm'; const list = A[src] || [];
+  console.log('ASKED ' + src + ' ' + u.searchParams.get('from_date') + ' ' + u.searchParams.get('to_date'));
+  return new Response(JSON.stringify(src === 'if' ? { data: list, page: 0, size: 1000, totalCount: list.length } : list), { status: 200 }); };`);
+  const out = path.join(tdir, 'events.json'); const run = (to, answers, refuse) => spawnSync(process.execPath, ['--import', pre, path.join(ROOT, 'scripts', 'results-dates.mjs'), '--tail', '--to', to, '--raw', raw, '--hist', path.join(tdir, 'hist'), '--out', out, '--pause', '1'],
+    { encoding: 'utf8', env: Object.assign({}, process.env, { FAKE_NSE: JSON.stringify(answers || {}), FAKE_NSE_REFUSE: refuse ? '1' : '', GITHUB_ACTIONS: 'true' }) });
+  const reportsBefore = (await fs.readdir(path.join(ROOT, 'reports'))).length;
+  const e1 = run('2026-01-12', { if: [{ symbol: 'ZZTESTB', broadcast_Date: '12-Jan-2026 14:00:00', qe_Date: '31-DEC-2025' }], bm: [{ bm_symbol: 'ZZTESTC', bm_date: '12-Jan-2026', bm_purpose: 'Financial Results' }] });
+  const ev1 = e1.status === 0 ? JSON.parse(await fs.readFile(out, 'utf8')) : { symbols: {} }; const t1 = (await fs.readdir(path.join(raw, 'tail')).catch(() => [])).sort();
+  assert(e1.status === 0 && /ASKED fr 10-01-2026 12-01-2026/.test(e1.stdout) && /ASKED if 10-01-2026 12-01-2026/.test(e1.stdout) && /ASKED bm 10-01-2026 12-01-2026/.test(e1.stdout) && t1.join() === 'bm-2026-01-10-2026-01-12.json,fr-2026-01-10-2026-01-12.json,if-2026-01-10-2026-01-12-p1.json'
+    && ev1.to === '2026-01-12' && ev1.sources.join() === 'raw,tail' && Object.keys(ev1.symbols).sort().join() === 'ZZTESTA,ZZTESTB,ZZTESTC' && ev1.symbols.ZZTESTB[0].time === '14:00' && ev1.symbols.ZZTESTC[0].src === 'bm' && ev1.symbols.ZZTESTA[0].date === '2026-01-09',
+    'results-dates.mjs --tail: each list is asked once from the last saved day to today, the answers are saved under raw/tail/, and events.json is rebuilt from every saved answer and says how far it reaches' + (e1.status ? '\n' + String(e1.stderr).split('\n').slice(0, 6).join('\n') : ''));
+  const late = [{ symbol: 'ZZTESTC', broadcast_Date: '12-Jan-2026 21:00:00', qe_Date: '31-DEC-2025' }, { symbol: 'ZZTESTB', broadcast_Date: '12-Jan-2026 20:15:00', qe_Date: '31-DEC-2025' }, { symbol: 'ZZTESTB', broadcast_Date: '12-Jan-2026 14:00:00', qe_Date: '31-DEC-2025' }];
+  const e2 = run('2026-01-13', { if: late }); const ev2 = e2.status === 0 ? JSON.parse(await fs.readFile(out, 'utf8')) : { symbols: {} };
+  // what one home pull of the same days would have made: the board-meetings window, then the filings, each as NSE lists them (newest first)
+  const home = RD.buildEvents([RD.normaliseRecord({ bm_symbol: 'ZZTESTC', bm_date: '12-Jan-2026', bm_purpose: 'Financial Results' }, 'bm'), RD.normaliseRecord({ symbol: 'ZZTESTA', broadcast_Date: '09-Jan-2026 18:00:00', qe_Date: '31-DEC-2025' }, 'fr'), ...late.map(r => RD.normaliseRecord(r, 'fr'))], null).symbols;
+  assert(e2.status === 0 && /ASKED if 12-01-2026 13-01-2026/.test(e2.stdout) && ev2.to === '2026-01-13' && ['ZZTESTA', 'ZZTESTB', 'ZZTESTC'].every(k => JSON.stringify(ev2.symbols[k]) === JSON.stringify(home[k])) && ev2.symbols.ZZTESTB.length === 1 && ev2.symbols.ZZTESTC.length === 1 && ev2.symbols.ZZTESTC[0].src === 'fr' && ev2.symbols.ZZTESTC[0].time === '21:00' && (await fs.readdir(path.join(raw, 'tail'))).length === 6,
+    `results-dates.mjs --tail: the next evening asks the last day again — a filing that came after the first run is read, the filing takes the place of the board-meeting date, and two filings of one day fold to the event a home pull of the same days makes (time ${ev2.symbols.ZZTESTB && ev2.symbols.ZZTESTB[0].time})`);
+  // two filings of one symbol on one day: the earliest gives the time, whatever order the rows come in (2 Dec 2026)
+  { const mk = (sym, stamp, qe) => RD.normaliseRecord({ symbol: sym, broadcast_Date: stamp, qe_Date: qe || '31-DEC-2025' }, 'fr'); const bmr = (sym, d) => RD.normaliseRecord({ bm_symbol: sym, bm_date: d, bm_purpose: 'Financial Results' }, 'bm');
+    const rows = [mk('ZZA', '12-Jan-2026 20:15:00'), mk('ZZA', '12-Jan-2026 14:00:00'), mk('ZZA', '12-Jan-2026 15:45:00'), bmr('ZZA', '12-Jan-2026'), mk('ZZB', '13-Jan-2026 16:00:00', '31-DEC-2025'), mk('ZZB', '13-Jan-2026 16:00:00', '30-SEP-2025'), bmr('ZZB', '20-Jan-2026'), bmr('ZZB', '14-Jan-2026'), mk('ZZA', '10-Apr-2026 09:20:00'), mk('ZZA', '10-Apr-2026 18:05:00')];
+    for (let k = 0; k < 40; k++) rows.push(mk('ZZC', `${String(1 + (k % 28)).padStart(2, '0')}-${['Jan', 'Feb', 'Mar', 'Apr', 'May'][k % 5]}-2025 ${String(9 + (k * 7) % 12).padStart(2, '0')}:${String((k * 13) % 60).padStart(2, '0')}:00`), mk('ZZC', `${String(1 + (k % 28)).padStart(2, '0')}-${['Jan', 'Feb', 'Mar', 'Apr', 'May'][k % 5]}-2025 ${String(9 + (k * 5) % 12).padStart(2, '0')}:${String((k * 29) % 60).padStart(2, '0')}:00`));
+    const A = RD.buildEvents(rows, null).symbols; const orders = [rows.slice().reverse(), rows.slice().sort((x, y) => (x.time || '') < (y.time || '') ? 1 : -1), rows.filter((_, i) => i % 2).concat(rows.filter((_, i) => !(i % 2))), rows.concat(rows.slice(0, 30))];
+    const earliest = sym => Object.values(A[sym].reduce((m, e) => (m[e.date] = e, m), {})).every(e => e.time === rows.filter(r => r.symbol === sym && r.date === e.date && r.time).map(r => r.time).sort()[0]);
+    assert(A.ZZA.length === 2 && A.ZZA[0].time === '14:00' && A.ZZA[0].src === 'fr' && A.ZZA[1].time === '09:20' && A.ZZB.length === 2 && A.ZZB[0].period === '30-SEP-2025' && A.ZZB[1].date === '2026-01-20' && A.ZZB[1].src === 'bm' && earliest('ZZC') && A.ZZC.length === new Set(rows.filter(r => r.symbol === 'ZZC').map(r => r.date)).size
+      && orders.every(o => { const B = RD.buildEvents(o, null).symbols; return ['ZZA', 'ZZB', 'ZZC'].every(k => JSON.stringify(B[k]) === JSON.stringify(A[k])); }),
+      'results dates: of two filings of one symbol on one day the earliest gives the event its time, a filing still takes the place of the board-meeting date — and the events are the same whatever order the rows arrive in (reversed, re-sorted, interleaved, read twice)'); }
+  const before = await fs.readFile(out, 'utf8'); const e3 = run('2026-01-14', {}, true); const t3 = await fs.readdir(path.join(raw, 'tail'));
+  assert(e3.status === 0 && /::warning::Results-dates top-up: NSE did not answer for fr 2026-01-13→2026-01-14 \(HTTP 403/.test(e3.stdout) && /still reaches 2026-01-13/.test(e3.stdout) && (await fs.readFile(out, 'utf8')) === before && t3.length === 6 && (await fs.readdir(path.join(ROOT, 'reports'))).length === reportsBefore,
+    'results-dates.mjs --tail: when NSE refuses, the job is told in one warning line, nothing is rewritten, the run does not fail — and no run of the top-up writes a report');
+
+  // the card's copy of the trade list, re-run by the daily job: the same study, nothing written but that file
+  const custom = {}; await fs.writeFile(path.join(tdir, 'hist', '2025.json'), JSON.stringify(synth(60, 500))); const lb = E.buildBars([synth(60, 500)], []); const D = lb.dates;
+  const evs = { built: 'test', to: D[470], sources: ['raw', 'tail'], symbols: {} }; let n = 0; for (let s = 0; s < 60; s++) { const list = []; for (let i = 40 + (s % 7); i < 480; i += 63) { const kind = n++ % 3; list.push({ date: D[i], time: kind === 0 ? '10:30' : kind === 1 ? '17:45' : null, period: 'Q', src: kind === 2 ? 'bm' : 'fr' }); } evs.symbols['SYM' + s] = list; }
+  await fs.writeFile(path.join(tdir, 'ev.json'), JSON.stringify(evs)); await fs.writeFile(path.join(tdir, 'members.json'), JSON.stringify({ asOf: D[D.length - 1], symbols: Object.fromEntries(Array.from({ length: 60 }, (_, s) => ['SYM' + s, [[null, null]]])) }));
+  const dp = path.join(tdir, 'drift.json'); await fs.writeFile(dp, JSON.stringify({ asOf: '2026-11-20', report: 'reports/pead-2026-11-23-adjusted-members.md', seasons: [] }));
+  const card = extra => spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'backtest-pead.mjs'), '--hist', path.join(tdir, 'hist'), '--events', path.join(tdir, 'ev.json'), '--members', path.join(tdir, 'members.json'), '--drift', dp, '--card', ...(extra || [])], { encoding: 'utf8' });
+  const c1 = card(); const d1 = c1.status === 0 ? JSON.parse(await fs.readFile(dp, 'utf8')) : {}; const c2 = card(); const d2 = c2.status === 0 ? JSON.parse(await fs.readFile(dp, 'utf8')) : {};
+  assert(c1.status === 0 && d1.asOf === D[D.length - 1] && d1.report === 'reports/pead-2026-11-23-adjusted-members.md' && d1.reportAsOf === '2026-11-20' && d1.by === 'daily job' && d1.events.to === D[470] && d1.events.built === 'test' && Array.isArray(d1.seasons) && d1.verdict && d1.primary && d1.primary.n > 0 && d1.frozen === PDRIFT()
+    && d2.reportAsOf === '2026-11-20' && d2.report === d1.report && JSON.stringify(d2) === JSON.stringify(d1) && (await fs.readdir(path.join(ROOT, 'reports'))).length === reportsBefore,
+    'backtest-pead.mjs --card: only the card\'s file is written — data to the last bar, how far the results list reaches, the report on file still named with the close it was written at, the same again on a second run' + (c1.status ? '\n' + String(c1.stderr).split('\n').slice(0, 6).join('\n') : ''));
+  const c3 = card(['--to', D[400]]); assert(c3.status === 2 && /not with --out, --from, --to or --no-members/.test(c3.stderr) && JSON.stringify(JSON.parse(await fs.readFile(dp, 'utf8'))) === JSON.stringify(d1), 'backtest-pead.mjs --card: refused for a windowed run, and the card\'s file is left alone');
+  function PDRIFT() { return '2026-11-21'; } }
+
 console.log('\n' + E.digest(res, E.DEFAULTS).split('\n').slice(0, 6).join('\n'));
 if (fails) { console.error(`\n${fails} test(s) failed`); process.exit(1); } else console.log('\nall tests passed');
