@@ -33,7 +33,7 @@
     },
     {
       "date": "2026-12-08",
-      "text": "Slot ladder, second reading (A16): list the digest times since 18 Nov and decide — mostly 18:00–18:45 IST → tick A16; 19:00 or later → add the 04:02 and 05:02 UTC slots to daily.yml; hours late → the outside clock (README, 'When the digest is late'). Has any run failed since 21 Nov, and did the alert arrive?"
+      "text": "Slot ladder (A16), read early on 2 Dec: on 1 and 2 Dec the scheduler started the slots 17 to 21 hours late, so the answer is the outside clock (README, 'When the digest is late'). Is it set up, and has the digest come within minutes of 18:00 IST since? Has any run failed since 21 Nov, and did the alert arrive?"
     },
     {
       "date": "2026-12-15",
