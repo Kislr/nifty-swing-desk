@@ -79,6 +79,28 @@ The warning appears in the run's log every evening and the card says how far the
 
 *Run workflow* on the daily job has a **Results top-up only** box (`topup`). Ticked, the run skips the snapshot and the digest and does the top-up step by itself: the three lists asked from the runner, `events.json` and the card's list rebuilt and pushed if NSE answers, the one warning line if it does not. It is the way to learn whether NSE answers a GitHub runner without waiting for an evening.
 
+## The first live run — 2 Dec, after the merge
+
+PR #63 was merged at 12:05 IST. Run #196 of the daily workflow was started by hand at 12:06 IST (06:36 UTC) with *Results top-up only* ticked, and finished green in 42 seconds; the top-up step took 13.
+
+**NSE answers a GitHub runner.** From the step's log: `NSE answered on https://www.nseindia.in; the API calls go there`, then, for 18 Nov → 2 Dec:
+
+| list | rows NSE gave | rows read as results events |
+|---|---|---|
+| financial results | 0 (the list has been all but empty since April 2025) | 0 |
+| integrated filing | 41, from 18 Nov 12:26 to 1 Dec 18:12 | 23 — the other 18 carry no broadcast time, and a row without one is not an event, as in a home pull |
+| board meetings | 139, meeting dates 18 Nov to 2 Dec | 17 with results as their purpose |
+
+`reparsed 119 saved windows and 3 from the daily top-up → 222600 rows`; **96,088 events on 2,830 symbols, reaching 2026-12-02** (96,071 on 2,826 before). The 18 events dated 19 Nov or later are small companies but one: ENRIN, 25 Nov 22:53, the only name among them that was ever in the NIFTY 500. SETCO filed twice on 30 Nov, at 12:41 and 12:43, and the event has 12:41: the addendum's rule on its first live day.
+
+The card's list, re-run by the same step: `data to 2026-12-01, results list to 2026-12-02; 63 trades shown, 25 open, newest entry 2026-11-17; 0 forward`. Nothing filed since 18 Nov opened a trade under the rule, so there is no tag to show. The run pushed `data: results drift 2026-12-02` (676f647): `drift.json`, `events.json` and three files under `data/results/raw/tail/` (133 KB). No snapshot was taken and no digest sent.
+
+**Rows without a broadcast time, looked at because the tail's share of them is high (18 of 41):** they do not get one later. Of the seven rows of 18 Nov that are in both the home pull of 19 Nov and this run, the four that had no broadcast time then have none now; over the saved windows since April 2025 the share is 6% to 16%. They are late filings and revisions, and the top-up loses nothing by reading them once.
+
+**The card on the live site**, once Pages had rebuilt: *paper reading, no orders · rule frozen 2026-11-21 · data to 2026-12-01 · results read to 2026-12-02 · no forward trade yet*; the ten-year line with the figures of 1 Dec and, after the report's name, *written at the close of 2026-11-20; the figures here are the same run at the close of 2026-12-01, rebuilt by the daily job*; no console errors. The browser showed the old `drift.js` from its cache until a hard reload — Pages lets a file be cached for ten minutes, so on the evening of a change to the page the card can lag by that much.
+
+**Not yet seen live: the evening path** — the top-up as the step after a scheduled run's own snapshot (the step output from `fetch.mjs`, the second commit). It was replayed offline for 1 Dec; the first scheduled evening is its test.
+
 ## Tests
 
 `scripts/test.mjs`, section 20: eleven checks (one of them for the addendum) — the windows read from file names, the order the tail is read in, what a full pull makes redundant, the card's staleness rule, the top-up end to end over three evenings against a stand-in (results arriving, a later filing of the same day, a refusal), and the card-only run (what it writes, twice the same, refused for a windowed run). `npm test`: 332 checks (314 before: seven for the reminders, eleven here).
