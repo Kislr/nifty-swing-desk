@@ -204,7 +204,7 @@ Since 2 Dec 2026 the daily job does the top-up itself, so that the Results drift
 3. `node scripts/backtest-pead.mjs` — a full run, with its report; or leave the card to the evening's job.
 4. `git add data/results reports && git commit -m "Results dates topped up" && git push`
 
-The same two commands by hand, from home, if an evening is to be caught up at once: `node scripts/results-dates.mjs --tail` and `node scripts/backtest-pead.mjs --card`, then `git add data/results && git commit -m "data: results drift" && git push`.
+To try it from GitHub on any day, or to catch the list up there: **Actions → Daily NSE snapshot → Run workflow**, tick *Results top-up only* — no snapshot is taken and no digest sent. The same two commands by hand, from home, if an evening is to be caught up at once: `node scripts/results-dates.mjs --tail` and `node scripts/backtest-pead.mjs --card`, then `git add data/results && git commit -m "data: results drift" && git push`.
 
 What not to do: do not delete `data/results/raw/tail/` by hand — `events.json` is rebuilt from it, and the next full pull clears what it no longer needs; do not pass `--card` a `--from` or `--to` (it refuses: the card is the full run).
 
