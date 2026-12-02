@@ -82,6 +82,23 @@ jobs:
           git config user.email "swing-desk-bot@users.noreply.github.com"
           git add data
           if git diff --cached --quiet; then echo "no changes"; else git commit -m "data: snapshot $(date -u +%Y-%m-%d)" && git pull --rebase origin main && git push; fi
+      # Results drift kept current (2 Dec 2026; owner's call of 1 Dec — the "buy if you can" tag is only as new as the trade list). Only the
+      # run that saved the day's closing snapshot does this, and only after that snapshot is pushed, so nothing here can cost the evening
+      # its data or its digest: the step has its own time limit and is allowed to fail. First NSE's filings lists are asked for what has
+      # been filed since the last saved window (results-dates.mjs --tail; a refusal is a warning in this log and events.json stays as it
+      # was), then the trade list is re-run on today's bars either way (backtest-pead.mjs --card, no network) and data/results is pushed
+      # as a commit of its own. Whether NSE's filings lists answer a GitHub runner was not known when this was written; if the warning
+      # appears every evening, the top-up stays a home run (BACKFILL.md, "Results dates — the top-up") and the site's card says how far
+      # the list has been read.
+      - name: Results dates top-up and the Results drift list
+        if: steps.gate.outputs.run == 'true' && steps.fetch.outputs.saved != ''
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          node scripts/results-dates.mjs --tail || echo "::warning::Results-dates top-up stopped with an error; the trade list is re-run on the events already on file."
+          node scripts/backtest-pead.mjs --card
+          git add data/results
+          if git diff --cached --quiet; then echo "no changes"; else git commit -m "data: results drift $(date -u +%Y-%m-%d)" && git pull --rebase origin main && git push; fi
       # Telegram alert when the run fails anywhere but in the fetch step — fetch.mjs sends its own alert, with NSE's answer and the last snapshot on file, so a refused fetch is one message, not two (21 Nov 2026). Uses the two secrets the daily digest uses; without them it does nothing.
       - name: Telegram alert if this run failed
         if: (failure() || cancelled()) && steps.fetch.outcome != 'failure'
