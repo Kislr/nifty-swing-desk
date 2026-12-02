@@ -1,0 +1,58 @@
+# The "buy if you can" tag kept current: the daily results top-up — 2 Dec 2026
+
+**The owner's call (1 Dec):** the tag on the site's Results drift card is only as new as the trade list, and the list was only as new as the last home run. The daily job is to run the results-dates top-up and the drift re-run after the snapshot.
+
+**Not shown here, and it cannot be from a cloud session:** whether NSE's filings lists answer a GitHub runner. The market-watch call does. Everything below was run against a stand-in for NSE; the first live evenings are the test, and the fallback if NSE refuses is at the end.
+
+## What was built
+
+**`scripts/results-dates.mjs --tail`.** Each of the three lists (financial results, integrated filing, board meetings) is asked once, from the last day any saved window of that list reaches, that day again, to today. The day is asked again because the run before ended in the evening and results go on arriving until midnight. The answers are saved under `data/results/raw/tail/`, verbatim, as the home run saves its own. Then `events.json` is rebuilt from every saved answer, exactly as `--reparse` does. It asks twice at most and waits 15 seconds at most for an answer, so a refusal costs about a minute. If NSE does not answer, nothing is rewritten, the log carries one warning line, and the script ends without an error. It writes no report.
+
+**`scripts/backtest-pead.mjs --card`.** The same study on the same files; only `data/results/drift.json` is written. The job commits `data/`, not `reports/`, so the file goes on naming the last report on file (`report`) and now the close that report was written at (`reportAsOf`). It also says how far the results list reaches (`events.to`).
+
+**The workflow.** One step after the snapshot is pushed, only in the run that saved the day's closing snapshot (`fetch.mjs` says so through a step output), with a four-minute limit and allowed to fail. The slots after that run still do not call NSE at all (A19). `data/results` goes up as a second commit, `data: results drift <date>`.
+
+**The card** (`drift.js`). It shows "results read to" beside "data to". When the results list is two or more sessions behind the last close, it says so and says what to run from home: a list that has not been read is not the same as a list with no new result on it. One session behind is the ordinary minute between the evening's two commits and is not flagged.
+
+**A home pull afterwards** removes the tail files its own windows now cover and reads any that reach further.
+
+## The replays
+
+All against a stand-in that answers NSE's three lists from the answers the home pulls saved, as they would have stood at a given hour: only the rows NSE had published by then, in NSE's order.
+
+**1. A week of evenings, 11–18 Nov, the height of the Sep-quarter season.** The last windows on file were cut back to 10 Nov, as a home pull on the morning of the 11th would have left them (made by the script's own full pull against the stand-in, so that path was exercised too). Then the top-up was run for the evenings of 11, 12, 13, 16, 17 and 18 Nov at the hours the digest went out, and once more on the morning of the 19th.
+
+| evening | events on file | of November |
+|---|---|---|
+| start (to 10 Nov) | 95,394 | — |
+| 11 Nov 18:30 | 95,444 | 1,015 |
+| 12 Nov 18:45 | 95,634 | 1,205 |
+| 13 Nov 19:10 | 95,877 | 1,448 |
+| 16 Nov 18:30 | 96,067 | 1,638 |
+| 17 Nov 19:44 | 96,067 | 1,638 |
+| 18 Nov 18:28 | 96,070 | 1,641 |
+| 19 Nov 09:00 | 96,071 | 1,642 |
+
+The file at the end holds **the same events for every one of the 2,826 symbols as the file the home pull of 19 Nov made** (the committed `events.json`), date, time, period and source, and the same coverage table. The order of 71 symbol keys differs. The PEAD run on it is the committed run to the last field (1,928 trades, the desk row, the drift reading) but for the order of one list of names in its coverage paragraph. The 21 tail files of the week are 3.3 MB.
+
+**2. NSE refuses (HTTP 403 on the filings lists, and on the first visit).** One warning line naming the list, the window and NSE's answer; `events.json` byte for byte as it was; exit 0. The card's file is re-run on the events on file.
+
+**3. A home pull after the week.** 18 tail files removed as covered, the 3 that reach a day further read with the windows; the events again the same as the committed file.
+
+**4. The whole evening of 1 Dec as the workflow runs it.** The job saved the snapshot and told the workflow so; the top-up asked the three lists for 18 Nov → 1 Dec; the card's file was rebuilt on data to 1 Dec. A second run the same evening called nothing. The two new steps took under nine seconds. In this replay the stand-in has nothing after 18 Nov, so "results read to 1 Dec" is the stand-in's answer and not NSE's: what was really filed from 19 Nov to 1 Dec is read on the first live evening, or from home.
+
+## What changes on the site from the first evening
+
+The card's figures are the same run on each day's bars, so they move with the open trades. On 1 Dec's bars: +0.157R a trade over 1,928 trades (the report on file, written at the close of 20 Nov, says +0.154R), 25 trades still open (44), largest year 34% of the R (35%), the desk row +0.096R (+0.095R). The verdict reads as before. The card says which close its figures are from and which close the report was written at. The readings of 17 Dec and 12 Apr are made from a full run and a committed report, as before.
+
+## Found on the way, not changed
+
+**Two filings of one symbol on one day.** `buildEvents` keeps one event per symbol and day, and its sort does not order two filings of the same day (the comparison answers "first" both ways round), so which filing gives the event its time is left to the sort. On the file on record: 34,340 symbol-days carry two or more filing times; the event has the earliest in 34,152 of them, the latest in 183 and another in 5. It matters when the times straddle 15:30, which decides the reaction day: 537 symbol-days, 246 of them on names that were ever members, and there the earlier time was kept in 244 and the later in 2. (Counted on raw tickers, without the rename chain, so approximate.) The rule is frozen and the events file feeds it, so nothing was changed; the top-up reads its files in the order that reproduced the home pull above. For the final audit, beside the six trades counted twice.
+
+## If NSE does not answer the runner
+
+The warning appears in the run's log every evening and the card says how far the list has been read. Then the top-up stays a home run every few days through a results season (BACKFILL.md, "Results dates — the top-up"), and the step can be left as it is: it costs a minute and the re-run of the card on each day's bars is still worth having.
+
+## Tests
+
+`scripts/test.mjs`, section 20: ten checks — the windows read from file names, the order the tail is read in, what a full pull makes redundant, the card's staleness rule, the top-up end to end over three evenings against a stand-in (results arriving, a later filing of the same day, a refusal), and the card-only run (what it writes, twice the same, refused for a windowed run). `npm test`: 331 checks (314 before: seven for the reminders, ten here).
