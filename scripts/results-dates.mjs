@@ -95,13 +95,19 @@ export function parseCSV(text) { const rows = []; let row = [], cell = '', q = f
 const listOf = j => Array.isArray(j) ? j : j && typeof j === 'object' ? (j.data || j.rows || j.results || Object.values(j).find(v => Array.isArray(v)) || []) : [];
 
 /** rows (already normalised) → events keyed by canonical symbol, de-duplicated per symbol+date; a `bm` event is dropped when an `fr`
- *  event for the same symbol sits within 3 days of it (the filing the meeting produced). */
+ *  event for the same symbol sits within 3 days of it (the filing the meeting produced).
+ *  Two filings of one symbol on one day (2 Dec 2026, owner's instruction): the earliest gives the event its time — the hour the result first
+ *  went out. Until then the sort did not order them (it answered "first" both ways round), so the choice was the sort's: the earliest on
+ *  34,152 of 34,340 such days on record, the latest on 183, another on 5. With the order stated, the events no longer depend on the order
+ *  the rows arrive in — a home pull, a --reparse and the daily top-up make the same file. On the record it moved the time of 188 events of
+ *  96,071, seven of them across 15:30, and no trade of the PEAD run (reports/results-topup-2026-12-02.md). */
+const sameDay = (a, b) => (a.src !== b.src ? (a.src === 'fr' ? -1 : 1) : 0) || ((a.time || '99') < (b.time || '99') ? -1 : (a.time || '99') > (b.time || '99') ? 1 : 0) || ((a.period || '') < (b.period || '') ? -1 : (a.period || '') > (b.period || '') ? 1 : 0);
 export function buildEvents(rows, changes) {
   const bySym = {}; let renamed = 0, skipped = 0;
   for (const r of rows) { if (!r) continue; if (r.skip) { skipped++; continue; } const c = changes ? canonical(r.symbol, r.date, changes) : { sym: r.symbol, via: [] }; if (c.via.length) renamed++;
     (bySym[c.sym] || (bySym[c.sym] = [])).push({ date: r.date, time: r.time, period: r.period, src: r.src }); }
   let dupes = 0, bmDropped = 0;
-  for (const s of Object.keys(bySym)) { const list = bySym[s].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.src === 'fr' ? -1 : 1));
+  for (const s of Object.keys(bySym)) { const list = bySym[s].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : sameDay(a, b));
     const out = []; for (const e of list) { const prev = out[out.length - 1]; if (prev && prev.date === e.date) { dupes++; if (!prev.time && e.time) { prev.time = e.time; prev.src = e.src; } continue; } out.push(e); }
     const fr = out.filter(e => e.src === 'fr'); const kept = out.filter(e => e.src === 'fr' || !fr.some(f => Math.abs(new Date(f.date) - new Date(e.date)) <= 3 * 86400000)); bmDropped += out.length - kept.length;
     bySym[s] = kept; }
@@ -121,10 +127,10 @@ export function tailWindow(names, src, today) { const end = windowEnds(names)[sr
 export function coveredTail(tailNames, fullNames) { const ends = windowEnds(fullNames); return (tailNames || []).filter(n => { const w = rawWindow(n); return w && ends[w.src] && w.to <= ends[w.src]; }); }
 const istToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
 /** The order the top-up's files are read in: within a list the oldest window first, its pages in order — the order the home run's own
- *  windows are read in, so the rows reach buildEvents as they would from a home pull of the same days cut into shorter windows. (Lists
- *  in name order, as --reparse reads the saved windows: bm, fr, if.) Which of two filings of one symbol on one day gives the event its
- *  time is decided by buildEvents' sort and is not changed here; read in this order, a week of evening top-ups replayed over 11–18 Nov
- *  2026 made the file the home pull of 19 Nov made (reports/results-topup-2026-12-02.md). */
+ *  windows are read in (lists in name order, as --reparse reads the saved windows: bm, fr, if). Since buildEvents says which of two
+ *  filings of a day counts, the order no longer decides any event; it is kept so that the file's symbols come out in nearly the order a
+ *  home pull gives them. A week of evening top-ups replayed over 11–18 Nov 2026 made the file the home pull of 19 Nov made
+ *  (reports/results-topup-2026-12-02.md). */
 export function tailOrder(names) {
   return (names || []).filter(n => rawWindow(n)).sort((x, y) => { const a = rawWindow(x), b = rawWindow(y); return (a.src < b.src ? -1 : a.src > b.src ? 1 : 0) || (a.to < b.to ? -1 : a.to > b.to ? 1 : 0) || (a.from < b.from ? -1 : a.from > b.from ? 1 : 0) || (a.page || 0) - (b.page || 0); }); }
 const tailNames = async () => tailOrder(await fs.readdir(TAIL).catch(() => []));
