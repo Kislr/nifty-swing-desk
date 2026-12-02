@@ -9,7 +9,12 @@
  * carries a "buy if you can" tag beside the stock — see FRESH and freshTrades. The tag is the owner's marker for his own decision.
  * The ten-year test bought at the open after the results day; an entry later than that is not what was measured, the rule stays
  * frozen and its verdict (watched, not traded) is unchanged. The tag is worked out in the browser from the repository's own last
- * snapshots, so it moves with each day's close; the trade list it reads is only as new as the last `npm run backtest:pead`. */
+ * snapshots, so it moves with each day's close; the trade list it reads is only as new as the last `npm run backtest:pead`.
+ *
+ * 2 Dec 2026 (owner's call of 1 Dec): the daily job keeps that list current — after the snapshot it tops up the results dates
+ * (scripts/results-dates.mjs --tail) and re-runs the list (scripts/backtest-pead.mjs --card). The file now says how far the results
+ * list reaches (`events.to`), and the card says so when that is behind the last close: a list that has not been read is not the same
+ * as a list with no new result on it — see listAge. */
 (() => {
 'use strict';
 /** What "freshly out of a positive result" means (owner, 1 Dec 2026): the first `sessions` sessions of the hold, the entry day included,
@@ -31,7 +36,13 @@ function freshTrades(D, dates, rows, o) {
   }
   return out;
 }
-if (typeof module === 'object' && module.exports) { module.exports = { FRESH, freshTrades }; return; }   // the tests read the rule; everything below needs a page
+/** How far behind the last session on file the card's two sources are, in sessions: `behind` — the bars the trade list was built on
+ *  (D.asOf); `eventsBehind` — the results list it was built from (D.events.to), null when the file does not say. One session behind is
+ *  the ordinary state for the minutes between the evening's snapshot and the re-run; two or more means the daily top-up is not getting
+ *  through, and the card says so. */
+function listAge(D, dates) { const after = d0 => (dates || []).filter(d => d > d0).length; const to = D && D.events && D.events.to;
+  return { behind: D && D.asOf ? after(D.asOf) : 0, eventsBehind: to ? after(to) : null, eventsTo: to || null, stale: !!to && after(to) >= 2 }; }
+if (typeof module === 'object' && module.exports) { module.exports = { FRESH, freshTrades, listAge }; return; }   // the tests read the rule; everything below needs a page
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const sg = (x, d, suf) => x == null ? '—' : (x > 0 ? '+' : '') + Number(x).toFixed(d) + (suf || '');
@@ -43,17 +54,18 @@ function render(D, live) {
   const fresh = (live && live.fresh) || {}; const all = (D.seasons || []).flatMap(S => S.trades || []); const buys = all.filter(t => fresh[t.sym + '|' + t.R]); const hold = (D.rule && D.rule.hold) || 20;
   const buyTip = t => { const b = fresh[t.sym + '|' + t.R]; return `Session ${b.bar + 1} of ${hold} since the rule bought at ${d2(t.entry)}; last close ${d2(b.close)} (${sg(b.over, 1, '%')} against that entry), stop ${d2(t.stop)}. A later entry than the open after the results day is not what the ten-year test measured.`; };
   const share = n => (n ? Math.round(n * 100) : 0) + '%';
-  sub.innerHTML = `paper reading, no orders · rule frozen <b>${esc(D.frozen)}</b> · data to ${esc(D.asOf)} · ${f.n ? `<b>${f.n}</b> forward trade${f.n === 1 ? '' : 's'}, ${f.starred} ★` : 'no forward trade yet'}${buys.length ? ` · <b>${buys.length}</b> to buy if you can` : ''}`;
+  sub.innerHTML = `paper reading, no orders · rule frozen <b>${esc(D.frozen)}</b> · data to ${esc(D.asOf)}${D.events && D.events.to ? ` · results read to ${esc(D.events.to)}` : ''} · ${f.n ? `<b>${f.n}</b> forward trade${f.n === 1 ? '' : 's'}, ${f.starred} ★` : 'no forward trade yet'}${buys.length ? ` · <b>${buys.length}</b> to buy if you can` : ''}`;
   const p = D.primary || {}, v = D.verdict || {};
   let html = `<div class="note" style="margin-bottom:12px">Ten-year test of the rule: <b>${esc(String(v.result || '').toUpperCase())} by the letter</b> — ${sg(p.expectancy, 3, 'R')} a trade over ${p.n} trades, but only ${sg(p.meanExcess, 2, '%')} ahead of the NIFTY 50 per trade, and the four-slot version a desk could actually run made ${sg(D.desk && D.desk.expectancy, 3, 'R')}. So the rule is <b>watched, not traded</b>: it was fixed on ${esc(D.frozen)} and each results season is read afterwards. `
     + (f.n ? `Since then: <b>${f.n}</b> trades (${f.open} open), ${sg(f.expectancy, 3, 'R')} a trade, ${sg(f.meanExcess, 2, '%')} against the index; ${f.starred} starred (${share(f.starred / f.n)}, against ${(D.recordShare * 100).toFixed(1)}% on the record). One season is about 60 trades — a record, not a verdict.`
       : `No trade has a results day after the freeze yet; the first season to read is January–February 2027.`)
-    + ` <b>★ showing promise</b> = at least +${D.starR}R and ahead of the NIFTY 50 over the same days; ${(D.recordShare * 100).toFixed(1)}% of trades on the ten-year record earned it, so a star describes — it is not a signal. ${p.openAtEnd ? `${p.openAtEnd} trades are still open and can change.` : ''} Full tables: <code>${esc(D.report || 'reports/')}</code>.</div>`;
+    + ` <b>★ showing promise</b> = at least +${D.starR}R and ahead of the NIFTY 50 over the same days; ${(D.recordShare * 100).toFixed(1)}% of trades on the ten-year record earned it, so a star describes — it is not a signal. ${p.openAtEnd ? `${p.openAtEnd} trades are still open and can change.` : ''} Full tables: <code>${esc(D.report || 'reports/')}</code>${D.reportAsOf && D.reportAsOf !== D.asOf ? ` (written at the close of ${esc(D.reportAsOf)}; the figures here are the same run at the close of ${esc(D.asOf)}, rebuilt by the daily job)` : ''}.</div>`;
   // The owner's tag (1 Dec 2026): which trades carry it today, or why none does.
   if (live) { const newest = all.reduce((p, t) => (t.entryDate > p ? t.entryDate : p), '');
     html += `<div class="note ${buys.length ? 'up' : ''}" style="margin-bottom:12px"><b>Buy if you can${buys.length ? ` (${buys.length})` : ''}</b> — at the close of ${esc(live.latest)}: `
       + (buys.length ? buys.map(t => { const b = fresh[t.sym + '|' + t.R]; return `<b>${esc(t.sym)}</b> <span class="muted">session ${b.bar + 1} of ${hold} · last ${d2(b.close)} · entry ${d2(t.entry)} · stop ${d2(t.stop)}</span>`; }).join(' · ') + '. '
-        : `none. ${newest ? `The newest entry on file is ${esc(newest)}. ` : ''}${live.behind >= FRESH.sessions ? `The trade list was built on data to ${esc(D.asOf)}, ${live.behind} sessions back, so nothing on it can be inside the window: it is rebuilt by the results-dates top-up and <code>npm run backtest:pead</code> (BACKFILL.md, “Results dates”). ` : ''}`)
+        : `none. ${newest ? `The newest entry on file is ${esc(newest)}. ` : ''}${live.behind >= FRESH.sessions ? `The trade list was built on data to ${esc(D.asOf)}, ${live.behind} sessions back, so nothing on it can be inside the window: the daily job rebuilds it after each snapshot (its log says why not), and from home it is the results-dates top-up and <code>npm run backtest:pead</code> (BACKFILL.md, “Results dates”). ` : ''}`)
+      + (live.stale ? `<b>The results list was last read on ${esc(live.eventsTo)}</b>, ${live.eventsBehind} sessions back: a result published since is not on this list yet, so a trade it would have opened is missing here. The daily job’s top-up has not got through since (its log says why); from home, <code>node scripts/results-dates.mjs</code> then <code>npm run backtest:pead</code> (BACKFILL.md, “Results dates — the top-up”). ` : '')
       + `The tag marks a trade in the <b>first ${FRESH.sessions} sessions</b> after the rule bought, with no low since at the stop and a last close above the stop and at most ${(FRESH.above * 100).toFixed(0)}% over the rule’s entry — its own limit for a gap. It is the owner’s marker, not the rule’s: the test bought at the open after the results day, and the rule itself stays watched, not traded.</div>`; }
   for (const S of (D.seasons || []).slice().reverse()) { const a = S.all;
     html += `<div class="drift-season"><b>${esc(S.label)}</b> <span class="muted">· ${a.n} trades (${S.forward.n} forward, ${S.seen.n} seen before the freeze; ${a.open} open) · ${sg(a.expectancy, 3, 'R')} a trade · ${sg(a.meanExcess, 2, '%')} vs the index · ${a.starred} ★</span></div>`
@@ -68,7 +80,7 @@ J('data/results/drift.json').then(async D => { if (!D || !D.seasons) return; ren
   const idx = await J('data/index.json'); const dates = idx && Array.isArray(idx.dates) ? idx.dates.slice().sort() : []; if (!dates.length) return;
   const need = dates.slice(-FRESH.sessions); const docs = await Promise.all(need.map(d => J(`data/snapshots/${d}.json`))); const E = window.SwingEngine; const byDate = {};
   need.forEach((d, k) => { const s = docs[k]; if (!s || !s.rows) return; const o = {}; for (const [sym, a] of Object.entries(s.rows)) o[sym] = E && E.rowObj ? E.rowObj(sym, a) : { low: a[2], ltp: a[4] }; byDate[d] = o; });
-  render(D, { fresh: freshTrades(D, dates, d => byDate[d] || null), latest: dates[dates.length - 1], behind: dates.filter(d => d > D.asOf).length });
+  render(D, Object.assign({ fresh: freshTrades(D, dates, d => byDate[d] || null), latest: dates[dates.length - 1] }, listAge(D, dates)));
 });
 const openIt = () => { if (location.hash === '#driftCard') { const d = $('driftCard'); if (d && 'open' in d) d.open = true; } }; openIt(); window.addEventListener('hashchange', openIt);
 })();

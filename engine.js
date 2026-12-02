@@ -600,15 +600,20 @@
   }
   /** Reminders for the digest (config.json "reminders": [{date, text, repeat?: 'monthly'|'quarterly'|'semiannual', days?}]). A reminder is due from its
    *  date for `days` days if it says so, otherwise for `windowDays` (7) days, so a missed day still nags for a week; a repeating one is due around every occurrence. Returns
-   *  the digest block or null. Edit or remove the entry in config.json once the check is done. */
-  function remindersDue(list, today, windowDays) {
+   *  the digest block or null. Edit or remove the entry in config.json once the check is done.
+   *  Printed once (owner, 2 Dec 2026): with `prev` — the date of the digest before this one, null when there was none — a reminder without `days` is
+   *  printed in the first digest on or after its date and in no later one: it is due only if no digest has gone out since its date (prev < date), and
+   *  still only inside its week, so one that fell in a week without a digest lapses as before. On 30 Nov and 1 Dec 2026 the reminder of 25 Nov was
+   *  in its fourth and fifth digest and the digest went out as two messages. A reminder with `days` is a note asked for that many days and keeps
+   *  them. Without `prev` (undefined) the week applies, as before. */
+  function remindersDue(list, today, windowDays, prev) {
     if (!Array.isArray(list) || !list.length || !today) return null; const W = windowDays || 7;
     const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
     const addMonths = (d, n) => { const t = new Date(d + 'T00:00:00Z'); const day = t.getUTCDate(); t.setUTCDate(1); t.setUTCMonth(t.getUTCMonth() + n); const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); t.setUTCDate(Math.min(day, last)); return t.toISOString().slice(0, 10); };
     const due = [];
     for (const r of list) { if (!r || !r.date || !r.text) continue; const step = r.repeat === 'monthly' ? 1 : r.repeat === 'quarterly' ? 3 : r.repeat === 'semiannual' ? 6 : 0;
       let occ = r.date; if (step) { let guard = 0; while (addMonths(occ, step) <= today && guard++ < 600) occ = addMonths(occ, step); }
-      const d = dayDiff(occ, today); if (d >= 0 && d < (r.days > 0 ? r.days : W)) due.push({ date: occ, text: r.text, repeat: r.repeat || null }); }   // `days` (21 Nov 2026): a note that should show for fewer days than a check, so two long ones do not push the digest over Telegram's cap
+      const d = dayDiff(occ, today); if (d >= 0 && d < (r.days > 0 ? r.days : W) && (r.days > 0 || prev === undefined || prev == null || prev < occ)) due.push({ date: occ, text: r.text, repeat: r.repeat || null }); }   // `days` (21 Nov 2026): a note that should show for fewer days than a check, so two long ones do not push the digest over Telegram's cap
     if (!due.length) return null;
     return ['DESK CHECKS DUE', ...due.map(r => `• ${r.date}${r.repeat ? ' (' + r.repeat + ')' : ''} — ${r.text}`)].join('\n');
   }

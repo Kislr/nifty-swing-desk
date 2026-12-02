@@ -193,6 +193,21 @@ The 13 Nov pull left two holes (`reports/interim-audit-2026-11-19.md`): the last
 5. `git add data/results reports && git commit -m "Results dates topped up: Sep-quarter 2026 season, integrated-filing times; PEAD re-run" && git push`.
 6. Tell the next session the two verdict lines, the "largest year share of R" of the primary row, and the 2025 / 2026 rows of the by-year table.
 
+## Results dates — the daily top-up (2 Dec 2026)
+
+Since 2 Dec 2026 the daily job does the top-up itself, so that the Results drift card's trade list — and the "buy if you can" tag read from it — is as new as the last close. After the evening's snapshot is pushed, the run that saved it asks NSE's three lists for what has been filed since the last saved window (`node scripts/results-dates.mjs --tail`), rebuilds `data/results/events.json` from every saved answer, re-runs the trade list for the card (`node scripts/backtest-pead.mjs --card`, which writes `data/results/drift.json` and no report) and pushes `data/results` as a second commit, `data: results drift <date>`. The answers are kept under `data/results/raw/tail/`. How it was tried before it went live: `reports/results-topup-2026-12-02.md`.
+
+**It was not known on 2 Dec whether NSE's filings lists answer a GitHub runner.** If they do not, the run's log carries one warning — `Results-dates top-up: NSE did not answer for …` — nothing is rewritten, the evening's snapshot and digest are not affected, and the card says *results read to* an older date, and after two sessions says so in words. Then the top-up above stays the way, every few days through a results season:
+
+1. `git pull`
+2. `node scripts/results-dates.mjs` — it fetches only the last windows, removes the daily top-up's files that those windows now cover, and reads any that reach further.
+3. `node scripts/backtest-pead.mjs` — a full run, with its report; or leave the card to the evening's job.
+4. `git add data/results reports && git commit -m "Results dates topped up" && git push`
+
+The same two commands by hand, from home, if an evening is to be caught up at once: `node scripts/results-dates.mjs --tail` and `node scripts/backtest-pead.mjs --card`, then `git add data/results && git commit -m "data: results drift" && git push`.
+
+What not to do: do not delete `data/results/raw/tail/` by hand — `events.json` is rebuilt from it, and the next full pull clears what it no longer needs; do not pass `--card` a `--from` or `--to` (it refuses: the card is the full run).
+
 ## What gets written
 
 `data/history/<year>.json` — one file per calendar year with aligned open/high/low/close/volume/turnover for every symbol in the universe, plus NIFTY 50 index bars (open/high/low/close) for the regime and relative-strength calculations. The site loads only the current and previous year; the backtest loads them all.
