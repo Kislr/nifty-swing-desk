@@ -34,4 +34,4 @@ That is one evening each, not a week of them, which is what the choice was about
 
 ## Tests
 
-`scripts/test.mjs`, section 19: seven checks (the cases above, and that without the previous digest's date the week applies as before). `npm test`: 331 checks.
+`scripts/test.mjs`, section 19: seven checks (the cases above, and that without the previous digest's date the week applies as before). `npm test`: 332 checks.

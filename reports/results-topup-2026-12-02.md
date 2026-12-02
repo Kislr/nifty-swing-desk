@@ -45,14 +45,40 @@ The file at the end holds **the same events for every one of the 2,826 symbols a
 
 The card's figures are the same run on each day's bars, so they move with the open trades. On 1 Dec's bars: +0.157R a trade over 1,928 trades (the report on file, written at the close of 20 Nov, says +0.154R), 25 trades still open (44), largest year 34% of the R (35%), the desk row +0.096R (+0.095R). The verdict reads as before. The card says which close its figures are from and which close the report was written at. The readings of 17 Dec and 12 Apr are made from a full run and a committed report, as before.
 
-## Found on the way, not changed
+## Found on the way — and changed the same day (see the addendum)
 
-**Two filings of one symbol on one day.** `buildEvents` keeps one event per symbol and day, and its sort does not order two filings of the same day (the comparison answers "first" both ways round), so which filing gives the event its time is left to the sort. On the file on record: 34,340 symbol-days carry two or more filing times; the event has the earliest in 34,152 of them, the latest in 183 and another in 5. It matters when the times straddle 15:30, which decides the reaction day: 537 symbol-days, 246 of them on names that were ever members, and there the earlier time was kept in 244 and the later in 2. (Counted on raw tickers, without the rename chain, so approximate.) The rule is frozen and the events file feeds it, so nothing was changed; the top-up reads its files in the order that reproduced the home pull above. For the final audit, beside the six trades counted twice.
+**Two filings of one symbol on one day.** `buildEvents` keeps one event per symbol and day, and its sort does not order two filings of the same day (the comparison answers "first" both ways round), so which filing gives the event its time is left to the sort. On the file on record: 34,340 symbol-days carry two or more filing times; the event has the earliest in 34,152 of them, the latest in 183 and another in 5. It matters when the times straddle 15:30, which decides the reaction day: 537 symbol-days, 246 of them on names that were ever members, and there the earlier time was kept in 244 and the later in 2. (Counted on raw tickers, without the rename chain, so approximate.) The rule is frozen and the events file feeds it, so at first nothing was changed; the top-up reads its files in the order that reproduced the home pull above.
 
 ## If NSE does not answer the runner
 
 The warning appears in the run's log every evening and the card says how far the list has been read. Then the top-up stays a home run every few days through a results season (BACKFILL.md, "Results dates — the top-up"), and the step can be left as it is: it costs a minute and the re-run of the card on each day's bars is still worth having.
 
+## Addendum, the same day — the earliest filing of the day gives the time
+
+**Owner's instruction, 2 Dec:** make the change if it makes `events.json` more foolproof. It does: with the order stated, the events do not depend on the order the rows arrive in, so a home pull, a `--reparse` and the daily top-up make the same file by construction, not by the order they happen to read in.
+
+**The change.** In `buildEvents`, two rows of one symbol and one day are ordered: a filing before a board-meeting date (as before), then the earlier time, then the period label. The first is kept, so the event carries the hour the result first went out.
+
+**On the record** (`data/results/events.json` rebuilt from the saved answers; `reports/results-dates-2026-12-02.md`): the same 96,071 events on 2,826 symbols, the same dates and sources. 188 take another time and 170 another period label. Seven change sides of 15:30, which decides the reaction day:
+
+| symbol | results day | time before | time now | ever a member |
+|---|---|---|---|---|
+| BAJAJHLDNG | 2018-08-03 | 19:54 | 12:02 | yes |
+| IRCON | 2019-08-09 | 19:53 | 12:55 | yes |
+| INDOWIND | 2019-08-07 | 15:30 | 15:12 | no |
+| EIMCOELECO | 2020-06-26 | 16:38 | 12:30 | no |
+| EMAMIREAL | 2021-09-29 | 22:50 | 14:10 | no |
+| MAHAPEXLTD | 2023-11-11 | 22:41 | 13:46 | no |
+| AIFL | 2025-10-27 | 17:18 | 12:45 | no |
+
+**The PEAD run on the rebuilt file, beside the run on the file as it was, on the same bars (to 1 Dec):** two reactions are measured on the same day instead of the next (5,792 for 5,790). The primary row — 1,928 trades, +0.157R — the desk row, the verdict and the Results drift reading are the same to the last field, every trade. Two comparison rows move by one trade: the top decile without the volume screen, 2,415 trades and +360.6R for 2,416 and +360.3R; the base rate, 9,294 and +421.0R for 9,293 and +422.1R. Their expectancies read as before (+0.149R, +0.045R).
+
+**The six trades counted twice** (found 1 Dec) are a different thing — two filings on different days mapping to one reaction day — and are not touched.
+
+## A switch to try it on any day
+
+*Run workflow* on the daily job has a **Results top-up only** box (`topup`). Ticked, the run skips the snapshot and the digest and does the top-up step by itself: the three lists asked from the runner, `events.json` and the card's list rebuilt and pushed if NSE answers, the one warning line if it does not. It is the way to learn whether NSE answers a GitHub runner without waiting for an evening.
+
 ## Tests
 
-`scripts/test.mjs`, section 20: ten checks — the windows read from file names, the order the tail is read in, what a full pull makes redundant, the card's staleness rule, the top-up end to end over three evenings against a stand-in (results arriving, a later filing of the same day, a refusal), and the card-only run (what it writes, twice the same, refused for a windowed run). `npm test`: 331 checks (314 before: seven for the reminders, ten here).
+`scripts/test.mjs`, section 20: eleven checks (one of them for the addendum) — the windows read from file names, the order the tail is read in, what a full pull makes redundant, the card's staleness rule, the top-up end to end over three evenings against a stand-in (results arriving, a later filing of the same day, a refusal), and the card-only run (what it writes, twice the same, refused for a windowed run). `npm test`: 332 checks (314 before: seven for the reminders, eleven here).
