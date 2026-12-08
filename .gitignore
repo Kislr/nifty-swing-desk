@@ -1,3 +1,11 @@
 node_modules/
 .DS_Store
 *.log
+
+# Sharadar data is licensed for personal use and may not be published (sharadar.com/terms): never commit it.
+# Keep downloaded files in Downloads or in this folder; the reports made from them hold counts only.
+compounder/data/us/sharadar/
+SHARADAR*.zip
+SHARADAR*.csv
+sharadar*.zip
+sharadar*.csv
