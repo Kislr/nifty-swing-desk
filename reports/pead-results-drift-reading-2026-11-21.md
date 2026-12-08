@@ -46,3 +46,8 @@ Everything above was written from the trade list of 19 Nov. That evening the ten
 
 The case for a re-run rather than a live setup is the same case with slightly different digits.
 
+## 8 Dec 2026 — a dated change: one trade per stock and reaction day
+
+Found 1 Dec, made 8 Dec on the owner's yes, before the first reading and before any forward trade exists. NSE lists some results twice and six trades of the list were the same trade counted twice (NILKAMAL 2019-08-07, ARE&M 2020-02-03, JSWSTEEL 2020-05-26, APOLLOHOSP 2020-11-13, METROBRAND 2023-05-24, AMBER 2026-11-13; +1.84R together). From today a stock is traded at most once on a reaction day. `RULE`, the freeze date, the mark and the ranking are untouched, so no other trade moves: 1,928 trades → 1,922, +0.156R before and after, the verdict and the largest year's share (35%) the same, the mark's share still 23.6%. `--keep-duplicates` reproduces the list as it was, byte for byte. Detail, and the stricter change that was tried and not kept: `reports/pead-duplicates-2026-12-08.md`.
+
+The readings above are made on the list as it now stands. Reading 1 (after 16 Dec) is unchanged in what it asks.
