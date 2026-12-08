@@ -125,7 +125,7 @@ The decision of 18 Nov gave `volAdjust` one more reading, "on the US store once 
 
 ## Still open — to be closed in this file, by dated addendum, before any Sharadar price is loaded
 
-1. **The 30% NYSE haircut**, checked against the 1997 paper. If the paper says otherwise the figure is corrected here; the pessimistic row does not depend on it.
+1. ~~**The 30% NYSE haircut**, checked against the 1997 paper. If the paper says otherwise the figure is corrected here; the pessimistic row does not depend on it.~~ **Closed 8 Dec 2026 — addendum 2 below: the paper says 30%, the figure stands.**
 2. ~~**The cap floor**, from the full survivor count.~~ **Closed 23 Nov 2026 — addendum 1 below: the floor stays at $300M.**
 3. **The delisting categories**, from the Sharadar schema — the one item that waits for the key, and the reason printing the schema is the first job with it. If the data cannot tell an acquisition from a failure, the convention is rewritten here first.
 
@@ -160,3 +160,29 @@ Company-cohorts; 96% of the departed in the band left a Form 25 behind, so they 
 **Limits of the count, repeated:** float is the company's own figure for non-affiliates' holdings, not market cap; a company that reorganised under a new registrant number is counted as departed although its business is in the store under the new one; over-the-counter companies report a float too, though the Form 25 share says they are few in the band.
 
 Still open: items 1 and 3 above.
+
+---
+
+## Addendum 2, 8 Dec 2026 — the 30% haircut, checked against the 1997 paper
+
+Written in the twentieth session, with no Sharadar key and no price of a departed company seen. The paper was read from the author's own copy (Shumway, "The Delisting Bias in CRSP Data", *Journal of Finance* 52(1), 1997, pages 327–340; `tylergshumway.org/Shumway-DelistingBiasCRSP-1997.pdf`) through the session's page reader — a reading for the figures below, not page by page; the table and section numbers are as that reading gave them.
+
+**The paper says 30%. The figure stands and nothing in the convention changes.**
+
+| what the paper reports, NYSE and AMEX, 1962–1993 | |
+|---|---|
+| delistings for performance reasons (CRSP codes 500 and 520–584) | 1,029 |
+| with a delisting return in CRSP | 120 (11.7%), averaging −41.6% |
+| with a return once over-the-counter quotes are added | 734 (71.3%) |
+| **average delisting return on those 734** | **−29.9%** (median −31.3%) — "about −30 percent" in the conclusion |
+
+The paper does not fix one replacement value. It suggests running a test with −0.3 in place of a missing performance delisting return, and with −1 for every performance delisting as the upper bound on the bias. Those are this file's two rows: the haircut row and the pessimistic row. So the convention of 23 Nov is the paper's own suggestion, not only its usual citation.
+
+**What the check adds to the caveats already written:**
+
+- **The 30% is an average over the whole performance category**, which holds moves to over-the-counter trading and failures of the exchange's financial guidelines beside bankruptcies. The paper counts 160 bankruptcy delistings (code 574) and gives no separate return for them. For a bankruptcy alone 30% is likely too mild; the pessimistic row is the reading for that, as it already was.
+- **The new returns are estimates from quotes, not trades** — the paper says so.
+- **Nasdaq is not in the 1997 figure at all**: none of the 3,750 Nasdaq performance delistings had a return in CRSP, and the paper leaves them to later work. The 55% is from the 1999 paper, whose abstract was read again today and says −55 percent for missing performance-related delisting returns.
+- As written on 23 Nov: both figures come from delistings before the late 1990s, and NYSE American is the AMEX of the paper.
+
+Still open: item 3 above — the delisting categories from the Sharadar schema, the one item that waits for the key.
