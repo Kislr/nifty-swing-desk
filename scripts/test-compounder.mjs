@@ -213,3 +213,39 @@ if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.
   assert(/\| \*\*the screen's band, \$300M–\$10B\*\* \| \*\*2\*\* \| \*\*2\*\* \| \*\*50\.0%\*\* \| \*\*2\*\* \| \*\*50\.0%\*\* \|/.test(md) && /a partial run: 1 not asked/.test(md) && /\| 2015 \| 1 \| 1 \| 1 \| 50\.0% \|/.test(md) && /Float is not market cap/.test(md),
     'report: the band row, the by-year table, a partial run named as one, and what the count cannot say'); }
 if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.log('all compounder survivor-count tests passed');
+
+// ---- Sharadar's coverage of the departed companies, from its free Tickers table (scripts/compounder-sharadar-coverage.mjs, 8 Dec 2026) ----
+{ const SC = await import('./compounder-sharadar-coverage.mjs'); const zlib = await import('node:zlib');
+  const csv = 'table,permaticker,ticker,name,exchange,isdelisted,category,firstpricedate,lastpricedate,secfilings\r\n'
+    + 'stocks,1,KEEP,"Keeper, Inc. ""the one""",NYSE,N,Domestic Common Stock,2010-01-04,2026-12-07,https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000000011\r\n'
+    + 'fundamentals,1,KEEP,"Keeper, Inc.",NYSE,N,Domestic Common Stock,2010-01-04,2026-12-07,https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000000011\r\n'
+    + 'stocks,2,GONE1,Gone One,NASDAQ,Y,Domestic Common Stock,2012-01-03,2015-08-31,https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000000021\r\n'
+    + 'fundamentals,3,GONE2,Gone Two,NYSE,Y,Domestic Common Stock,,,https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=22\r\n'
+    + 'funds,4,ETF,A fund,NYSEARCA,N,ETF,2010-01-04,2026-12-07,\r\n';
+  const rows = SC.csvObjects(csv);
+  assert(rows.length === 5 && rows[0].name === 'Keeper, Inc. "the one"' && rows[2].isdelisted === 'Y' && rows[3].firstpricedate === '' && SC.parseCsv('a,b\n"x\ny",2\n').length === 2 && SC.parseCsv('a,b\n"x\ny",2\n')[1][0] === 'x\ny',
+    'sharadar coverage: the CSV is read by its header — quoted commas, doubled quotes and a line break inside quotes kept');
+  assert(SC.cikOf('https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000320193') === 320193 && SC.cikOf('https://www.sec.gov/edgar/browse/?CIK=320193&owner=exclude') === 320193 && SC.cikOf('https://www.sec.gov/Archives/edgar/data/320193/') === 320193 && SC.cikOf('') === null && SC.cikOf('https://example.com/about') === null,
+    'sharadar coverage: the CIK is read from an SEC filings link in its three forms; none gives null');
+  // a zip made by hand: one deflated entry and one stored entry
+  const mk = files => { const parts = [], cds = []; let off = 0; for (const [name, data, method] of files) { const nm = Buffer.from(name), body = method === 8 ? zlib.deflateRawSync(data) : data; const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(method, 8); lh.writeUInt32LE(body.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(nm.length, 26);
+      const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(method, 10); cd.writeUInt32LE(body.length, 20); cd.writeUInt32LE(data.length, 24); cd.writeUInt16LE(nm.length, 28); cd.writeUInt32LE(off, 42); parts.push(lh, nm, body); cds.push(cd, nm); off += 30 + nm.length + body.length; }
+    const cdBuf = Buffer.concat(cds); const eo = Buffer.alloc(22); eo.writeUInt32LE(0x06054b50, 0); eo.writeUInt16LE(files.length, 8); eo.writeUInt16LE(files.length, 10); eo.writeUInt32LE(cdBuf.length, 12); eo.writeUInt32LE(off, 16); return Buffer.concat([...parts, cdBuf, eo]); };
+  const z = SC.unzip(mk([['SHARADAR_TICKERS.csv', Buffer.from(csv), 8], ['readme.txt', Buffer.from('stored'), 0]])); let bad = null; try { SC.unzip(Buffer.from('this is not a zip file, it is a sentence long enough')); } catch (e) { bad = e.message; }
+  assert(z['SHARADAR_TICKERS.csv'].toString() === csv && z['readme.txt'].toString() === 'stored' && /not a zip/.test(bad || ''), 'sharadar coverage: a bulk download is read straight from its .zip — deflated and stored entries; a file that is not a zip says so');
+  const { by, stat } = SC.indexTickers(rows);
+  assert(stat.rows === 5 && stat.withCik === 4 && stat.noCik === 1 && stat.priceRows === 2 && stat.delistedPriceRows === 1 && by.get(11).prices.length === 1 && by.get(11).fundamentals === 1 && by.get(22).prices.length === 0 && by.get(21).prices[0].last === '2015-08-31',
+    'sharadar coverage: tickers indexed by filer — price series apart from fundamentals rows, a fund without a CIK left out');
+  // filers: 11 is in the store; 21 and 22 departed, in the band on the January and April 2015 cohorts; 23 departed and unknown to Sharadar; 24 a departed bank
+  const annual = ['2014-03-01', '2015-03-01']; const filings = { 11: { name: 'KEEPER', annual, delist: [], dereg: [] }, 21: { name: 'GONE ONE', annual: ['2014-03-01'], delist: ['2015-09-01'], dereg: [] }, 22: { name: 'GONE TWO', annual: ['2014-03-01'], delist: [], dereg: [] }, 23: { name: 'GONE THREE', annual: ['2014-03-01'], delist: ['2015-06-01'], dereg: [] }, 24: { name: 'GONE BANK', annual: ['2014-03-01'], delist: [], dereg: [] } };
+  const fl = v => [{ v, filed: '2014-03-01', end: '2013-06-30' }]; const departed = { 21: { name: 'GONE ONE', sic: 3559, float: fl(5e8) }, 22: { name: 'GONE TWO', sic: 2834, float: fl(15e8) }, 23: { name: 'GONE THREE', sic: 7372, float: fl(9e9) }, 24: { name: 'GONE BANK', sic: 6022, float: fl(2e9) } };
+  const universe = { companies: [{ cik: 11, domestic: true, financial: false }] }; const dates = ['2015-01-01', '2015-04-01', '2015-10-01'];
+  const band = SC.departedInBand({ filings, universe, departed, dates }); const R = SC.coverage({ band, tickers: by, universe, filings, dates });
+  assert(band.size === 3 && band.get(21).dates.length === 2 && band.get(21).form25 && !band.has(24) && !band.has(11) && R.companies.n === 3 && R.companies.known === 2 && R.companies.withPrices === 1 && R.companies.pricedSome === 1 && R.companies.pricedAll === 1 && R.companies.form25 === 2 && R.companies.form25Priced === 1
+    && R.cohorts.n === 6 && R.cohorts.priced === 2 && R.byYear['2015'].n === 6 && R.unmatched.length === 1 && R.unmatched[0].name === 'GONE THREE' && R.noPrices.length === 1 && R.noPrices[0].cik === 22,
+    'sharadar coverage: the departed in the band are the survivor count\'s (no bank, no store company); known by CIK, with a price series, and priced on the cohort date are counted apart');
+  assert(R.control.n === 1 && R.control.known === 1 && R.control.withPrices === 1 && R.control.cohorts === 3 && R.control.cohortsPriced === 3, 'sharadar coverage: the control — a store company is known, priced, and priced on each of its cohort dates');
+  const md = SC.reportLines(R, { stamp: '2026-12-08', file: 'tickers.zip', stat, survivorsAsOf: '2026-11-23' }).join('\n');
+  assert(/\| priced on at least one of its cohort dates \| \*\*1\*\* \| \*\*33\.3%\*\* \|/.test(md) && /\*\*2 of 6 departed company-cohorts in the band are priced on the date: 33\.3%\.\*\*/.test(md) && /\| GONE THREE \| 23 \| \$9,000M \| 2 \| yes \|/.test(md) && /Counts only/.test(md) && !/GONE1|KEEP,/.test(md),
+    'sharadar coverage: the report gives counts and the EDGAR names of what is missing — no row of the Tickers file'); }
+if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.log('all Sharadar coverage tests passed');
