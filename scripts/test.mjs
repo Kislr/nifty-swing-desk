@@ -203,6 +203,14 @@ const cb = { o: [100, 95], h: [101, 103], l: [94, 94.5], c: [95, 102], v: [1, 1]
   const S = PD.study(lb, evs, { custom, params: { minWindow: 10, volx: 1.2 } }); const cov = S.coverage; const all = [...S.rows.primary.trades, ...S.rows.noVolume.trades, ...S.rows.baseRate.trades];
   assert(cov.used === 420 && cov.sameDay === 140 && cov.nextDay === 140 && cov.noTime === 140 && S.ranked > 350 && S.ranked < 420, `pead study: 420 reactions measured, mapping split 140 / 140 / 140, ${S.ranked} ranked (the first window has no decile)`);
   assert(all.length > 20 && all.every(t => pos[t.entryDate] === pos[t.R] + 1 && t.exitDate >= t.entryDate && Math.abs(t.stop - (t.entry - Math.max(2 * E.indicators.atr(lb.sym[t.sym], 14, pos[t.R]), t.entry * 0.02))) < 0.02 && t.stop <= t.entry * 0.98 + 1e-9 && Math.sign(t.Rm) === Math.sign(t.exit - t.entry) && (t.reason !== 'time' || t.bars === 20)), `pead study: ${all.length} trades enter at the next open, stop = 2 ATR below entry and never nearer than 2%, R-multiple signed like the P&L, time exits after exactly 20 bars`);
+  // One trade per stock and reaction day (8 Dec 2026): a result filed twice — the second filing after the close of the evening before, so
+  // both land on one reaction day — is traded once; --keep-duplicates (keepDuplicates) gives the list as it was, with the trade twice.
+  { const pt = S.rows.primary.trades; const t0 = pt[0]; const twice = JSON.parse(JSON.stringify(evs)); twice.symbols[t0.sym] = [...twice.symbols[t0.sym], { date: D[pos[t0.R] - 1], time: '23:54', period: 'Q', src: 'fr' }].sort((x, y) => x.date < y.date ? -1 : 1);
+    const pp2 = { custom, params: { minWindow: 10, volx: 1.2 } }; const once = PD.study(lb, twice, pp2), kept = PD.study(lb, twice, { ...pp2, keepDuplicates: true }); const key = t => t.sym + '|' + t.R; const nOf = (L, k) => L.filter(t => key(t) === k).length;
+    assert(once.coverage.used === 421 && nOf(once.rows.primary.trades, key(t0)) === 1 && new Set(once.rows.primary.trades.map(key)).size === once.rows.primary.trades.length && once.rows.primary.skipped.duplicate >= 1
+      && nOf(kept.rows.primary.trades, key(t0)) === 2 && kept.rows.primary.trades.length === once.rows.primary.trades.length + once.rows.primary.skipped.duplicate && !('duplicate' in kept.rows.primary.skipped)
+      && JSON.stringify(once.rows.primary.trades.map(key)) === JSON.stringify([...new Set(kept.rows.primary.trades.map(key))]) && !('duplicate' in S.rows.primary.skipped),
+      `pead study: a result filed twice is one trade (${once.rows.primary.trades.length} trades, ${once.rows.primary.skipped.duplicate} filing passed over; ${kept.rows.primary.trades.length} with keepDuplicates); the ranking still counts every filing, and no other trade moves`); }
   const desk = S.rows.desk.trades; assert(desk.length > 0 && desk.length <= S.rows.primary.trades.length && desk.every(a => desk.filter(b => b !== a && b.entryDate <= a.entryDate && b.exitDate > a.entryDate).length < 4) && S.rows.info.hold10.n >= 0 && PD.verdict({ n: 10 }).result === 'insufficient' && PD.verdict({ n: 400, expectancy: 0.12, positiveYears: 7, yearsWith20: 9, maxYearShare: 0.3 }).result === 'pass' && PD.verdict({ n: 400, expectancy: 0.12, positiveYears: 4, yearsWith20: 9, maxYearShare: 0.3 }).result === 'fail', 'pead study: the desk row never has four positions open when it enters; verdict() applies the three written conditions and calls under 300 trades insufficient');
   const pdir = await fs.mkdtemp(path.join(os.tmpdir(), 'pead-')); await fs.mkdir(path.join(pdir, 'hist'), { recursive: true }); await fs.writeFile(path.join(pdir, 'hist', '2025.json'), JSON.stringify(synth(60, 500))); await fs.writeFile(path.join(pdir, 'events.json'), JSON.stringify(evs));
   const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'backtest-pead.mjs'), '--hist', path.join(pdir, 'hist'), '--events', path.join(pdir, 'events.json'), '--out', path.join(pdir, 'out'), '--no-members'], { encoding: 'utf8' });
@@ -830,6 +838,17 @@ globalThis.fetch = async url => { const u = new URL(String(url)); if (!/^www\\.n
     'backtest-pead.mjs --card: only the card\'s file is written — data to the last bar, how far the results list reaches, the report on file still named with the close it was written at, the same again on a second run' + (c1.status ? '\n' + String(c1.stderr).split('\n').slice(0, 6).join('\n') : ''));
   const c3 = card(['--to', D[400]]); assert(c3.status === 2 && /not with --out, --from, --to or --no-members/.test(c3.stderr) && JSON.stringify(JSON.parse(await fs.readFile(dp, 'utf8'))) === JSON.stringify(d1), 'backtest-pead.mjs --card: refused for a windowed run, and the card\'s file is left alone');
   function PDRIFT() { return '2026-11-21'; } }
+
+// The evening's two commits are titled with the session's date, not the clock's (8 Dec 2026): the session of 2 Dec, saved at 00:57 UTC on
+// 3 Dec, was "data: snapshot 2026-12-03". Read off the workflow file and tried in a shell, with and without the fetch step's `saved` output.
+{ const wf = await fs.readFile(path.join(ROOT, '.github', 'workflows', 'daily.yml'), 'utf8');
+  const titles = [...wf.matchAll(/git commit -m "(data: (?:snapshot|results drift) [^"]+)"/g)].map(m => m[1]);
+  const sessionEnv = (wf.match(/SESSION: \$\{\{ steps\.fetch\.outputs\.saved \}\}/g) || []).length;
+  assert(titles.length === 2 && titles.every(t => t.endsWith('${SESSION:-$(date -u +%Y-%m-%d)}')) && sessionEnv === 2, 'daily.yml: both evening commits take their date from the fetch step\'s saved output');
+  const sh = (t, env) => spawnSync('bash', ['-c', `printf '%s' "${t}"`], { encoding: 'utf8', env: { ...process.env, ...env } }).stdout;
+  const today = new Date().toISOString().slice(0, 10); const near = d => Math.abs(Date.parse(d) - Date.parse(today)) <= 86400000;
+  assert(sh(titles[0] || '', { SESSION: '2026-12-02' }) === 'data: snapshot 2026-12-02' && sh(titles[1] || '', { SESSION: '2026-12-02' }) === 'data: results drift 2026-12-02', 'daily.yml: a session saved after midnight UTC keeps its own date in both titles');
+  const bare = sh(titles[1] || '', { SESSION: '' }); assert(/^data: results drift \d{4}-\d\d-\d\d$/.test(bare) && near(bare.slice(-10)), 'daily.yml: without a saved session (the top-up by itself) the UTC date stands in'); }
 
 console.log('\n' + E.digest(res, E.DEFAULTS).split('\n').slice(0, 6).join('\n'));
 if (fails) { console.error(`\n${fails} test(s) failed`); process.exit(1); } else console.log('\nall tests passed');

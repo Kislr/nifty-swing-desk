@@ -6,6 +6,7 @@
  *   node scripts/backtest-pead.mjs --no-members          # every name with bars, membership ignored (survivorship-biased control)
  *   node scripts/backtest-pead.mjs --events file --hist dir --out dir   # the test harness
  *   node scripts/backtest-pead.mjs --card                # the daily job (2 Dec 2026): the same run, but only data/results/drift.json is written
+ *   node scripts/backtest-pead.mjs --keep-duplicates --out dir   # the list as it was before 8 Dec 2026: a result filed twice is traded twice
  *
  * Event → reaction day R: the timestamp's own day if it is a trading day and the time is before 15:30, else the next trading day
  * (after-close filings, weekends, holidays, and board-meeting dates that carry no time). Reaction: ret_R = close[R]/close[R−1] − 1,
@@ -13,6 +14,9 @@
  * events whose R fell in the trailing 90 calendar days (≥ 30 of them, else nothing). Trade: buy at R+1's open + half the cost, skipped
  * if that open is > 3% above R's close; stop = entry − 2 × ATR(14 at R), floor 2%; exit at the stop when a low touches it (at the open
  * if the open is already below), else at the close of the 20th bar after entry. Expectancy in R = (exit − entry) / (entry − stop).
+ * One trade per stock and reaction day (8 Dec 2026, owner's yes — a dated change to the frozen rule, reports/pead-duplicates-2026-12-08.md):
+ * NSE lists some results twice, minutes or a day apart, and both filings land on one R; each row takes the first and passes over the rest.
+ * The ranking is left as it was — every filing still counts in the trailing-90-day distribution — so no other trade moves.
  * Rows: primary; top decile without the volume screen; bottom decile with it; every event with volx ≥ 2 (base rate); the desk
  * version (≤ 4 open, one per sector, taken in ret_R order). Information only: 10- and 30-bar holds, top quintile.
  * Pass mark (fixed in the hypothesis): primary ≥ +0.1R over 300+ trades, mean 20-bar excess over the NIFTY 50 positive in ≥ 6 of the
@@ -143,8 +147,10 @@ export function study(bars, eventsDoc, opts) {
       if (ev.time == null) cov.noTime++; else if (R === pos[ev.date]) cov.sameDay++; else cov.nextDay++; cov.used++;
       events.push({ sym, R, ret: rx.ret, volx: rx.volx, time: ev.time, src: ev.src }); } }
   cov.total += cov.noBars; events.sort((a, b) => a.R - b.R || a.sym.localeCompare(b.sym)); rankReactions(events, bars.dates, P);
-  const take = (filter, hold, desk) => { const out = []; const skipped = {}; const open = []; let day = -1;
+  const keepDup = !!(opts && opts.keepDuplicates);   // the list as it was before 8 Dec 2026
+  const take = (filter, hold, desk) => { const out = []; const skipped = {}; const open = []; let day = -1; const seen = new Set();
     for (const e of events) { if (!filter(e)) continue;
+      if (!keepDup) { const k = e.sym + '|' + e.R; if (seen.has(k)) { skipped.duplicate = (skipped.duplicate || 0) + 1; continue; } seen.add(k); }   // one trade per stock and reaction day (8 Dec 2026)
       if (desk) { if (e.R !== day) { day = e.R; } for (let k = open.length - 1; k >= 0; k--) if (pos[open[k].exitDate] <= e.R) open.splice(k, 1);   // positions closed by R's close free their slot
         const sector = E.sectorOf(e.sym, custom); if (open.length >= P.maxPositions || open.some(o => o.sector === sector)) { skipped.full = (skipped.full || 0) + 1; continue; }
         const t = trade(bars, bars.sym[e.sym], e.sym, e.R, P, hold); if (!t || t.skipped) { skipped[t ? t.skipped : 'none'] = (skipped[t ? t.skipped : 'none'] || 0) + 1; continue; } t.sector = sector; t.volx = +e.volx.toFixed(2); t.retR = +(e.ret * 100).toFixed(2); out.push(t); open.push(t); continue; }
@@ -169,7 +175,7 @@ if (isMain) {
   const bars = E.clipBars(E.buildBars(files, [], { adjustments }), arg('to')); const N = bars.dates.length;   // with --to the header, the trades and the "end of data" mark all stop there (audit A3)
   let MEM = null; if (!flag('no-members')) { const mf = arg('members', path.join(ROOT, 'data', 'membership', 'members.json')); MEM = JSON.parse(await fs.readFile(mf, 'utf8').catch(() => 'null')); if (!MEM) console.warn('no membership list; running on every name with bars'); }
   console.log(`history: ${N} days, ${Object.keys(bars.sym).length} symbols, ${bars.dates[0]} → ${bars.dates[N - 1]}${bars.adjusted ? `; corporate actions ${bars.adjusted.events} events` : ''}; events file ${eventsDoc.built || '?'} with ${Object.values(eventsDoc.symbols || {}).reduce((n, l) => n + l.length, 0)} events on ${Object.keys(eventsDoc.symbols || {}).length} symbols${MEM ? '; point-in-time NIFTY 500 membership on' : ''}`);
-  const S = study(bars, eventsDoc, { members: MEM, custom, from: arg('from'), to: arg('to') });
+  const KEEPDUP = flag('keep-duplicates'); const S = study(bars, eventsDoc, { members: MEM, custom, from: arg('from'), to: arg('to'), keepDuplicates: KEEPDUP });
   const stamp = new Date().toISOString().slice(0, 10) + (bars.adjusted && bars.adjusted.events ? '-adjusted' : '') + (MEM ? '-members' : ''); const OUT = arg('out', path.join(ROOT, 'reports')); const CARD = flag('card');
   // The site's Results drift card reads data/results/drift.json. `events` says how far the results list it was built from reaches, so the
   // card can tell a list with no new result from a list that has not been read (2 Dec 2026).
@@ -180,7 +186,7 @@ if (isMain) {
     // The daily job's re-run (owner, 1 Dec 2026: the "buy if you can" tag is only as new as the trade list). The same study on the same
     // files, and the card's copy of it is the only thing written: no dated report — the job commits data/, not reports/ — so `report`
     // goes on naming the last report on file and `reportAsOf` the close it was written at. Not for a windowed or membership-free run.
-    if (arg('out') || arg('to') || arg('from') || !MEM) { console.error('--card writes the site\'s copy of the full run: not with --out, --from, --to or --no-members'); process.exit(2); }
+    if (arg('out') || arg('to') || arg('from') || !MEM || KEEPDUP) { console.error('--card writes the site\'s copy of the full run: not with --out, --from, --to or --no-members'); process.exit(2); }
     const old = JSON.parse(await fs.readFile(DP, 'utf8').catch(() => 'null')) || {}; const D = driftReading(S.rows.primary.trades, S.rows.desk.trades);
     await fs.mkdir(path.dirname(DP), { recursive: true }); await fs.writeFile(DP, JSON.stringify(cardDoc(D, old.report || null, { reportAsOf: old.reportAsOf || (old.report ? old.asOf : null) || null, by: 'daily job' }), null, 1));
     const open = D.seasons.flatMap(x => x.trades).filter(t => t.open); const newest = D.seasons.flatMap(x => x.trades).reduce((p, t) => (t.entryDate > p ? t.entryDate : p), '');
@@ -204,6 +210,6 @@ if (isMain) {
   await fs.writeFile(path.join(OUT, `pead-${stamp}.md`), md);
   await fs.writeFile(path.join(OUT, `pead-${stamp}.json`), JSON.stringify({ params: S.params, verdict: V, coverage: cov, events: S.events, ranked: S.ranked, rows: Object.fromEntries(Object.entries(S.rows).filter(([k]) => k !== 'info').map(([k, v]) => [k, { stats: v.stats, skipped: v.skipped }])), info: S.rows.info, trades: S.rows.primary.trades, deskTrades: S.rows.desk.trades, drift: D }, null, 1));
   // The site's Results drift card reads this copy. Written only by a run into the repository's own reports folder on the full data: not by a test (--out) and not by a windowed run.
-  if (!arg('out') && !arg('to') && !arg('from') && MEM) { await fs.writeFile(DP, JSON.stringify(cardDoc(D, `reports/pead-${stamp}.md`), null, 1)); console.log(`wrote ${path.relative(ROOT, DP)}`); }
+  if (!arg('out') && !arg('to') && !arg('from') && MEM && !KEEPDUP) { await fs.writeFile(DP, JSON.stringify(cardDoc(D, `reports/pead-${stamp}.md`), null, 1)); console.log(`wrote ${path.relative(ROOT, DP)}`); }
   console.log(md.split('\n').slice(0, 14).join('\n')); console.log(`\nfull report: reports/pead-${stamp}.md (and .json with every primary-row trade)`);
 }
