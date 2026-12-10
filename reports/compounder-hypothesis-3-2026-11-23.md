@@ -127,7 +127,7 @@ The decision of 18 Nov gave `volAdjust` one more reading, "on the US store once 
 
 1. ~~**The 30% NYSE haircut**, checked against the 1997 paper. If the paper says otherwise the figure is corrected here; the pessimistic row does not depend on it.~~ **Closed 8 Dec 2026 — addendum 2 below: the paper says 30%, the figure stands.**
 2. ~~**The cap floor**, from the full survivor count.~~ **Closed 23 Nov 2026 — addendum 1 below: the floor stays at $300M.**
-3. **The delisting categories**, from the Sharadar schema — the one item that waits for the key, and the reason printing the schema is the first job with it. If the data cannot tell an acquisition from a failure, the convention is rewritten here first.
+3. ~~**The delisting categories**, from the Sharadar schema — the one item that waits for the key, and the reason printing the schema is the first job with it. If the data cannot tell an acquisition from a failure, the convention is rewritten here first.~~ **Closed 10 Dec 2026 — addendum 3 below: the data does tell them apart, the convention stands as written, each code has its row, and the owner has answered the one line that was his — an acquired holding is closed at the last traded price. All three items are closed: this file is final. No Sharadar price had been loaded.**
 
 Settled by the commit: the numbers marked *(owner)* as proposed, and the proceeds of a departed holding earning the benchmark's return. The owner can change either before the pull.
 
@@ -186,3 +186,70 @@ The paper does not fix one replacement value. It suggests running a test with �
 - As written on 23 Nov: both figures come from delistings before the late 1990s, and NYSE American is the AMEX of the paper.
 
 Still open: item 3 above — the delisting categories from the Sharadar schema, the one item that waits for the key.
+
+---
+
+## Addendum 3, 10 Dec 2026 — the delisting categories, from Sharadar's documentation
+
+Written in the twenty-first session. Nothing is bought, no file of the Prices plan has been downloaded and no price of a departed company has been seen. The codes and columns were read from Sharadar's public documentation pages (`sharadar.com/docs/actions`, `/docs/tickers`, `/docs/stocks`, `/docs/faqs`) through the session's page reader, not signed in and with no key — a reading that paraphrases, so it is a reading for the codes and what each row holds, not for wording. The files themselves are the check: `scripts/compounder-sharadar-us.mjs --check` prints every code, category and exchange name in the real files with its count before anything is loaded, and names any code that is not in the list below.
+
+**The item's question is answered: the data tells an acquisition from a failure. The convention of 23 Nov is applied as written and nothing in it is rewritten.**
+
+### Which code is which row
+
+The `actions` table has seven columns — `date`, `action`, `ticker`, `name`, `value`, `contraticker`, `contraname` — and 31 codes. Six of them say a share has stopped being listed, and for all six `date` is the share's last trade date:
+
+| Sharadar's code, on the departed company's own ticker | row of the convention | the holder is assumed to get |
+|---|---|---|
+| `acquisitionby` (the acquirer is `contraticker`) | acquired or merged | the last traded price |
+| `mergerto` (the survivor is `contraticker`) | acquired or merged | the last traded price |
+| `bankruptcyliquidation` | bankrupt or liquidated | the last traded price less the haircut |
+| `regulatorydelisting` | delisted by the exchange for cause | the last traded price less the haircut |
+| `voluntarydelisting` | voluntary delisting | as for cause |
+| `delisted`, with none of the above beside it | reason not given | as for cause |
+| no code at all within seven days of the series' last price day | reason not given | as for cause |
+
+**A correction to the README's wording of 8 Dec:** it paired `acquisitionby` with `mergerfrom`. `mergerfrom` is the row of the company that *survives* a merger; the company that ceases to exist carries `mergerto`. The same holds for `acquisitionof`, which is on the acquirer. The loader closes a holding on `acquisitionby` and `mergerto` only, and a test holds it to that.
+
+**Two codes on one share within seven days are one event**, and the order is: bankruptcy, then acquisition, then for cause, then voluntary, then the plain `delisted` *(session's proposal)*. So a company sold out of bankruptcy is a failure — the conservative reading, and usually what its shareholders got — and an acquisition recorded beside a plain `delisted` is an acquisition. The seven days are calendar days *(session's proposal)*; the load report counts how many series end with no code inside them.
+
+**Moved over the counter.** A change of venue is its own pair of codes, `exchangefrom` and `exchangeto`, with the venue's name in `contraname` and the first day on the new venue as the date. The convention already names this case ("went dark, moved over the counter") and gives it the haircut, so: **a move from an exchange to over the counter with no delisting code within seven days of it closes the holding at the last price before the move, less the haircut** — as written. The documentation does not say whether a share's prices go on in the `stocks` table after such a move. If they do, they are not used for a holding bought while the share was listed; the load report counts the series it happens in, and the owner can change this reading before any price is loaded, as with every number marked *(owner)*.
+
+### Which exchange takes which haircut
+
+The haircut goes by the last exchange the share was listed on: the venue history in the `actions` table where there is one, otherwise the `exchange` column of the `tickers` table, which the documentation says keeps the last listed exchange.
+
+| Sharadar's name | haircut |
+|---|---|
+| `NYSE` | 30% |
+| `NYSEMKT` (NYSE American — the AMEX of the 1997 paper) | 30% |
+| `NASDAQ` | 55% |
+| any other exchange — `NYSEARCA`, `BATS`, `TXSE` | 55% *(session's proposal: neither paper covers them, and the larger figure is the conservative one)* |
+| never on an exchange in the record, or no venue given | 55% *(session's proposal, same reason)* |
+
+The pessimistic row needs none of this: everything that is not an acquisition is a total loss.
+
+### What a "company" is in the files
+
+- **Kept:** price series (table `stocks`) whose `category` begins *Domestic Common Stock* — the plain one and the *Primary Class* — with a price on or after 1 Jan 2013. A *Secondary Class*, an ADR, a Canadian filer, a preferred share, a fund or a unit is not a holding of this screen.
+- **Tied to its SEC filer** by the CIK inside `secfilings`. A row carries one CIK, and the coverage count of 8 Dec showed what follows: a company that reorganised under a new registrant number is not found under its old one — that report's missing list (Xerox, Apache, Marvell …). For a departed filer Sharadar does not know by CIK, the loader looks for its EDGAR name in one series' name history (the `tickers` name, the names on that ticker's action rows, `namechangefrom` and `namechangeto`) on a date it was filing: exactly one such series is a match, two is none. A second pass ignores HOLDING(S) and GROUP, the words such a reorganisation adds. Every name match is written to a list beside the store and is read before the run; the load report gives their number. *(Session's proposal; the alternative is to leave those companies out, which leaves the hole the coverage report measured.)*
+- **A recycled ticker** is not a problem of this join: the documentation says the delisted company's ticker has a number appended and the price series is keyed by that ticker.
+- **Market cap on a date** is `closeunadj` × the cover-page shares filed by then; **returns** are on `closeadj` (splits, dividends, spinoffs); **the liquidity floor** is on `close` × `volume`, both split-adjusted, which is the dollars traded that day.
+
+### The one line that was the owner's — answered 10 Dec 2026: the last traded price
+
+**What an acquired holding is closed at.** Sharadar gives, for about 99% of acquisitions and mergers by its own count, the cash per share (`acquisitioncash`) and the shares of the acquirer per share (`acquisitionstock`) that holders received, and the two alternatives where holders could choose (`acquisitionelectcash`, `acquisitionelectstock`, which are not to be added together). The convention of 23 Nov says: the last traded price, which already reflects the offer.
+
+- **As written — the last traded price.** One rule for every acquisition, the same for the screen's names and the benchmark's, and it is what a holder could have sold at on the last day. It differs from the terms by whatever spread the deal still had on its last day — expected to be small for a cash deal, not measured — in both portfolios alike.
+- **The terms Sharadar gives.** Closer to what a holder who waited received. It needs the acquirer's price for the stock leg, a rule for elections and for the 1% without terms, and it leaves out contingent rights, which Sharadar does not value. More rules, more ways to be wrong, for a difference that falls on both sides of the comparison.
+
+**The session's proposal: as written.** The loader records the terms beside each acquisition and does not use them; once prices are loaded the report can say how far the last price was from the cash paid in the cash-only deals, as a check on "already reflects the offer".
+
+**The owner, 10 Dec 2026, the same session: as written — an acquired or merged holding is closed at the last traded price.** The terms stay recorded and unused, and the check on the cash-only deals is made when the prices are loaded, for information only: it does not change the rule.
+
+### What this addendum does not settle
+
+- It is a reading of the documentation, not of the files. Whether every departed series carries a code, how many are "reason not given", and whether prices go on after a move over the counter are counts the loader makes on the real files — and they are read before the backtest is run, not after.
+- Nothing here changes a number marked *(owner)* in the body of this file.
+
+Nothing is open. Item 3 is closed and this file is final, before any Sharadar price has been loaded.
