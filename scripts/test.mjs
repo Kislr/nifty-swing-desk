@@ -850,5 +850,42 @@ globalThis.fetch = async url => { const u = new URL(String(url)); if (!/^www\\.n
   assert(sh(titles[0] || '', { SESSION: '2026-12-02' }) === 'data: snapshot 2026-12-02' && sh(titles[1] || '', { SESSION: '2026-12-02' }) === 'data: results drift 2026-12-02', 'daily.yml: a session saved after midnight UTC keeps its own date in both titles');
   const bare = sh(titles[1] || '', { SESSION: '' }); assert(/^data: results drift \d{4}-\d\d-\d\d$/.test(bare) && near(bare.slice(-10)), 'daily.yml: without a saved session (the top-up by itself) the UTC date stands in'); }
 
+// ---- official closes (10 Dec 2026; reports/official-closes-2026-12-10.md): the day's bar is saved with NSE's last traded price, and the official close comes with the next row ----
+{ // a history file of three sessions, sixty names; rows are [open, high, low, prev, ltp, chg, pct, vol, val]
+  const names = Array.from({ length: 60 }, (_, i) => 'S' + String(i).padStart(2, '0')); const D = ['2026-12-01', '2026-12-02', '2026-12-03'];
+  const mkFile = () => ({ year: 2026, dates: D.slice(0, 2), symbols: Object.fromEntries(names.map((n, i) => [n, { o: [100, 101], h: [103, 104], l: [99, 100], c: [100 + i, 102 + i], v: [1000, 1100], t: [1, 1.1] }])), index: { name: 'NIFTY 50', o: [1, 1], h: [1, 1], l: [1, 1], c: [26000, 26100] } });
+  const row = (prev, ltp) => [ltp, ltp, ltp, prev, ltp, +(ltp - prev).toFixed(2), 0, 1000, 1];
+  // 2 Dec's rows give 1 Dec's official close: the same figure for most, another for S00 … S03 and S10, nothing for S59
+  const snap2 = { date: D[1], time: '16:00', rows: Object.fromEntries(names.slice(0, 59).map((n, i) => [n, row(i < 4 ? +(100 + i + 0.35).toFixed(2) : i === 10 ? 121 : 100 + i, 102 + i)])) };
+  // 3 Dec (today: its bar is in no file yet) gives 2 Dec's: S05 a little off, S06 10% off, and S07 on the day its 1:1 bonus went ex — the previous close stays raw
+  const snap3 = { date: D[2], time: '16:00', rows: Object.fromEntries(names.map((n, i) => [n, row(i === 5 ? 107.6 : i === 6 ? 120 : 102 + i, i === 7 ? 54.6 : 103 + i)])) };
+  const f = mkFile(); const R = E.officialCloses([f], [snap3, snap2]);
+  assert(R.fixes.length === 5 && R.days[D[0]] === 4 && R.days[D[1]] === 1 && f.symbols.S00.c[0] === 100.35 && f.symbols.S03.c[0] === 103.35 && f.symbols.S04.c[0] === 104 && f.symbols.S05.c[1] === 107.6 && f.symbols.S59.c[0] === 159 && f.symbols.S07.c[1] === 109
+    && R.fixes[0].date === D[0] && R.fixes[0].sym === 'S00' && R.fixes[0].from === 100 && R.fixes[0].to === 100.35 && f.symbols.S00.o[0] === 100 && f.symbols.S00.h[0] === 103 && f.symbols.S00.v[0] === 1000 && f.index.c[0] === 26000 && f.dates.length === 2,
+    'officialCloses: a day\'s close is set to the next row\'s previous close where the two differ — yesterday\'s from today\'s row though today has no bar on file yet; nothing else of the bar moves, and an ex-date needs no exception');
+  assert(R.far.length === 2 && R.far.some(x => x.sym === 'S10' && x.date === D[0] && x.bar === 110 && x.prev === 121) && R.far.some(x => x.sym === 'S06' && x.date === D[1]) && f.symbols.S10.c[0] === 110 && f.symbols.S06.c[1] === 108 && R.gapDays.length === 0,
+    'officialCloses: a bar more than 5% from NSE\'s figure is no rounding of a close — reported, never written');
+  assert(E.officialCloses([f], [snap2, snap3]).fixes.length === 0 && E.officialCloses([mkFile()], []).fixes.length === 0 && E.officialCloses([mkFile()], [{ date: '2026-11-28', rows: snap2.rows }]).fixes.length === 0, 'officialCloses: a second run changes nothing; no snapshot, or one from before the first bar, changes nothing');
+  // the session between is not in the history: most previous closes are another day's — the day is left alone, far list and all
+  const g = mkFile(); const gapSnap = { date: D[2], time: '16:00', rows: Object.fromEntries(names.map((n, i) => [n, row(+((102 + i) * (i % 2 ? 1.02 : 1.09)).toFixed(2), 105 + i)])) }; const G = E.officialCloses([g], [gapSnap]);
+  assert(G.fixes.length === 0 && G.gapDays.join() === D[1] && G.far.length === 0 && g.symbols.S01.c[1] === 103, 'officialCloses: after a session the history lacks (most names more than 0.5% off) the day is left as saved and named');
+  // the same fixes into a fresh copy of the files, and back
+  const fresh = mkFile(); const n1 = E.applyCloseFixes([fresh], R.fixes); const moved = fresh.symbols.S00.c[0] === 100.35 && fresh.symbols.S05.c[1] === 107.6; fresh.symbols.S01.c[0] = 555; const n2 = E.applyCloseFixes([fresh], R.fixes, true);
+  assert(n1 === 5 && moved && n2 === 4 && fresh.symbols.S00.c[0] === 100 && fresh.symbols.S05.c[1] === 105 + 2 && fresh.symbols.S01.c[0] === 555, 'applyCloseFixes: the fixes go into another copy of the files and come out again; a bar that is no longer the figure a fix expects is left alone');
+  // history wins over a snapshot when the bars are built, so the official close is what every reader sees
+  const snap1 = { date: D[0], time: '16:00', rows: Object.fromEntries(names.map((n, i) => [n, row(99, 100 + i)])) }; const bars = E.buildBars([f], [snap1, snap2, snap3]);
+  assert(bars.dates.join() === D.join() && bars.sym.S00.c[0] === 100.35 && bars.sym.S00.c[2] === 103 && bars.sym.S05.c[1] === 107.6, 'officialCloses: the bars carry the official close for the earlier days and the last traded price only for today');
+  // the books, before and after
+  const bk = (names, trades) => ({ from: '2026-11-17', trades, positions: names.map(sym => ({ sym })) });
+  const flips = M.booksFlips({ list: [bk(['A', 'B', 'C'], 0), bk(['A', 'B', 'C'], 0), bk(['A', 'B'], 1)] }, { list: [bk(['A', 'B', 'C'], 0), bk(['A', 'B', 'D'], 0), bk(['A', 'B'], 2)] });
+  assert(flips.length === 2 && flips[0].k === 2 && flips[0].was.join() === 'C' && flips[0].now.join() === 'D' && flips[1].k === 3 && flips[1].was.length === 0 && flips[1].tradesWas === 1 && flips[1].tradesNow === 2 && M.booksFlips(null, { list: [] }).length === 0,
+    'booksFlips: a book that holds other names, or has closed other trades, on the official closes is named; one that only changed in value is not');
+  const nd = E.noticesDigest([], null, undefined, { repaired: [], missing: [], gate: { source: 'index', n: 200 }, closes: { flips, far: [{ date: D[1], sym: 'S06', bar: 108, prev: 120 }] } });
+  const many = E.noticesDigest([], null, undefined, { closes: { flips: [1, 2, 3, 4, 5].map(k => ({ k, was: ['X'], now: ['Y'], tradesWas: 0, tradesNow: 0 })), far: [] } });
+  assert(/^DATA NOTICES\n• OFFICIAL CLOSE: book 2 holds D where the last traded prices had C — the replay at NSE's close is the record\n• OFFICIAL CLOSE: book 3 has closed 2 trades where the last traded prices had 1 /.test(nd) && /• CLOSE NOT SET: S06 2026-12-02 — the bar on file \(108\.00\) is -10\.0% from NSE's previous close \(120\.00\)/.test(nd)
+    && (many.match(/OFFICIAL CLOSE/g) || []).length === 3 && /and 2 more books/.test(many) && E.noticesDigest([], null, undefined, { repaired: [], missing: [], gate: { source: 'index', n: 200 }, closes: { flips: [], far: [] } }) === null,
+    'noticesDigest: a book the official close changed and a close that could not be set are each said once; an ordinary evening says nothing of the repair');
+}
+
 console.log('\n' + E.digest(res, E.DEFAULTS).split('\n').slice(0, 6).join('\n'));
 if (fails) { console.error(`\n${fails} test(s) failed`); process.exit(1); } else console.log('\nall tests passed');
