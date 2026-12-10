@@ -249,3 +249,106 @@ if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.
   assert(/\| priced on at least one of its cohort dates \| \*\*1\*\* \| \*\*33\.3%\*\* \|/.test(md) && /\*\*2 of 6 departed company-cohorts in the band are priced on the date: 33\.3%\.\*\*/.test(md) && /\| GONE THREE \| 23 \| \$9,000M \| 2 \| yes \|/.test(md) && /Counts only/.test(md) && !/GONE1|KEEP,/.test(md),
     'sharadar coverage: the report gives counts and the EDGAR names of what is missing — no row of the Tickers file'); }
 if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.log('all Sharadar coverage tests passed');
+
+// ---- the Sharadar loader: bulk files → price store, filer map, closing events (scripts/compounder-sharadar-us.mjs, 10 Dec 2026) ----
+// Made-up files only: nothing here is a row of Sharadar's. The convention tested is addendum 3 of reports/compounder-hypothesis-3-2026-11-23.md.
+{ const SL = await import('./compounder-sharadar-us.mjs'); const zlib = await import('node:zlib'); const fsL = await import('node:fs/promises'); const osL = await import('node:os'); const pathL = await import('node:path');
+  const tmp = await fsL.mkdtemp(pathL.join(osL.tmpdir(), 'sharadar-load-')); const sec = cik => `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${String(cik).padStart(10, '0')}`;
+  // a zip with one entry; `descriptor` writes it the way a streaming zipper does — sizes zero in the local header, a data descriptor after the data
+  const zipOf = (name, data, { descriptor = false, method = 8 } = {}) => { const nm = Buffer.from(name), body = method === 8 ? zlib.deflateRawSync(data) : data; const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(descriptor ? 8 : 0, 6); lh.writeUInt16LE(method, 8); if (!descriptor) { lh.writeUInt32LE(body.length, 18); lh.writeUInt32LE(data.length, 22); } lh.writeUInt16LE(nm.length, 26);
+    const dd = Buffer.alloc(descriptor ? 16 : 0); if (descriptor) { dd.writeUInt32LE(0x08074b50, 0); dd.writeUInt32LE(body.length, 8); dd.writeUInt32LE(data.length, 12); }
+    const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(method, 10); cd.writeUInt32LE(body.length, 20); cd.writeUInt32LE(data.length, 24); cd.writeUInt16LE(nm.length, 28); const eo = Buffer.alloc(22); eo.writeUInt32LE(0x06054b50, 0); eo.writeUInt16LE(1, 8); eo.writeUInt16LE(1, 10); eo.writeUInt32LE(46 + nm.length, 12); eo.writeUInt32LE(30 + nm.length + body.length + dd.length, 16);
+    return Buffer.concat([lh, nm, body, dd, cd, nm, eo]); };
+
+  // the vocabulary
+  assert(SL.venueClass('NYSE') === 'nyse' && SL.venueClass('NYSEMKT') === 'nyse' && SL.venueClass('NYSE American') === 'nyse' && SL.venueClass('NASDAQ') === 'nasdaq' && SL.venueClass('NYSEARCA') === 'other' && SL.venueClass('BATS') === 'other' && SL.venueClass('OTC') === 'otc' && SL.venueClass('') === 'none'
+    && SL.haircutOf('nyse') === 0.30 && SL.haircutOf('nasdaq') === 0.55 && SL.haircutOf('other') === 0.55 && SL.haircutOf('otc') === 0.55 && SL.haircutOf('none') === 0.55,
+    'sharadar load: 30% for a share last listed on NYSE or NYSE American, 55% for Nasdaq and for every other venue or none');
+  assert(SL.CLOSING.mergerto === 'acquired' && SL.CLOSING.acquisitionby === 'acquired' && SL.CLOSING.mergerfrom === undefined && SL.CLOSING.acquisitionof === undefined && SL.CLOSING.bankruptcyliquidation === 'failed' && SL.CLOSING.regulatorydelisting === 'forcause' && SL.CLOSING.voluntarydelisting === 'voluntary' && SL.CLOSING.delisted === 'unknown' && SL.CODES.length === 31,
+    'sharadar load: the codes that close a holding are the departed company\'s own — mergerto and acquisitionby, never the survivor\'s mergerfrom or the acquirer\'s acquisitionof');
+  assert(SL.normName('XEROX CORP') === 'XEROX' && SL.normName('QUIDEL CORP /DE/') === 'QUIDEL' && SL.normName('Core Laboratories N.V.') === 'CORE LABORATORIES' && SL.normName('Xample Holdings Corp') === 'XAMPLE HOLDINGS' && SL.normName('Xample Holdings Corp', true) === 'XAMPLE' && SL.normName('AT&T Inc.') === 'AT AND T',
+    'sharadar load: a name is compared without its legal form, state suffix or punctuation; the loose form also drops HOLDING(S) and GROUP');
+
+  // one series, its action rows → the events that close a holding
+  const ser = (o) => Object.assign({ ticker: 'T', cik: 1, name: 'T', category: 'Domestic Common Stock', exchange: 'NASDAQ', delisted: true, first: '2012-01-03', last: '2015-08-31' }, o); const act = (date, action, o) => Object.assign({ date, action, value: null, contraticker: '', contraname: '', name: '' }, o); const END = '2026-12-07';
+  const acq = SL.closingEvents(ser({}), [act('2015-08-31', 'acquisitionby', { value: 950, contraticker: 'BUYR' }), act('2015-08-31', 'acquisitioncash', { value: 12.5, contraticker: 'BUYR' }), act('2015-08-31', 'delisted', { value: 950 })], { fileEnd: END });
+  assert(acq.ended && acq.events.length === 1 && acq.events[0].kind === 'acquired' && acq.events[0].date === '2015-08-31' && acq.events[0].haircut === 0 && acq.events[0].terms.cash === 12.5 && acq.events[0].terms.by === 'BUYR' && acq.events[0].codes.length === 2,
+    'sharadar load: an acquisition beside a plain delisting code is one event, acquired, no haircut — the cash paid is recorded, not used');
+  const mrg = SL.closingEvents(ser({ last: '2021-03-31' }), [act('2021-03-31', 'mergerto', { contraticker: 'KEEP' }), act('2021-03-31', 'acquisitionstock', { value: 0.5, contraticker: 'KEEP' })], { fileEnd: END });
+  const surv = SL.closingEvents(ser({ delisted: false, last: END }), [act('2021-03-31', 'mergerfrom', { contraticker: 'MRGD' }), act('2020-01-10', 'acquisitionof', { contraticker: 'SMALL' })], { fileEnd: END });
+  assert(mrg.events.length === 1 && mrg.events[0].kind === 'acquired' && mrg.events[0].terms.stock[0].ratio === 0.5 && mrg.events[0].terms.stock[0].ticker === 'KEEP' && surv.ended === false && surv.events.length === 0,
+    'sharadar load: the company merged away is closed as acquired (mergerto); the survivor\'s mergerfrom and an acquirer\'s acquisitionof close nothing');
+  const bk = SL.closingEvents(ser({ exchange: 'NYSE', last: '2020-05-01' }), [act('2020-04-29', 'bankruptcyliquidation'), act('2020-05-01', 'acquisitionby', { contraticker: 'VULT' })], { fileEnd: END });
+  assert(bk.events.length === 1 && bk.events[0].kind === 'failed' && bk.events[0].date === '2020-04-29' && bk.events[0].listed === 'nyse' && bk.events[0].haircut === 0.30 && bk.events[0].terms === undefined,
+    'sharadar load: a company sold out of bankruptcy is a failure — the bankruptcy code decides, at the NYSE haircut');
+  const otc = SL.closingEvents(ser({ last: '2018-06-29' }), [act('2017-05-02', 'exchangefrom', { contraname: 'NASDAQ' }), act('2017-05-02', 'exchangeto', { contraname: 'OTC' }), act('2018-06-29', 'delisted')], { fileEnd: END });
+  assert(otc.events.length === 2 && otc.events[0].kind === 'otc' && otc.events[0].date === '2017-05-02' && otc.events[0].listed === 'nasdaq' && otc.events[0].haircut === 0.55 && otc.events[1].kind === 'unknown' && otc.events[1].codes[0] === 'delisted' && otc.events[1].listed === 'nasdaq' && otc.listed === 'nasdaq',
+    'sharadar load: a move over the counter with no delisting code is a closing event on its day, at the haircut of the exchange it left; the later end of the series is a second event');
+  const reg = SL.closingEvents(ser({ exchange: 'NYSE', last: '2019-03-29' }), [act('2018-03-01', 'regulatorydelisting'), act('2018-03-02', 'exchangefrom', { contraname: 'NYSE' }), act('2018-03-02', 'exchangeto', { contraname: 'OTC' })], { fileEnd: END });
+  assert(reg.events.length === 2 && reg.events[0].kind === 'forcause' && reg.events[0].codes.join() === 'regulatorydelisting' && reg.events[0].listed === 'nyse' && reg.events[0].haircut === 0.30 && reg.events[1].kind === 'unknown' && reg.events[1].date === '2019-03-29' && reg.events[1].codes.length === 0 && reg.events[1].listed === 'nyse',
+    'sharadar load: a delisting by the exchange and the move that follows it are one event (for cause); when the over-the-counter prices stop with no code, that is "reason not given"');
+  const none = SL.closingEvents(ser({ exchange: 'OTC', last: '2019-01-10' }), [], { fileEnd: END }); const vol = SL.closingEvents(ser({ exchange: 'NYSEARCA', last: '2016-02-01' }), [act('2016-02-01', 'voluntarydelisting')], { fileEnd: END }); const live = SL.closingEvents(ser({ delisted: false, last: '2026-12-04' }), [], { fileEnd: END });
+  assert(none.events.length === 1 && none.events[0].kind === 'unknown' && none.events[0].listed === 'otc' && none.events[0].haircut === 0.55 && vol.events[0].kind === 'voluntary' && vol.events[0].listed === 'other' && vol.events[0].haircut === 0.55 && live.ended === false && live.events.length === 0,
+    'sharadar load: a series that stops with no code is "reason not given" at 55%; a voluntary delisting from another venue takes 55%; a share priced to within a week of the file\'s last day has not ended');
+
+  // the three files, made up, and the plan made from the two small ones
+  const TH = 'table,permaticker,ticker,name,exchange,isdelisted,category,cusips,siccode,relatedtickers,firstpricedate,lastpricedate,secfilings';
+  const T = (table, ticker, name, exchange, del, cat, first, last, cik) => [table, '1', ticker, /,/.test(name) ? `"${name}"` : name, exchange, del, cat, '', '', '', first, last, cik === '' ? '' : sec(cik)].join(',');
+  const tickersCsv = [TH,
+    T('stocks', 'KEEP', 'Keeper Inc', 'NYSE', 'N', 'Domestic Common Stock', '2010-01-04', '2026-12-07', 11), T('fundamentals', 'KEEP', 'Keeper Inc', 'NYSE', 'N', 'Domestic Common Stock', '2010-01-04', '2026-12-07', 11),
+    T('stocks', 'KEEPB', 'Keeper Inc', 'NYSE', 'N', 'Domestic Common Stock Secondary Class', '2010-01-04', '2026-12-07', 11),
+    T('stocks', 'GONE1', 'Gone One, Inc.', 'NASDAQ', 'Y', 'Domestic Common Stock', '2012-01-03', '2015-08-31', 21),
+    T('stocks', 'FAIL', 'Failco', 'NYSEMKT', 'Y', 'Domestic Common Stock Primary Class', '2011-01-03', '2016-03-15', 22),
+    T('stocks', 'MOVR', 'OTC Mover Corp', 'NASDAQ', 'Y', 'Domestic Common Stock', '2012-01-03', '2018-06-29', 23),
+    T('stocks', 'NORSN', 'No Reason Inc', 'OTC', 'Y', 'Domestic Common Stock', '2013-02-01', '2019-01-10', 24),
+    T('stocks', 'XHLD', 'Xample Holdings Corp', 'NYSE', 'N', 'Domestic Common Stock', '2010-01-04', '2026-12-07', 77),
+    T('stocks', 'LOOS', 'Loosey Inc', 'NASDAQ', 'Y', 'Domestic Common Stock', '2012-01-03', '2017-06-30', 710),
+    T('stocks', 'TWIN', 'Twin Corp', 'NYSE', 'N', 'Domestic Common Stock', '2012-01-03', '2026-12-07', 720), T('stocks', 'TWIN1', 'Twin Corp', 'NYSE', 'Y', 'Domestic Common Stock', '2012-01-03', '2016-12-30', 721),
+    T('stocks', 'ADR1', 'Foreign Co', 'NYSE', 'N', 'ADR Common Stock', '2010-01-04', '2026-12-07', 31), T('stocks', 'OLD', 'Old Co', 'NYSE', 'Y', 'Domestic Common Stock', '2001-01-02', '2011-05-31', 32),
+    T('stocks', 'NOCIK', 'No Link Co', 'NYSE', 'N', 'Domestic Common Stock', '2010-01-04', '2026-12-07', ''), T('stocks', 'BANKS', 'Departed Bank', 'NYSE', 'Y', 'Domestic Common Stock', '2010-01-04', '2016-06-30', 60),
+    T('funds', 'ETF', 'A fund', 'NYSEARCA', 'N', 'ETF', '2010-01-04', '2026-12-07', '')].join('\r\n') + '\r\n';
+  const AH = 'date,action,ticker,name,value,contraticker,contraname'; const A = (date, action, ticker, value = '', ct = '', cn = '') => [date, action, ticker, ticker + ' name', value, ct, /,/.test(cn) ? `"${cn}"` : cn].join(',');
+  const actionsCsv = [AH, A('2015-08-31', 'acquisitionby', 'GONE1', 950, 'BUYR'), A('2015-08-31', 'acquisitioncash', 'GONE1', 12.5, 'BUYR'), A('2015-08-31', 'delisted', 'GONE1', 950), A('2016-03-15', 'bankruptcyliquidation', 'FAIL', 40),
+    A('2017-05-02', 'exchangefrom', 'MOVR', '', '', 'NASDAQ'), A('2017-05-02', 'exchangeto', 'MOVR', '', '', 'OTC'), A('2018-06-29', 'delisted', 'MOVR'), A('2018-06-01', 'namechangefrom', 'XHLD', '', '', 'XAMPLE CORP'), A('2018-06-01', 'namechangeto', 'XHLD', '', '', 'Xample Holdings Corp'),
+    A('2019-07-01', 'mergerfrom', 'KEEP', 300, 'SMALL'), A('2020-02-03', 'dividend', 'KEEP', 0.25), A('2021-01-04', 'newcode', 'KEEP')].join('\n') + '\n';
+  const universe = { companies: [{ cik: 11, ticker: 'KEEP', name: 'Keeper Inc', domestic: true, financial: false }, { cik: 12, ticker: 'BANK', name: 'A Bank', domestic: true, financial: true }, { cik: 77, ticker: 'XHLD', name: 'Xample Holdings Corp', domestic: true, financial: false }] };
+  const yrs = (a, b) => { const o = []; for (let y = a; y <= b; y++) o.push(`${y}-03-01`); return o; }; const fl = (name, a, b) => ({ name, annual: yrs(a, b), delist: [], dereg: [] });
+  const survivors = { filings: { 21: fl('GONE ONE INC', 2014, 2015), 22: fl('FAILCO', 2014, 2015), 23: fl('OTC MOVER CORP', 2014, 2018), 24: fl('NO REASON INC', 2014, 2018), 60: fl('DEPARTED BANK', 2014, 2016), 70: fl('XAMPLE CORP', 2014, 2018), 71: fl('LOOSEY GROUP INC', 2015, 2016), 72: fl('TWIN CORP', 2015, 2016), 73: fl('NEVER PRICED INC', 2015, 2016) },
+    departed: { 21: { name: 'GONE ONE INC', sic: 3570 }, 22: { name: 'FAILCO', sic: 2834 }, 23: { name: 'OTC MOVER CORP', sic: 7372 }, 24: { name: 'NO REASON INC', sic: 1311 }, 60: { name: 'DEPARTED BANK', sic: 6021 }, 70: { name: 'XAMPLE CORP', sic: 3577 }, 71: { name: 'LOOSEY GROUP INC', sic: 3577 }, 72: { name: 'TWIN CORP', sic: 3577 }, 73: { name: 'NEVER PRICED INC', sic: 3577 } } };
+  const tickersFile = pathL.join(tmp, 'tickers.csv.zip'), actionsFile = pathL.join(tmp, 'actions.csv'); await fsL.writeFile(tickersFile, zipOf('tickers.csv', Buffer.from(tickersCsv))); await fsL.writeFile(actionsFile, actionsCsv);
+  const P = await SL.plan({ tickersFile, actionsFile, universe, survivors, from: '2013-01-01' }); const st = P.sel.stat;
+  assert(st.priceRows === 14 && st.out.notCommon === 1 && st.out.secondaryClass === 1 && st.out.endedBefore === 1 && st.out.noCik === 1 && st.out.filerNotKnown === 4 && ['KEEP', 'GONE1', 'FAIL', 'MOVR', 'NORSN', 'XHLD', 'LOOS'].every(t => P.sel.series.has(t)) && P.sel.series.size === 7 && !P.sel.series.has('BANKS') && !P.sel.series.has('KEEPB') && P.sel.series.get('GONE1').name === 'Gone One, Inc.',
+    'sharadar load: kept are the domestic common series of filers the repository could screen — no secondary class, no ADR, no financial, nothing that ended before 2013; each left-out reason is counted');
+  const m = P.F.map;
+  assert(m.get(11)[0].ticker === 'KEEP' && m.get(11)[0].how === 'cik' && m.get(21)[0].ticker === 'GONE1' && m.get(70)[0].ticker === 'XHLD' && m.get(70)[0].how === 'name' && m.get(77)[0].how === 'cik' && m.get(71)[0].ticker === 'LOOS' && m.get(71)[0].how === 'name-loose' && !m.has(72) && !m.has(73) && !m.has(60)
+    && P.F.stat.byCik === 6 && P.F.stat.byName === 1 && P.F.stat.byNameLoose === 1 && P.F.stat.nameAmbiguous === 1 && P.F.stat.tried === 4 && P.F.nameMatches.length === 2 && P.F.nameMatches[0].edgarName === 'XAMPLE CORP',
+    'sharadar load: a filer is tied to its series by CIK; a departed filer Sharadar knows under a new registrant number is found by its EDGAR name in one series\' name history — two candidates is no match, and every name match is listed for reading');
+  const D = P.departures;
+  assert(D.GONE1.events[0].kind === 'acquired' && D.FAIL.events[0].kind === 'failed' && D.FAIL.events[0].listed === 'nyse' && D.FAIL.events[0].haircut === 0.30 && D.MOVR.events.map(e => e.kind).join() === 'otc,unknown' && D.NORSN.events[0].kind === 'unknown' && D.NORSN.events[0].haircut === 0.55 && D.KEEP.ended === false && D.KEEP.events.length === 0 && D.LOOS.events[0].kind === 'unknown'
+    && P.count.ended === 5 && P.count.byKind.acquired === 1 && P.count.byKind.failed === 1 && P.count.byKind.unknown === 3 && P.count.noCode === 2 && P.count.withTerms === 1 && P.count.movedOtcThenPriced === 1 && P.actions.unknownCodes.join() === 'newcode' && P.fileEnd === '2026-12-07',
+    'sharadar load: every series that ended has its closing events; the survivor of a merger has none; a code the documentation does not list is reported, not guessed at');
+  const qf = pathL.join(tmp, 'quoted-actions.csv'); await fsL.writeFile(qf, AH + '\r\n2015-08-31,acquisitionby,GONE1,"Gone One, Inc.",950,BUYR,"Buyer, Inc."\r\n2014-02-03,dividend,GONE1,"Gone ""One""\nformerly Older Name",0.1,,\r\n2013-05-01,namechangefrom,GONE1,"Gone One, Inc.",,,Older Name Corp\r\n2015-08-31,delisted,OTHER,Other,1,,\r\n');
+  const RA = await SL.readActions(qf, new Set(['GONE1']));
+  assert(RA.rows === 4 && RA.codes.dividend === 1 && RA.by.get('GONE1').length === 2 && RA.by.get('GONE1')[0].action === 'namechangefrom' && RA.by.get('GONE1')[1].contraname === 'Buyer, Inc.' && RA.by.get('GONE1')[1].value === 950 && !RA.by.has('OTHER') && [...RA.names.get('GONE1')].sort().join('|') === 'Gone "One"\nformerly Older Name|Gone One, Inc.|Older Name Corp',
+    'sharadar load: the actions file is streamed — quoted commas, doubled quotes and a line break inside quotes kept; every row counted by code, only the used rows of wanted tickers held, and every name a ticker has carried');
+  let wrong = null; try { await SL.plan({ tickersFile: actionsFile, actionsFile, universe, survivors }); } catch (e) { wrong = e.message; }
+  assert(/does not look like Sharadar's tickers table/.test(wrong || ''), 'sharadar load: a file that is not the tickers table is refused by its header');
+
+  // the price pass: a zip written with a data descriptor (no sizes up front), read as a stream; and the same rows from a plain .csv
+  const SH = 'ticker,date,open,high,low,close,volume,closeadj,closeunadj,lastupdated';
+  const stocksCsv = [SH, 'KEEP,2012-12-31,9,9.5,8.5,9,1000,8.1,18,2026-12-07', 'KEEP,2013-01-02,10,11,9,10,2000000,9,20,2026-12-07', 'KEEP,2013-01-03,10,12,10,11,1000000,9.9,22,2026-12-07', 'GONE1,2013-01-02,5,5,5,5,100,5,5,2026-12-07', '"KEEP",2014-01-02,20,20,20,20,500000,19,20,2026-12-07', 'ETF,2013-01-02,1,1,1,1,1,1,1,2026-12-07', 'GONE1,2013-01-03,5,6,5,,0,,,2026-12-07', 'NORSN,2026-12-07,1,1,1,1,10,1,1,2026-12-07'].join('\n') + '\n';
+  const zf = pathL.join(tmp, 'stocks.csv.zip'), cf = pathL.join(tmp, 'stocks.csv'), sf = pathL.join(tmp, 'stored.zip'); await fsL.writeFile(zf, zipOf('stocks.csv', Buffer.from(stocksCsv), { descriptor: true })); await fsL.writeFile(cf, stocksCsv.replace(/\n/g, '\r\n')); await fsL.writeFile(sf, zipOf('stocks.csv', Buffer.from(stocksCsv), { method: 0 }));
+  const want = new Set(['KEEP', 'GONE1', 'NORSN']); const X = await SL.splitPricesByYear(zf, want, { from: '2013-01-01', tmpDir: pathL.join(tmp, 't1') }); const X2 = await SL.splitPricesByYear(cf, want, { from: '2013-01-01', tmpDir: pathL.join(tmp, 't2') }); const X3 = await SL.splitPricesByYear(sf, want, { from: '2013-01-01', tmpDir: pathL.join(tmp, 't3') });
+  const y13 = await fsL.readFile(pathL.join(tmp, 't1', '2013.csv'), 'utf8');
+  assert(X.rows === 8 && X.kept === 6 && X.years.join() === '2013,2014,2026' && X.fileEnd === '2026-12-07' && X.seen.get('KEEP').n === 3 && X.seen.get('KEEP').first === '2013-01-02' && X.seen.get('KEEP').last === '2014-01-02' && !X.seen.has('ETF')
+    && X2.kept === 6 && y13 === await fsL.readFile(pathL.join(tmp, 't2', '2013.csv'), 'utf8') && X3.kept === 6 && y13 === await fsL.readFile(pathL.join(tmp, 't3', '2013.csv'), 'utf8'),
+    'sharadar load: the stocks file is read as a stream — from a zip with no sizes up front, a stored zip, or a .csv with CRLF — keeping only the wanted tickers from 2013 on, split by year');
+  const Y = SL.buildYear('2013', y13, { dates: ['2013-01-02', '2013-01-03', '2013-01-04'], index: { o: [840, 850, 860], h: [845, 855, 865], l: [835, 845, 855], c: [842, 852, 862] } }); const K = Y.symbols.KEEP, G = Y.symbols.GONE1;
+  assert(Y.year === 2013 && Y.dates.join() === '2013-01-02,2013-01-03' && K.c.join() === '9,9.9' && K.o[0] === 9 && K.h[0] === 9.9 && K.l[0] === 8.1 && K.u.join() === '20,22' && K.v[0] === 2000000 && K.t[0] === 20 && K.t[1] === 11 && G.c[0] === 5 && G.c[1] === null && Y.index.name === '^RUT' && Y.index.c.join() === '842,852' && Object.keys(K).join() === 'o,h,l,c,v,t,u',
+    'sharadar load: a year of the store — c is closeadj, open/high/low scaled by closeadj ÷ close, t the dollars traded in $M, u the unadjusted close for market cap; a row without a close leaves a gap; the Russell 2000 is copied by date');
+  let notStocks = null; try { await SL.splitPricesByYear(actionsFile, want, { tmpDir: pathL.join(tmp, 't4') }); } catch (e) { notStocks = e.message; }
+  X.lastDiffers = 0; const md = SL.reportLines(P, X, { stamp: '2026-12-10' }).join('\n');
+  assert(/does not look like Sharadar's stocks table/.test(notStocks || '') && /\*\*7\*\* \(5 delisted\)/.test(md) && /6 by CIK, 1 by an exact name/.test(md) && /5 of the kept series have stopped/.test(md) && /`newcode` \(1\)/.test(md) && !/GONE1|MOVR|NORSN|XHLD|Gone One|XAMPLE/.test(md),
+    'sharadar load: the report gives counts and the codes — no ticker, no name, no row of any Sharadar file; a file that is not the stocks table is refused');
+  await fsL.rm(tmp, { recursive: true, force: true }); }
+if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.log('all Sharadar loader tests passed');

@@ -184,15 +184,25 @@ try {
       for (const d of Object.keys(fills).sort()) { const f = fills[d]; const file = histFiles.find(h => h.dates && h.dates.includes(d)); if (!file) continue;
         const snap = { date: d, rows: {}, index: { name: 'NIFTY 50', open: f.o ?? null, high: f.h ?? null, low: f.l ?? null, ltp: f.c } };
         E.appendSnapshotToHistory(file, snap); repairs.push({ date: d, source: f.source, snap }); console.log(`index repair: NIFTY 50 ${d} = ${f.c} (${f.source})`); } } }
+  // Official closes (10 Dec 2026, owner's decision; reports/official-closes-2026-12-10.md), before anything is computed. NSE's row gives the last
+  // traded price and that is what a day is saved with; the official close — what the backfill's bars and every backtest carry — comes with the
+  // next row, as its previous close. So each run sets the earlier day's close from the rows on file: yesterday's from today's, and on its first
+  // run every earlier day's from the snapshots kept since 16 Oct. No call to NSE. Today's bar is the last price until tomorrow's run; if
+  // yesterday's digest said something of the books that the official close does not bear out, today's says so (the flips, below).
+  const closeFix = E.officialCloses(histFiles, snaps); const yesterday = pre.dates[iL - 1] || null;
+  if (closeFix.fixes.length) { const big = closeFix.fixes.reduce((m, x) => (Math.abs(x.from / x.to - 1) > Math.abs(m.from / m.to - 1) ? x : m)); const ds = Object.keys(closeFix.days).sort();
+    console.log(`official closes: ${closeFix.fixes.length} bar(s) on ${ds.length} day(s) (${ds[0]}${ds.length > 1 ? ' → ' + ds[ds.length - 1] : ''}) set from the next row's previous close — ${closeFix.days[yesterday] || 0} of them yesterday's (${yesterday}); largest ${big.sym} ${big.date} ${big.from} → ${big.to}`); }
+  else console.log('official closes: nothing to set');
+  for (const d of closeFix.gapDays) console.warn(`official closes: ${d} left as saved — the session after it is not in the history, so the next row's previous close is another day's`);
+  for (const x of closeFix.far) console.warn(`official closes: ${x.sym} ${x.date} left as saved — the bar (${x.bar}) is ${((x.bar / x.prev - 1) * 100).toFixed(1)}% from NSE's previous close (${x.prev}); check it from home`);
   const result = E.analyzeLatest(histFiles, snaps, config.risk, custom, adjustments);
   // The live list is ranked on the point-in-time NIFTY 500 membership, as the paper books are (A22 step 1 (v), 25 Nov 2026). Until now it relied
   // on a non-member having no bar today — true every evening except one on which a members top-up has just loaded a past member's bars.
   const MEMB = await readJSON(path.join(DATA, 'membership', 'members.json'), null); const memFilter = MEMB ? membershipFilter(MEMB) : null;
   const mom = M.selectAt(result.bars, result.bars.dates.length - 1, config.momentum || {}, custom, memFilter);
-  const notices = E.noticesDigest(pend, gap, pend.length ? applyPend : undefined, { repaired: repairs, missing: E.indexHoles(result.bars, result.bars.dates.length - 1), gate: mom.gate });
   E.tagMomentum(result.signals, mom.ranked, (config.momentum && config.momentum.holdRank) || M.DEFAULTS.holdRank);   // momentum pullbacks first, tagged for the digest and latest.json
   // Paper book: the engine's rules replayed from PAPER.from on the same bars, beside the index funds (price indices saved day by day in data/benchmarks/live.json).
-  let paper = null, books = null, live = null, todayBm = {};
+  let paper = null, books = null, live = null, todayBm = {}, flips = [];
   if (PAPER && PAPER.from) {
     live = await readJSON(LIVE_BM, {}); const got = await fetchBenchmarks(PAPER.benchmarks || [], date);
     // The call also carries the previous close: if the last trading day's close is missing (a failed fetch that day), fill it — a one-day gap heals itself.
@@ -202,13 +212,20 @@ try {
     for (const name of PAPER.benchmarks || []) if (name !== 'NIFTY 50' && !merged[name]) merged[name] = {};
     // point-in-time NIFTY 500 membership (audit A6): the book ranks what the backtest ranks — MEMB, read above for the live list
     // Book 1 is the book the digest has carried since 13 Nov 2026 — the same call with the same arguments; books 2…n start on the following sessions (A21).
-    books = M.paperBooks(result.bars, config.momentum || {}, custom, { from: PAPER.from, books: PAPER.books || 1, starts: PAPER.starts, fund: PAPER.fund || (PAPER.benchmarks || []).find(n => n !== 'NIFTY 50'), capital: PAPER.capital || config.risk.capital, benchmarks: merged, filter: memFilter, membersAsOf: MEMB ? MEMB.asOf : null });
+    const bookOpts = { from: PAPER.from, books: PAPER.books || 1, starts: PAPER.starts, fund: PAPER.fund || (PAPER.benchmarks || []).find(n => n !== 'NIFTY 50'), capital: PAPER.capital || config.risk.capital, benchmarks: merged, filter: memFilter, membersAsOf: MEMB ? MEMB.asOf : null };
+    books = M.paperBooks(result.bars, config.momentum || {}, custom, bookOpts);
+    // The flips (10 Dec 2026): the same replay on the closes as they stood before today's repair — the last traded prices yesterday's digest went
+    // by. A book that holds other names, or has closed a different number of trades, is named in the digest once; the replay at NSE's close is the record.
+    if (books && closeFix.fixes.length) { E.applyCloseFixes(histFiles, closeFix.fixes, true); const was = M.paperBooks(E.buildBars(histFiles, snaps, { adjustments }), config.momentum || {}, custom, bookOpts); E.applyCloseFixes(histFiles, closeFix.fixes);
+      flips = M.booksFlips(was, books); for (const f of flips) console.log(`official closes: book ${f.k} (from ${f.from}) — at NSE's closes it holds ${f.now.join(', ') || 'the same names'}${f.was.length ? ` where the last traded prices had ${f.was.join(', ')}` : ''}; closed trades ${f.tradesWas} → ${f.tradesNow}`);
+      if (!flips.length) console.log(`official closes: the ${books.started} book(s) hold the same names and have closed the same trades on either close`); }
     paper = books ? books.list[0] : null;
     if (!paper) console.log(`paper book starts ${PAPER.from}; no bar on or after that date yet`);
     else if (books.n > 1) { console.log(`paper books: ${books.started} of ${books.n} started (${books.starts[0]} → ${books.starts[books.started - 1]})${books.frozen ? ', start days from config.json' : ''}${books.inexact.length ? `; fund close missing on the first or last day of book ${books.inexact.join(', ')}` : ''}`);
       if (!books.pending && !books.frozen) console.log(`paper books: all ${books.n} have started — freeze the start days: config.json → paper.starts = ${JSON.stringify(books.starts)}`); }
     const T = books && books.t2t; if (T) console.log(`paper books, trade-for-trade (A22): series on record for ${T.known} of book 1's ${T.days} days${T.from ? ` (from ${T.from})` : ''}; held in BE / BZ today: ${T.held.length ? T.held.map(h => `${h.sym} ${h.series} (books ${h.books.join(', ')})`).join('; ') : 'none'}; purchases or sales at a band on those days: ${T.fills.length ? T.fills.map(f => `${f.date} ${f.side} ${f.sym} ${f.band} (books ${f.books.join(', ')})`).join('; ') : 'none'}`);
   }
+  const notices = E.noticesDigest(pend, gap, pend.length ? applyPend : undefined, { repaired: repairs, missing: E.indexHoles(result.bars, result.bars.dates.length - 1), gate: mom.gate, closes: { flips, far: closeFix.far.filter(x => x.date === yesterday) } });
   // One Telegram message whenever possible: the watch-only lists give way first (E.DIGEST_CAPS); momentum, the paper book, the pullbacks and the reminders never do.
   // Open positions pasted into config.json get one rule line each (E.positionLine); a hand-bought momentum name is read against today's ranking.
   // A reminder is printed once (2 Dec 2026): in the first digest on or after its date. The digest before this one is the last snapshot on file
@@ -226,6 +243,8 @@ try {
   await fs.mkdir(HISTDIR, { recursive: true });
   const yfs = {}; const yearFile = async y => yfs[y] || (yfs[y] = (await readJSON(path.join(HISTDIR, y + '.json'), null)) || { year: Number(y), dates: [], symbols: {}, index: null });
   for (const r of repairs) { const yf = await yearFile(r.date.slice(0, 4)); if (yf.dates.includes(r.date)) E.appendSnapshotToHistory(yf, r.snap); }
+  for (const y of new Set(closeFix.fixes.map(x => x.date.slice(0, 4)))) await yearFile(y);   // the official closes go into the files read fresh from disk, as the index repairs do
+  if (closeFix.fixes.length) E.applyCloseFixes(Object.values(yfs), closeFix.fixes);
   if (!result.reg.intraday || config.alertIntraday) E.appendSnapshotToHistory(await yearFile(String(year)), doc);
   for (const yf of Object.values(yfs)) await fs.writeFile(path.join(HISTDIR, yf.year + '.json'), JSON.stringify(yf));
   if (!result.reg.intraday || config.alertIntraday) {

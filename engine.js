@@ -552,6 +552,38 @@
     for (const [s, e] of Object.entries(ex)) { if (s === '__index' || !e || !(e.prev > 0)) continue; const B = bars.sym[s]; const y = B && B.c[i - 1]; if (!(y > 0)) continue; n++; if (Math.abs(y / e.prev - 1) > 0.005) off++; }
     return { date, prevDate: bars.dates[i - 1], n, off, share: n ? off / n : 0, missing: n >= 50 && off / n > 0.4 };
   }
+  /** Official closes (10 Dec 2026, owner's decision). NSE's market-watch row gives the last traded price, and that is what the job saves as
+   *  the day's close; the official close — the last half-hour's average, which the home backfill's bars and so every backtest carry —
+   *  comes one session later, as the next row's previous close. For a little over half the names the two are different figures
+   *  (reports/official-closes-2026-12-10.md). This reads the official one back: for each snapshot in `snaps` whose day directly follows a
+   *  bar-day in `files` (history file objects, mutated), that earlier day's close is set to the snapshot's previous close where the two
+   *  differ. NSE does not restate the figure on an ex-date — it quotes the day's change on the adjusted base and leaves the previous close
+   *  raw (TECHM, 30 Nov 2026: 1,813.90) — and the history files are raw, so an ex-date needs no exception.
+   *  Left alone: a day followed by a session the history lacks (sessionGap's test — over 40% of at least 50 names more than 0.5% off);
+   *  a name whose bar is more than `maxGap` (5%) from NSE's figure, which is no rounding of a close (returned in `far`, never written);
+   *  a name with no bar that day. Open, high, low and volume are not touched. Running it again changes nothing.
+   *  → { fixes: [{date, sym, from, to}], days: {date: fixes}, gapDays: [dates], far: [{date, sym, bar, prev}] } */
+  function officialCloses(files, snaps, opts) {
+    const maxGap = (opts && opts.maxGap) || 0.05; const out = { fixes: [], days: {}, gapDays: [], far: [] }; const fileOf = {}; const all = [];
+    const seen = new Set(); const add = d => { if (d && !seen.has(d)) { seen.add(d); all.push(d); } };
+    for (const f of files || []) for (const d of (f && f.dates) || []) { add(d); fileOf[d] = f; }
+    for (const s of snaps || []) add(s && s.date);   // today's snapshot is a session too, though its bar is not in a file yet
+    all.sort(); const pos = {}; all.forEach((d, i) => (pos[d] = i));
+    for (const snap of (snaps || []).slice().sort((a, b) => a.date.localeCompare(b.date))) {
+      const i = pos[snap.date]; if (i == null || i < 1 || !snap.rows) continue; const day = all[i - 1]; const f = fileOf[day]; if (!f) continue; const k = f.dates.indexOf(day); const todo = []; let n = 0, off = 0;
+      for (const [s, a] of Object.entries(snap.rows)) { const prev = rowObj(s, a).prev; const B = f.symbols && f.symbols[s]; const c = B && B.c ? B.c[k] : null; if (!(prev > 0) || !(c > 0)) continue;
+        const d = Math.abs(c / prev - 1); n++; if (d > 0.005) off++; if (c === prev) continue; if (d > maxGap) out.far.push({ date: day, sym: s, bar: c, prev }); else todo.push({ date: day, sym: s, from: c, to: prev }); }
+      if (n >= 50 && off / n > 0.4) { out.gapDays.push(day); out.far = out.far.filter(x => x.date !== day); continue; }
+      for (const x of todo) { f.symbols[x.sym].c[k] = x.to; out.fixes.push(x); } if (todo.length) out.days[day] = todo.length; }
+    return out;
+  }
+  /** The same fixes written into another copy of the files (the job computes on the files it loaded and writes the ones it reads fresh
+   *  from disk); `revert` puts the earlier figures back. A bar that is no longer the figure the fix started from is left as it is. */
+  function applyCloseFixes(files, fixes, revert) {
+    let n = 0; for (const x of fixes || []) for (const f of files || []) { const k = f && f.dates ? f.dates.indexOf(x.date) : -1; if (k < 0) continue; const B = f.symbols && f.symbols[x.sym]; if (!B || !B.c) continue;
+      const want = revert ? x.to : x.from; if (B.c[k] === want) { B.c[k] = revert ? x.from : x.to; n++; } }
+    return n;
+  }
   /** Has the latest saved snapshot already got everything NSE can have published? (21 Nov 2026.) `latest` = {date, time} of the last
    *  snapshot on file; `nowMs` = the clock. The last session that can be final is today's once it is 16:00 IST (the table's closing
    *  stamp), otherwise the previous calendar day's. If the snapshot on file is that day's — or a later one — and carries the 16:00
@@ -586,7 +618,10 @@
   function provisionalEvent(p) { return { exDate: p.exDate, type: 'provisional', detail: `÷${p.factor}, read off NSE's change on the ex-date by the daily job`, factor: p.factor, observed: p.observed, source: `daily job ${p.exDate}: NSE change ${p.pct}% on a close of ${p.close} after ${p.yclose}`, checked: `${p.prevDate} close ${p.yclose} → ${p.exDate} NSE previous close ${p.prev}, adjusted base ${p.implied}`, apply: true, provisional: true }; }
   /** Telegram block for the data notices; null when there is nothing to say. `applied` false = found but not written (too many at once).
    *  `ix` (21 Nov 2026, audit A8) = { repaired: [{date, source}], missing: [dates], gate } — index closes the job filled today, the ones
-   *  still missing, and the momentum gate it computed, so a gate that stepped over a hole or fell back to breadth is never silent. */
+   *  still missing, and the momentum gate it computed, so a gate that stepped over a hole or fell back to breadth is never silent.
+   *  ix.closes (10 Dec 2026) = { flips: momentum.booksFlips, far: [{date, sym, bar, prev}] } — books that hold other names, or have closed
+   *  other trades, now that yesterday's closes are NSE's official ones, and a bar of yesterday too far from NSE's figure to be set. An
+   *  ordinary evening has neither and the block says nothing of the repair. */
   function noticesDigest(pend, gap, applied, ix) {
     const L = []; pend = pend || [];
     for (const p of pend.slice(0, 6)) L.push(`• ${applied === false ? 'LOOKS ADJUSTED, NOT APPLIED' : 'ADJUSTED'}: ${p.sym} ÷${p.factor} before ${p.exDate} — NSE's change today is ${pct(p.pct)} where the raw bars say ${pct((p.close / p.yclose - 1) * 100, 1)}: a bonus or split went ex. ${applied === false ? 'Too many in one day to apply unseen; check and run corporate-actions' : 'Provisional until the corporate-actions refresh'} (BACKFILL.md)`);
@@ -595,6 +630,10 @@
     if (ix) { const list = a => a.slice(0, 4).join(', ') + (a.length > 4 ? ` and ${a.length - 4} more` : ''); const rep = ix.repaired || [], miss = ix.missing || [], g = ix.gate;
       if (rep.length) L.push(`• INDEX REPAIRED: the NIFTY 50 close for ${list(rep.map(r => r.date))} was missing and is now filled (${[...new Set(rep.map(r => r.source))].join('; ')})`);
       if (miss.length) L.push(`• INDEX GAP: no NIFTY 50 close for ${list(miss)} — the repair is retried at every run${g && g.source === 'index' && g.holes ? `; the gate's ${g.n}-day average steps over ${g.holes === 1 ? 'it' : 'them'} (${g.holes} of ${g.n})` : ''}. If it stays, fill it from home (BACKFILL.md, "A missing index bar")`);
+      const cl = ix.closes; if (cl) { const fl = cl.flips || [];
+        for (const f of fl.slice(0, 3)) L.push(`• OFFICIAL CLOSE: book ${f.k} ${f.was.length || f.now.length ? `holds ${f.now.join(', ') || 'no other name'} where the last traded prices had ${f.was.join(', ') || 'none'}` : `has closed ${f.tradesNow} trade${f.tradesNow === 1 ? '' : 's'} where the last traded prices had ${f.tradesWas}`} — the replay at NSE's close is the record`);
+        if (fl.length > 3) L.push(`• … and ${fl.length - 3} more book${fl.length - 3 === 1 ? '' : 's'} (in the run's log)`);
+        for (const x of (cl.far || []).slice(0, 2)) L.push(`• CLOSE NOT SET: ${x.sym} ${x.date} — the bar on file (${fmt(x.bar)}) is ${pct((x.bar / x.prev - 1) * 100, 1)} from NSE's previous close (${fmt(x.prev)}); left as saved, check from home`); }
       if (g && g.source === 'breadth') L.push(`• GATE FROM BREADTH: the NIFTY 50 series cannot give a ${g.n}-day average today (too many closes missing, or too short), so the gate is the share of stocks above their own 200-day average (${Math.round(g.breadth * 100)}%) — not the rule the backtest used`); }
     return L.length ? ['DATA NOTICES', ...L].join('\n') : null;
   }
@@ -696,5 +735,5 @@
   }
 
   return { SECTOR_LISTS, SECTOR_OF, DEFAULTS, F, tick, fmt, pct, esc, rowObj, sectorOf, parseAny, rowsFromCSV, rowsFromPaste, rowsFromNseApi, toSnapshotDoc,
-    sameIndex, buildBars, clipBars, seriesAt, T2T, applyAdjustments, appendSnapshotToHistory, analyzeAt, analyzeLatest, buildSignals, sizing, journalStatus, DISCRETIONARY, discretionaryCheck, bookStats, POSITION_RULES, positionLine, positionsDigest, pendingAdjustments, sessionGap, sessionDone, indexHoles, failureNotice, provisionalEvent, noticesDigest, snapFactor, tagMomentum, digest, digestFit, DIGEST_CAPS, TELEGRAM_MAX, chunks, remindersDue, indexCode, benchmarkClose, INDEX_CODES, indicators: { sma, atr, rsi, candles } };
+    sameIndex, buildBars, clipBars, seriesAt, T2T, applyAdjustments, appendSnapshotToHistory, analyzeAt, analyzeLatest, buildSignals, sizing, journalStatus, DISCRETIONARY, discretionaryCheck, bookStats, POSITION_RULES, positionLine, positionsDigest, pendingAdjustments, sessionGap, officialCloses, applyCloseFixes, sessionDone, indexHoles, failureNotice, provisionalEvent, noticesDigest, snapFactor, tagMomentum, digest, digestFit, DIGEST_CAPS, TELEGRAM_MAX, chunks, remindersDue, indexCode, benchmarkClose, INDEX_CODES, indicators: { sma, atr, rsi, candles } };
 });
