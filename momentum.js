@@ -318,6 +318,17 @@
     out.t2t = booksT2T(out);
     return out;
   }
+  /** What a change of closes did to the books (10 Dec 2026): `was` and `now` are two paperBooks replays to the same day, on the closes
+   *  before and after the daily job set yesterday's to NSE's official figures (engine.officialCloses). → one entry for each book whose
+   *  holdings or number of closed trades differ: { k, from, was: names held only before, now: names held only now, tradesWas, tradesNow }.
+   *  A book that only changed in value — the same names marked at other closes — is not in it. */
+  function booksFlips(was, now) {
+    const out = []; if (!was || !now || !was.list || !now.list) return out;
+    for (let k = 0; k < Math.min(was.list.length, now.list.length); k++) { const a = was.list[k], b = now.list[k]; const ha = a.positions.map(p => p.sym), hb = b.positions.map(p => p.sym);
+      const gone = ha.filter(x => !hb.includes(x)).sort(), come = hb.filter(x => !ha.includes(x)).sort();
+      if (gone.length || come.length || a.trades !== b.trades) out.push({ k: k + 1, from: b.from, was: gone, now: come, tradesWas: a.trades, tradesNow: b.trades }); }
+    return out;
+  }
   /** The books' trade-for-trade record in one object (A22): { days, known, from, today, held, fills, doubtful, share }.
    *  days / known / from — book 1's sessions (the longest book), how many have the series on record, and the first that has; today — whether today's is;
    *  held  — [{ sym, series, band, pct, since, books: [k…] }]: names held today in BE / BZ, and by which books;
@@ -387,5 +398,5 @@
     return L.join('\n');
   }
 
-  return { DEFAULTS, READING, gateAt, rankAt, selectAt, simulate, stats, digest, smaAt, smaOver, volFlags, paperBook, paperDigest, paperBooks, booksReading, booksLine, seriesDrawdown, BAND, bandAt, t2tReport, booksT2T, t2tLine };
+  return { DEFAULTS, READING, gateAt, rankAt, selectAt, simulate, stats, digest, smaAt, smaOver, volFlags, paperBook, paperDigest, paperBooks, booksFlips, booksReading, booksLine, seriesDrawdown, BAND, bandAt, t2tReport, booksT2T, t2tLine };
 });
