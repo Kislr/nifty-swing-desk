@@ -1,9 +1,9 @@
 {
- "asOf": "2026-12-10",
+ "asOf": "2026-12-11",
  "report": "reports/pead-2026-11-23-adjusted-members.md",
  "events": {
-  "built": "2026-12-10",
-  "to": "2026-12-10"
+  "built": "2026-12-11",
+  "to": "2026-12-12"
  },
  "verdict": {
   "result": "pass",
@@ -18,7 +18,7 @@
  },
  "desk": {
   "n": 340,
-  "expectancy": 0.094,
+  "expectancy": 0.095,
   "meanExcess": -0.15
  },
  "reportAsOf": "2026-11-20",
@@ -1160,14 +1160,14 @@
      "entryDate": "2026-11-16",
      "entry": 6700.03,
      "stop": 6104.82,
-     "exitDate": "2026-12-10",
-     "exit": 6769.83,
+     "exitDate": "2026-12-11",
+     "exit": 6794.29,
      "reason": "end of data",
      "open": true,
-     "bars": 17,
-     "ret": 1.04,
-     "Rm": 0.117,
-     "excess": -1.25,
+     "bars": 18,
+     "ret": 1.41,
+     "Rm": 0.158,
+     "excess": -1.69,
      "promise": false,
      "desk": false,
      "forward": false
@@ -1180,14 +1180,14 @@
      "entryDate": "2026-11-16",
      "entry": 31942.84,
      "stop": 29217.84,
-     "exitDate": "2026-12-10",
-     "exit": 31502.67,
+     "exitDate": "2026-12-11",
+     "exit": 30404.33,
      "reason": "end of data",
      "open": true,
-     "bars": 17,
-     "ret": -1.38,
-     "Rm": -0.162,
-     "excess": -3.67,
+     "bars": 18,
+     "ret": -4.82,
+     "Rm": -0.565,
+     "excess": -7.91,
      "promise": false,
      "desk": false,
      "forward": false
@@ -1200,14 +1200,14 @@
      "entryDate": "2026-11-17",
      "entry": 236.6,
      "stop": 220.05,
-     "exitDate": "2026-12-10",
-     "exit": 234.65,
+     "exitDate": "2026-12-11",
+     "exit": 233.85,
      "reason": "end of data",
      "open": true,
-     "bars": 16,
-     "ret": -0.83,
-     "Rm": -0.118,
-     "excess": -2.52,
+     "bars": 17,
+     "ret": -1.16,
+     "Rm": -0.166,
+     "excess": -3.66,
      "promise": false,
      "desk": false,
      "forward": false
@@ -1220,14 +1220,14 @@
      "entryDate": "2026-11-17",
      "entry": 1369.45,
      "stop": 1268.18,
-     "exitDate": "2026-12-10",
-     "exit": 1452.82,
+     "exitDate": "2026-12-11",
+     "exit": 1461.6,
      "reason": "end of data",
      "open": true,
-     "bars": 16,
-     "ret": 6.09,
-     "Rm": 0.823,
-     "excess": 4.39,
+     "bars": 17,
+     "ret": 6.73,
+     "Rm": 0.91,
+     "excess": 4.24,
      "promise": false,
      "desk": true,
      "forward": false
@@ -1238,9 +1238,9 @@
     "open": 4,
     "starred": 11,
     "desk": 7,
-    "expectancy": 0.465,
-    "totalR": 27.9,
-    "meanExcess": -6.07
+    "expectancy": 0.46,
+    "totalR": 27.6,
+    "meanExcess": -6.17
    },
    "forward": {
     "n": 0,
@@ -1256,9 +1256,9 @@
     "open": 4,
     "starred": 11,
     "desk": 7,
-    "expectancy": 0.465,
-    "totalR": 27.9,
-    "meanExcess": -6.07
+    "expectancy": 0.46,
+    "totalR": 27.6,
+    "meanExcess": -6.17
    }
   }
  ],
