@@ -1,9 +1,9 @@
 {
-  "asOf": "2026-12-12",
+  "asOf": "2026-12-15",
   "source": "Yahoo Finance chart API (adjusted closes)",
   "index": "^RUT",
-  "symbols": 3122,
-  "missing": 30,
+  "symbols": 3120,
+  "missing": 32,
   "errors": 0,
   "years": [
     "2014",
@@ -20,14 +20,16 @@
     "2025",
     "2026"
   ],
-  "lastDate": "2026-12-11",
+  "lastDate": "2026-12-15",
   "missingList": [
     "NATH",
     "ACH",
+    "VAL",
     "RAMP",
     "MGPI",
     "BZH",
     "CBZ",
+    "HZO",
     "LXFR",
     "ITGR",
     "BKH",
