@@ -8,7 +8,7 @@
 <title>Nifty Swing Desk</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
 <style>
-/* Layout: a trading desk — status strip on top, then regime + sizing, momentum list, signal queue, sector board (with the Industries / All stocks switch), universe, paper book, journal, import. Figures in mono, UI in Manrope. */
+/* Layout: a trading desk — status strip on top, then regime + sizing, momentum list, signal queue, sector board (with the Industries / All stocks switch), universe, paper book, open positions, Results drift, journal, import. Figures in mono, UI in Manrope. */
 :root{
   --bg:#f3f5f8; --surface:#ffffff; --surface-2:#e9edf3; --line:#d6dce6; --line-soft:#e6eaf1;
   --fg:#15202b; --fg-2:#4b5868; --fg-3:#7b879a;
@@ -16,6 +16,7 @@
   --up:#1b8a5a; --up-soft:#dcf3e8; --down:#c2403a; --down-soft:#f8e1df; --warn:#b8770a; --warn-soft:#fbeecf;
   --font-ui:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
   --font-num:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --journal:#f2f0fa; --journal-line:#cfc8ea; --journal-mark:#6a58b8;
   --radius:8px; --shadow:0 1px 2px rgba(21,32,43,.06),0 4px 14px rgba(21,32,43,.05);
 }
 @media (prefers-color-scheme: dark){
@@ -24,6 +25,7 @@
     --fg:#e6ebf2; --fg-2:#aab6c6; --fg-3:#7d8a9c;
     --accent:#5fa8dc; --accent-soft:#1c3a52; --accent-fg:#0b1118;
     --up:#3fc082; --up-soft:#153b2b; --down:#f0746b; --down-soft:#4a2320; --warn:#e3a93a; --warn-soft:#44341a;
+    --journal:#1d1c33; --journal-line:#37335c; --journal-mark:#9d8ff0;
     --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.3);
     color-scheme:dark;
   }
@@ -33,6 +35,7 @@
   --fg:#e6ebf2; --fg-2:#aab6c6; --fg-3:#7d8a9c;
   --accent:#5fa8dc; --accent-soft:#1c3a52; --accent-fg:#0b1118;
   --up:#3fc082; --up-soft:#153b2b; --down:#f0746b; --down-soft:#4a2320; --warn:#e3a93a; --warn-soft:#44341a;
+  --journal:#1d1c33; --journal-line:#37335c; --journal-mark:#9d8ff0;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.3);
   color-scheme:dark;
 }
@@ -180,7 +183,12 @@ tr.detail td{background:var(--surface-2);white-space:normal;padding:12px 14px 14
 .empty{padding:28px 12px;text-align:center;color:var(--fg-3);font-size:13.5px;border:1px dashed var(--line);border-radius:8px}
 .empty b{color:var(--fg-2)}
 
-/* journal */
+/* journal — its own colour (15 Dec 2026, owner): the journal and its performance card sit between Results drift and the manual snapshot, and the tint and the bar on top keep them from reading as part of either */
+.card.journal{background:var(--journal);border-color:var(--journal-line);border-top:3px solid var(--journal-mark)}
+.card.journal th{background:var(--journal)} .card.journal .note:not(.warn):not(.down):not(.up),.card.journal .tag,.card.journal .score{background:color-mix(in srgb,var(--journal-mark) 12%,var(--surface))}
+.card.journal tr.row:hover td,.card.journal tr.detail td{background:color-mix(in srgb,var(--journal-mark) 10%,var(--journal))}
+/* momentum: the rest of the ranked list behind "Show all" (15 Dec 2026) */
+#momTbl tr.mom-rest td{color:var(--fg-3)} #momTbl tr.mom-rest .sym{font-weight:600;color:var(--fg-2)} #momTbl tr.mom-cut td{border-bottom:2px solid var(--line)}
 .jrow td .num{font-size:12.5px}
 .r-pos{color:var(--up);font-weight:600} .r-neg{color:var(--down);font-weight:600}
 .pos-list{display:flex;flex-direction:column} .pos-row{padding:9px 2px;border-top:1px solid var(--line-soft)} .pos-row:first-child{border-top:0}
@@ -217,7 +225,10 @@ h1 .help{vertical-align:3px;margin-left:4px}
 /* Results drift card (drift.js) */
 .drift-season{margin:14px 0 6px;font-size:13px}
 .drift-tbl tr.star td{background:var(--up-soft)} .drift-tbl tr.star .sym{font-weight:700}
-.tag.buy{background:var(--accent);color:var(--accent-fg);margin-left:6px;white-space:nowrap;cursor:help}
+/* Today's label for each stock (15 Dec 2026, owner): buy ASAP, still buyable, a yellow maybe, a red don't buy; the reason in small beside the last two, the numbers in the hover text */
+.tag.st{white-space:nowrap;cursor:help} .tag.st-asap{background:var(--accent);color:var(--accent-fg)} .tag.st-buy{background:var(--up);color:var(--surface)} .tag.st-maybe{background:#f2c230;color:#3a2c00} .tag.st-no{background:var(--down-soft);color:var(--down)}
+.st-why{font-size:11px;color:var(--fg-3);margin-left:4px;white-space:nowrap} .drift-tbl td.st-cell{white-space:nowrap} .drift-tbl th,.drift-tbl td{padding-left:6px;padding-right:6px}
+.days{display:inline-block;font-family:var(--font-num);font-size:10.5px;color:var(--fg-3);border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:4px;cursor:help;background:var(--surface)} .days:hover,.days:focus{color:var(--fg);border-color:var(--fg-3);outline:none}
 .tag.star{background:var(--up);color:var(--surface);font-weight:700} .tag.fwd{background:var(--accent-soft);color:var(--accent)} .tag.open{background:var(--warn-soft);color:var(--warn)}
 #driftBody code{font-family:var(--font-num);font-size:12px}
 </style>
@@ -266,6 +277,7 @@ h1 .help{vertical-align:3px;margin-left:4px}
     <h2>Momentum portfolio <button type="button" class="help" data-help="momentum">?</button> <span class="sub" id="momSub"></span></h2>
     <div id="momNote" class="note" style="margin-bottom:10px"></div>
     <div class="tbl-wrap"><table id="momTbl"><thead></thead><tbody></tbody></table></div>
+    <div id="momMore" style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap" hidden><button class="btn small" id="momMoreBtn" type="button"></button><span class="muted small" id="momMoreNote"></span></div>
     <div id="momEmpty" class="empty" hidden></div>
   </section>
 
@@ -313,8 +325,15 @@ h1 .help{vertical-align:3px;margin-left:4px}
     <textarea id="posJson" hidden readonly style="margin-top:10px"></textarea>
   </section>
 
-  <section class="grid">
-    <div class="card span-8">
+  <!-- Results drift (21 Nov 2026). Since 1 Dec 2026 (owner): open when the page loads; the summary still folds it. Since 15 Dec 2026 it is followed by the trade journal, then the manual snapshot. -->
+  <details class="card" id="driftCard" open hidden>
+    <summary><h2>Results drift <button type="button" class="help" data-help="drift">?</button> <span class="sub" id="driftSub"></span><span class="chev" aria-hidden="true">&#9660;</span></h2></summary>
+    <div id="driftBody"></div>
+  </details>
+
+  <!-- Trade journal and its performance card. Since 15 Dec 2026 (owner): between Results drift and the manual snapshot, and tinted (.card.journal) so it does not read as part of the snapshot form under it. -->
+  <section class="grid" id="journalGrid">
+    <div class="card journal span-8" id="journalCard">
       <h2>Trade journal <button type="button" class="help" data-help="journal">?</button> <span class="sub">status is marked against each day's snapshot</span><span style="margin-left:auto;display:flex;gap:6px"><button class="btn small" id="exportBtn" title="Download journal, settings and sector overrides as JSON">Backup</button><label class="btn small" for="importFile" style="margin:0">Restore<input id="importFile" type="file" accept="application/json" hidden></label></span></h2>
       <div class="form-row" id="jForm">
         <div class="field w-110"><label for="jSym">Symbol</label><input id="jSym" placeholder="SYMBOL"></div>
@@ -331,19 +350,13 @@ h1 .help{vertical-align:3px;margin-left:4px}
       <div class="tbl-wrap" style="margin-top:12px"><table id="jTbl"><thead></thead><tbody></tbody></table></div>
       <div id="jEmpty" class="empty" hidden>No trades logged. Use <b>Log trade</b> on a signal row to prefill this form.</div>
     </div>
-    <div class="card span-4">
+    <div class="card journal span-4">
       <h2>Performance <button type="button" class="help" data-help="performance">?</button></h2>
       <div class="stats" id="perfStats"></div>
       <div id="perfBooks" style="margin-top:12px" hidden></div>
       <div class="note" style="margin-top:12px" id="perfNote"></div>
     </div>
   </section>
-
-  <!-- Results drift (21 Nov 2026). Since 1 Dec 2026 (owner): above the manual snapshot, and open when the page loads; the summary still folds it. -->
-  <details class="card" id="driftCard" open hidden>
-    <summary><h2>Results drift <button type="button" class="help" data-help="drift">?</button> <span class="sub" id="driftSub"></span><span class="chev" aria-hidden="true">&#9660;</span></h2></summary>
-    <div id="driftBody"></div>
-  </details>
 
   <section class="card" id="importCard">
     <h2>Manual snapshot <button type="button" class="help" data-help="import">?</button> <span class="sub">normally the daily job does this; use it if the job fails or for an intraday check</span></h2>

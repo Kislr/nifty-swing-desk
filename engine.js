@@ -608,6 +608,20 @@
     if (o.runUrl) L.push(`Log: ${o.runUrl}`);
     return L.join('\n');
   }
+  /** Try something that can fail for a moment — one Telegram message — until it gets through (15 Dec 2026). `once()` resolves to
+   *  { ok: true }, or { ok: false, retry: false, why } when trying again cannot help (Telegram refused the message: a 400, a wrong token),
+   *  or { ok: false, retry: true, why } / throws when it can (no connection — Node's "fetch failed" — a 429, a 5xx). Waits `waits[k]`
+   *  ms after try k+1 (the last wait repeats). Returns { ok, tries, why, refused? } — refused when once() said not to retry; never throws. `sleep` is the tests' to replace. */
+  async function retry(once, opts) {
+    const o = Object.assign({ tries: 4, waits: [2000, 5000, 15000] }, opts || {}); const sleep = o.sleep || (ms => new Promise(r => setTimeout(r, ms))); let why = null;
+    for (let k = 1; k <= o.tries; k++) {
+      let r; try { r = await once(k); } catch (e) { r = { ok: false, retry: true, why: (e && e.message) || String(e) }; }
+      if (r && r.ok) return { ok: true, tries: k, why: null };
+      why = (r && r.why) || 'no answer'; if (r && r.retry === false) return { ok: false, tries: k, why, refused: true };
+      if (k < o.tries) await sleep(o.waits[Math.min(k - 1, o.waits.length - 1)]);
+    }
+    return { ok: false, tries: o.tries, why };
+  }
   /** Dates in the last `span` (260) bars up to bar i on which the index series has no close, once the series has started (audit A8). */
   function indexHoles(bars, i, span) {
     const idx = bars && bars.index; const out = []; if (!idx || !idx.c) return out; let j0 = idx.c.findIndex(v => v != null); if (j0 < 0) return out;
@@ -735,5 +749,5 @@
   }
 
   return { SECTOR_LISTS, SECTOR_OF, DEFAULTS, F, tick, fmt, pct, esc, rowObj, sectorOf, parseAny, rowsFromCSV, rowsFromPaste, rowsFromNseApi, toSnapshotDoc,
-    sameIndex, buildBars, clipBars, seriesAt, T2T, applyAdjustments, appendSnapshotToHistory, analyzeAt, analyzeLatest, buildSignals, sizing, journalStatus, DISCRETIONARY, discretionaryCheck, bookStats, POSITION_RULES, positionLine, positionsDigest, pendingAdjustments, sessionGap, officialCloses, applyCloseFixes, sessionDone, indexHoles, failureNotice, provisionalEvent, noticesDigest, snapFactor, tagMomentum, digest, digestFit, DIGEST_CAPS, TELEGRAM_MAX, chunks, remindersDue, indexCode, benchmarkClose, INDEX_CODES, indicators: { sma, atr, rsi, candles } };
+    sameIndex, buildBars, clipBars, seriesAt, T2T, applyAdjustments, appendSnapshotToHistory, analyzeAt, analyzeLatest, buildSignals, sizing, journalStatus, DISCRETIONARY, discretionaryCheck, bookStats, POSITION_RULES, positionLine, positionsDigest, pendingAdjustments, sessionGap, officialCloses, applyCloseFixes, sessionDone, indexHoles, failureNotice, retry, provisionalEvent, noticesDigest, snapFactor, tagMomentum, digest, digestFit, DIGEST_CAPS, TELEGRAM_MAX, chunks, remindersDue, indexCode, benchmarkClose, INDEX_CODES, indicators: { sma, atr, rsi, candles } };
 });

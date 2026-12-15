@@ -9,3 +9,5 @@ SHARADAR*.zip
 SHARADAR*.csv
 sharadar*.zip
 sharadar*.csv
+# The cross-check's per-company list names tickers beside Sharadar-derived figures: it stays with the Sharadar files.
+crosscheck.json

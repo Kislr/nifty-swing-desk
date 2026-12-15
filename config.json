@@ -13,6 +13,29 @@
     "from": "2026-11-13",
     "capital": 500000,
     "books": 21,
+    "starts": [
+      "2026-11-13",
+      "2026-11-16",
+      "2026-11-17",
+      "2026-11-18",
+      "2026-11-19",
+      "2026-11-20",
+      "2026-11-23",
+      "2026-11-25",
+      "2026-11-26",
+      "2026-11-27",
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-14"
+    ],
     "fund": "NIFTY500 MOMENTUM 50",
     "benchmarks": [
       "NIFTY500 MOMENTUM 50",
@@ -37,7 +60,7 @@
     },
     {
       "date": "2026-12-15",
-      "text": "The twenty-one books (A21): book 21 should have started on 14 Dec — the site's card and the job's log say so. Copy the 21 start days from data/latest.json → paperBooks.starts into config.json → paper.starts, so that a session loaded later cannot move a book; then note it under A21.",
+      "text": "The twenty-one books (A21): all 21 have started (13 Nov → 14 Dec) and their start days are frozen in config.json → paper.starts since 15 Dec, so a session loaded later cannot move a book. The reading is on 14 Jun 2027.",
       "days": 2
     },
     {
