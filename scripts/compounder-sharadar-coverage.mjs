@@ -12,7 +12,9 @@
  * it is delisted, and the first and last day it has a price. So the coverage can be counted before a cent is spent:
  *   - how many of the departed companies Sharadar knows by CIK;
  *   - how many of those have a price series (a row in its `stocks` table);
- *   - of the company-cohorts, how many fall between that series' first and last price date.
+ *   - of the company-cohorts, how many fall between that series' first and last price date;
+ *   - and, since 15 Dec 2026, why each of the others does not: above all how many are dates after the stock's last price day, on
+ *     which there was nothing to buy (unpricedWhy).
  * The control: the same match for the companies that ARE in the store. If that comes out low, the CIK is not being read from the file
  * properly and the figures for the departed mean nothing.
  *
@@ -82,13 +84,25 @@ export function departedInBand({ filings, universe, departed, dates }) {
 }
 const pricedOn = (entry, date) => !!entry && entry.prices.some(p => p.first && p.last && p.first <= date && p.last >= date);
 const common = p => /common stock/i.test(p.category);
+/** Why a cohort date is not inside any of a filer's price series (15 Dec 2026 — the one more count): 'unknown' — Sharadar has no row for
+ *  the filer; 'noSeries' — it has rows but no price series with dates; 'after' — the date is later than the last price day of every
+ *  series (the stock had stopped trading: the survivor count keeps a filer active for 456 days after its last annual report, so a
+ *  company bought out in March is still "filing" on the cohort dates of the following year); 'before' — earlier than the first price
+ *  day of every series; 'between' — inside the span but in a gap between two series. `daysAfter` is set for 'after'. */
+export function unpricedWhy(entry, date) {
+  if (!entry) return { why: 'unknown' }; const S = entry.prices.filter(p => p.first && p.last); if (!S.length) return { why: 'noSeries' };
+  const last = S.reduce((p, s) => (s.last > p ? s.last : p), ''), first = S.reduce((p, s) => (s.first < p ? s.first : p), '9999');
+  if (date > last) return { why: 'after', daysAfter: Math.round((Date.parse(date) - Date.parse(last)) / 86400000) }; if (date < first) return { why: 'before' }; return { why: 'between' };
+}
+export const ACTIVE_DAYS = 456;   // the survivor count's window: a filer is active on a date when it filed an annual report in the 456 days before it
 /** The count. → { companies, cohorts, byYear, control, unmatched } */
 export function coverage({ band, tickers, universe, filings, dates }) {
-  const C = { n: band.size, known: 0, withPrices: 0, withCommon: 0, pricedSome: 0, pricedAll: 0, form25: 0, form25Priced: 0 }; const K = { n: 0, priced: 0 }; const byYear = {}; const unmatched = [], noPrices = [];
+  const C = { n: band.size, known: 0, withPrices: 0, withCommon: 0, pricedSome: 0, pricedAll: 0, form25: 0, form25Priced: 0 }; const K = { n: 0, priced: 0, unpriced: { n: 0, unknown: 0, noSeries: 0, after: 0, afterInWindow: 0, before: 0, between: 0 } }; const byYear = {}; const unmatched = [], noPrices = [];
   for (const [cik, e] of band) { const t = tickers.get(cik); if (e.form25) C.form25++;
     if (!t) { unmatched.push({ cik, name: e.name, maxFloat: e.maxFloat, cohorts: e.dates.length, form25: e.form25 }); }
     else { C.known++; if (t.prices.length) { C.withPrices++; if (t.prices.some(common)) C.withCommon++; } else noPrices.push({ cik, name: e.name, maxFloat: e.maxFloat, cohorts: e.dates.length, form25: e.form25 }); }
-    let hit = 0; for (const d of e.dates) { const y = d.slice(0, 4); const Y = byYear[y] || (byYear[y] = { n: 0, priced: 0 }); Y.n++; K.n++; if (pricedOn(t, d)) { Y.priced++; K.priced++; hit++; } }
+    let hit = 0; for (const d of e.dates) { const y = d.slice(0, 4); const Y = byYear[y] || (byYear[y] = { n: 0, priced: 0, after: 0 }); Y.n++; K.n++; if (pricedOn(t, d)) { Y.priced++; K.priced++; hit++; }
+      else { const w = unpricedWhy(t, d); const U = K.unpriced; U.n++; U[w.why]++; if (w.why === 'after') { Y.after++; if (w.daysAfter <= ACTIVE_DAYS) U.afterInWindow++; } } }
     if (hit) { C.pricedSome++; if (e.form25) C.form25Priced++; } if (hit === e.dates.length) C.pricedAll++; }
   // the control: store companies that could be screened and were filing on a cohort date
   const S = { n: 0, known: 0, withPrices: 0, cohorts: 0, cohortsPriced: 0 };
@@ -116,6 +130,19 @@ export function reportLines(R, meta) {
     `**${nf(K.priced)} of ${nf(K.n)} departed company-cohorts in the band are priced on the date: ${pc(K.priced, K.n)}.**`, '',
     '| cohort year | departed company-cohorts in the band | priced on the date | share |', '|---|---|---|---|',
     ...Object.keys(R.byYear).sort().map(y => `| ${y} | ${nf(R.byYear[y].n)} | ${nf(R.byYear[y].priced)} | ${pc(R.byYear[y].priced, R.byYear[y].n)} |`), '',
+    ...(() => { const U = K.unpriced; if (!U) return []; const open = U.n - U.after; return [
+      '## Why a company-cohort is unpriced', '',
+      `Of the ${nf(U.n)} departed company-cohorts with no price series on the date:`, '',
+      '| reason | company-cohorts | share of the unpriced | share of all in the band |', '|---|---|---|---|',
+      `| the date is after the stock's last price day | **${nf(U.after)}** | ${pc(U.after, U.n)} | ${pc(U.after, K.n)} |`,
+      `| — of which within ${ACTIVE_DAYS} days of that last price day | ${nf(U.afterInWindow)} | ${pc(U.afterInWindow, U.n)} | ${pc(U.afterInWindow, K.n)} |`,
+      `| Sharadar does not know the filer by CIK | ${nf(U.unknown)} | ${pc(U.unknown, U.n)} | ${pc(U.unknown, K.n)} |`,
+      `| known, but no price series | ${nf(U.noSeries)} | ${pc(U.noSeries, U.n)} | ${pc(U.noSeries, K.n)} |`,
+      `| the date is before the first price day | ${nf(U.before)} | ${pc(U.before, U.n)} | ${pc(U.before, K.n)} |`,
+      `| in a gap between two series | ${nf(U.between)} | ${pc(U.between, U.n)} | ${pc(U.between, K.n)} |`, '',
+      `A date after the last price day is not a missing price: the stock had stopped trading, and the survivor count still has the company "filing" because it keeps a filer active for ${ACTIVE_DAYS} days after its last annual report. On such a date there was nothing to buy. Leaving those out, **${nf(open)} of ${nf(K.n)} departed company-cohorts in the band (${pc(open, K.n)}) are dates on which the company may have traded and Sharadar has no series for it** — the hole that is left, at worst, and ${nf(K.priced)} of the ${nf(K.n - U.after)} that could have been bought are priced (${pc(K.priced, K.n - U.after)}).`, '',
+      '| cohort year | unpriced | after the last price day | share of the unpriced |', '|---|---|---|---|',
+      ...Object.keys(R.byYear).sort().map(y => { const Y = R.byYear[y]; return `| ${y} | ${nf(Y.n - Y.priced)} | ${nf(Y.after || 0)} | ${pc(Y.after || 0, Y.n - Y.priced)} |`; }), '']; })(),
     '## The control: companies that are in the store', '',
     `Of ${nf(S.n)} screenable store companies that were filing on a cohort date, ${nf(S.known)} are known to Sharadar by CIK (${pc(S.known, S.n)}), ${nf(S.withPrices)} with a price series (${pc(S.withPrices, S.n)}); ${nf(S.cohortsPriced)} of their ${nf(S.cohorts)} company-cohorts are priced on the date (${pc(S.cohortsPriced, S.cohorts)}). These companies are listed today, so this should be close to all of them: if it is not, the CIK is not being read from the file as expected (${nf(meta.stat.noCik)} of ${nf(meta.stat.rows)} rows gave no CIK) and the table above undercounts.`, '',
     '## The largest departed companies Sharadar does not know', '',
@@ -148,6 +175,7 @@ if (isMain) {
   const C = R.companies, K = R.cohorts, S = R.control;
   console.log(`\ndeparted companies in the band: ${nf(C.n)}; known to Sharadar ${nf(C.known)} (${pc(C.known, C.n)}); with a price series ${nf(C.withPrices)} (${pc(C.withPrices, C.n)}); priced on a cohort date ${nf(C.pricedSome)} (${pc(C.pricedSome, C.n)})`);
   console.log(`departed company-cohorts in the band: ${nf(K.n)}; priced on the date ${nf(K.priced)} (${pc(K.priced, K.n)})`);
+  { const U = K.unpriced; console.log(`unpriced: ${nf(U.n)} — ${nf(U.after)} after the stock's last price day (${nf(U.afterInWindow)} within ${ACTIVE_DAYS} days of it), ${nf(U.unknown)} filer not known, ${nf(U.noSeries)} no price series, ${nf(U.before)} before the first price day, ${nf(U.between)} in a gap; left as a hole at worst: ${nf(U.n - U.after)} (${pc(U.n - U.after, K.n)})`); }
   console.log(`control — store companies: ${nf(S.n)}; known ${pc(S.known, S.n)}; company-cohorts priced on the date ${pc(S.cohortsPriced, S.cohorts)}`);
   console.log(`\nwrote ${path.relative(ROOT, rp)} — counts only; commit that file, not the tickers file`);
 }

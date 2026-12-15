@@ -30,7 +30,7 @@ import { memberOn } from './membership.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const E = require(path.join(ROOT, 'engine.js'));
+const E = require(path.join(ROOT, 'engine.js')); const M = require(path.join(ROOT, 'momentum.js')); const DR = require(path.join(ROOT, 'drift.js'));
 const argv = process.argv.slice(2); const arg = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; }; const flag = k => argv.includes('--' + k);
 export const RULE = { volx: 2, decile: 0.9, window: 90, minWindow: 30, hold: 20, atrMult: 2, stopFloor: 0.02, gapSkip: 0.03, costBps: 30, maxPositions: 4 };
 
@@ -136,6 +136,23 @@ export function driftMarkdown(D, asOf) {
   return L;
 }
 /** The whole study: events.json + bars → rows. */
+/* ---------- Where each stock on the card stands today (owner, 15 Dec 2026; reports/results-drift-standing-2026-12-15.md) ----------
+ * The four labels of the card's Today column — buy ASAP, still buyable, maybe, don't buy. The rule is drift.js's `standing`, so the page
+ * and this script read one definition; here it is given what it needs from the bars. The labels are the owner's marker: nothing in the
+ * study, the verdict, the star or the readings uses them. */
+/** Today's momentum rank of every ranked stock, on the membership list — the list the site's Momentum card shows. */
+export function momentumRanks(bars, i, MEM, custom) { const R = M.rankAt(bars, i, {}, custom || {}, MEM ? (s, d) => memberOn(MEM, s, d) : null); const out = {}; for (const r of R.ranked) out[r.sym] = r.rank; return out; }
+/** What `standing` needs for a trade entered on bar `i`, read at bar `at`: closes and lows from the entry to `at`, the closes before the entry, the rank. */
+export function standingInput(B, i, at, rank) { return { closes: B.c.slice(i, at + 1), lows: B.l.slice(i, at + 1), prior: B.c.slice(Math.max(0, i - DR.STAND.look), i), rank: rank == null ? null : rank }; }
+/** Stamps every trade of a driftReading with `now` — its label at the last bar, the numbers behind it, and the sessions since its
+ *  results day — and the reading with `standing`: the close it was made at and how many trades carry each label. */
+export function driftStanding(D, bars, rankOf) {
+  const N = bars.dates.length; const pos = {}; bars.dates.forEach((d, i) => (pos[d] = i)); const counts = { asap: 0, buy: 0, maybe: 0, no: 0, none: 0 };
+  for (const S of D.seasons || []) for (const t of S.trades) { const B = bars.sym[t.sym], i = pos[t.entryDate]; const rank = rankOf && rankOf[t.sym] != null ? rankOf[t.sym] : null;
+    const now = DR.standing(t, B && i != null ? standingInput(B, i, N - 1, rank) : { rank }); if (now && pos[t.R] != null) now.sinceR = N - 1 - pos[t.R];
+    if (now) t.now = now; else delete t.now; counts[now ? now.label : 'none']++; }
+  D.standing = { asOf: bars.dates[N - 1], counts, rule: Object.assign({ fresh: DR.FRESH }, DR.STAND) }; return D;
+}
 export function study(bars, eventsDoc, opts) {
   if (opts && opts.to) bars = E.clipBars(bars, opts.to);   // --to ends the data, not only the signals (audit A3, 21 Nov 2026): no trade runs on past it, and one still open is marked there
   const P = Object.assign({}, RULE, opts && opts.params || {}); const MEM = opts && opts.members || null; const custom = opts && opts.custom || {}; const from = opts && opts.from || '0000', to = opts && opts.to || '9999';
@@ -187,15 +204,16 @@ if (isMain) {
     // files, and the card's copy of it is the only thing written: no dated report — the job commits data/, not reports/ — so `report`
     // goes on naming the last report on file and `reportAsOf` the close it was written at. Not for a windowed or membership-free run.
     if (arg('out') || arg('to') || arg('from') || !MEM || KEEPDUP) { console.error('--card writes the site\'s copy of the full run: not with --out, --from, --to or --no-members'); process.exit(2); }
-    const old = JSON.parse(await fs.readFile(DP, 'utf8').catch(() => 'null')) || {}; const D = driftReading(S.rows.primary.trades, S.rows.desk.trades);
+    const old = JSON.parse(await fs.readFile(DP, 'utf8').catch(() => 'null')) || {}; const D = driftStanding(driftReading(S.rows.primary.trades, S.rows.desk.trades), bars, momentumRanks(bars, N - 1, MEM, custom));
     await fs.mkdir(path.dirname(DP), { recursive: true }); await fs.writeFile(DP, JSON.stringify(cardDoc(D, old.report || null, { reportAsOf: old.reportAsOf || (old.report ? old.asOf : null) || null, by: 'daily job' }), null, 1));
     const open = D.seasons.flatMap(x => x.trades).filter(t => t.open); const newest = D.seasons.flatMap(x => x.trades).reduce((p, t) => (t.entryDate > p ? t.entryDate : p), '');
-    console.log(`wrote ${path.relative(ROOT, DP)}: data to ${bars.dates[N - 1]}, results list to ${eventsDoc.to || '?'}; ${D.seasons.reduce((n, x) => n + x.trades.length, 0)} trades shown, ${open.length} open, newest entry ${newest || 'none'}; ${D.forward.n} forward`); process.exit(0); }
+    console.log(`wrote ${path.relative(ROOT, DP)}: data to ${bars.dates[N - 1]}, results list to ${eventsDoc.to || '?'}; ${D.seasons.reduce((n, x) => n + x.trades.length, 0)} trades shown, ${open.length} open, newest entry ${newest || 'none'}; ${D.forward.n} forward`);
+    const sc = D.standing.counts; console.log(`today's labels (the owner's marker, not the rule): ${sc.asap} buy ASAP, ${sc.buy} still buyable, ${sc.maybe} maybe, ${sc.no} don't buy${sc.none ? `, ${sc.none} without a label (a close missing)` : ''}`); process.exit(0); }
   await fs.mkdir(OUT, { recursive: true });
   const f = (x, d = 2) => x == null ? '—' : Number(x).toFixed(d); const row = (name, st) => st.n ? `| ${name} | ${st.n} | ${st.expectancy >= 0 ? '+' : ''}${f(st.expectancy, 3)}R | ${f(st.profitFactor)} | ${Math.round(st.winRate * 100)}% | ${st.meanRet >= 0 ? '+' : ''}${f(st.meanRet)}% | ${st.meanExcess == null ? '—' : (st.meanExcess >= 0 ? '+' : '') + f(st.meanExcess) + '%'} | ${f(st.tStat)} | ${f(st.drawdownR, 1)}R | ${f(st.avgBars, 0)} | ${st.positiveYears}/${st.yearsWith20} | ${st.maxYearShare == null ? '—' : Math.round(st.maxYearShare * 100) + '%'} |` : `| ${name} | 0 | | | | | | | | | | |`;
   const hdr = '| row | trades | expectancy | PF | win | mean return | mean excess vs Nifty | t | max DD | avg bars | years +excess (of ≥20) | largest year share of R |\n|---|---|---|---|---|---|---|---|---|---|---|---|';
   const cov = S.coverage; const pr = S.rows.primary.stats; const V = S.verdict;
-  const D = driftReading(S.rows.primary.trades, S.rows.desk.trades);   // Results drift: the frozen re-run's section (21 Nov 2026)
+  const D = driftStanding(driftReading(S.rows.primary.trades, S.rows.desk.trades), bars, momentumRanks(bars, N - 1, MEM, custom));   // Results drift: the frozen re-run's section (21 Nov 2026), with today's labels for the card (15 Dec 2026)
   const yrs = Object.keys(pr.byYear || {}).sort(); const yearTbl = yrs.length ? ['| year | trades | total R | mean return | mean excess vs Nifty | base rate (all ≥2× vol) |', '|---|---|---|---|---|---|', ...yrs.map(y => { const b = pr.byYear[y], base = S.rows.baseRate.stats.byYear && S.rows.baseRate.stats.byYear[y]; return `| ${y} | ${b.n} | ${b.R >= 0 ? '+' : ''}${b.R} | ${b.meanRet >= 0 ? '+' : ''}${b.meanRet}% | ${b.meanExcess == null ? '—' : (b.meanExcess >= 0 ? '+' : '') + b.meanExcess + '%'} | ${base ? (base.meanExcess == null ? '—' : (base.meanExcess >= 0 ? '+' : '') + base.meanExcess + '%') + ' on ' + base.n : '—'} |`; })] : ['(no trades)'];
   const md = [`# PEAD backtest — ${stamp}`, '', `History ${bars.dates[0]} → ${bars.dates[N - 1]} (${N} days, ${Object.keys(bars.sym).length} symbols${bars.adjusted ? ', corporate actions applied' : ''}). Events: \`${path.relative(ROOT, EV)}\` built ${eventsDoc.built || '?'}, sources ${(eventsDoc.sources || []).join(' + ')}. Rule: ${JSON.stringify(S.params)}. ${MEM ? 'Universe: that day\'s NIFTY 500 members.' : '**Universe: every name with bars (membership off — survivorship-biased).**'} Hypothesis, pass mark and decision rule were written before the data existed: \`reports/pead-hypotheses-2026-11-13.md\`.`, '',
     `## Verdict: **${V.result.toUpperCase()}** — ${V.why}`, '', V.result === 'insufficient' ? 'Under 300 trades is *insufficient*, not a fail: see the coverage line below and the results-dates report for how far back NSE\'s list reaches; the board-meetings source and the page\'s CSV download are the ways to extend it.' : V.result === 'pass' ? 'Per the decision rule a pass means a paper season for "Results drift" before any talk of orders; swingMode stays watch. Owner, 21 Nov 2026: the season is taken as a frozen re-run — nothing built into the engine, the rule fixed, each results season read off this trade list afterwards (section "Results drift" below).' : 'Per the decision rule: PEAD is closed; the next swing hypothesis is the short-term reversal in Nifty 100 names above their 200-day average, written first.', '',

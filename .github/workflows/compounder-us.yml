@@ -14,6 +14,10 @@ on:
         description: 'Ignore the existing store and refetch everything'
         type: boolean
         default: false
+      departed:
+        description: 'Departed filers only: write the 1,675 departed filers into universe.json (from survivors.json) and pull their EDGAR facts. The store and the screen are not touched. Once; about ten minutes.'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -39,6 +43,10 @@ jobs:
           LIMIT="${{ github.event.inputs.limit }}"
           FRESH="${{ github.event.inputs.fresh }}"
           ARGS="--all"
+          # Departed filers (15 Dec 2026, the third hypothesis's step (b)): their list into universe.json under its own key and their
+          # company facts into the same shards — public EDGAR data, committed like the rest. One already fetched is skipped, so a
+          # second run costs nothing; `companies`, the store's facts and the screen stay as they were.
+          if [ "${{ github.event.inputs.departed }}" = "true" ]; then ARGS="--departed --facts-departed"; fi
           if [ -n "$LIMIT" ] && [ "$LIMIT" != "0" ]; then ARGS="$ARGS --limit $LIMIT"; fi
           if [ "$FRESH" = "true" ]; then ARGS="$ARGS --fresh"; fi
           node scripts/compounder-fetch-us.mjs $ARGS

@@ -887,5 +887,88 @@ globalThis.fetch = async url => { const u = new URL(String(url)); if (!/^www\\.n
     'noticesDigest: a book the official close changed and a close that could not be set are each said once; an ordinary evening says nothing of the repair');
 }
 
+// 24. the digest's send no longer costs the evening its snapshot (15 Dec 2026): on 14 Dec run #302 had fetched and computed everything,
+//     lost its connection to Telegram on the digest ("fetch failed") and failed before the commit. E.retry tries a message again when
+//     trying again can help; fetch.mjs reports an unsent digest instead of failing; the workflow commits first and sends it again after.
+{ const waits = []; const sleep = async ms => { waits.push(ms); }; let n = 0;
+  const first = await E.retry(async () => ({ ok: true }), { sleep });
+  const third = await E.retry(async k => { n = k; if (k < 3) throw new TypeError('fetch failed'); return { ok: true }; }, { sleep });
+  assert(first.ok && first.tries === 1 && third.ok && third.tries === 3 && n === 3 && waits.join() === '2000,5000', 'E.retry: sent at once is one try; a lost connection ("fetch failed") is tried again after 2 and 5 seconds and the third try gets through');
+  waits.length = 0; const refused = await E.retry(async () => ({ ok: false, retry: false, why: 'HTTP 400 chat not found' }), { sleep });
+  const down = await E.retry(async () => ({ ok: false, retry: true, why: 'HTTP 502' }), { sleep }); const w4 = waits.join(); waits.length = 0;
+  const long = await E.retry(async () => { throw new Error('fetch failed'); }, { sleep, tries: 5, waits: [15000] });
+  assert(!refused.ok && refused.tries === 1 && refused.refused === true && /400/.test(refused.why) && !down.ok && !down.refused && down.tries === 4 && down.why === 'HTTP 502' && w4 === '2000,5000,15000' && !long.ok && long.tries === 5 && long.why === 'fetch failed' && waits.join() === '15000,15000,15000,15000',
+    'E.retry: a refusal is not tried again; four tries 2, 5 and 15 seconds apart and then it says why; the resend\'s five tries are fifteen seconds apart; it never throws');
+  const wf = await fs.readFile(path.join(ROOT, '.github', 'workflows', 'daily.yml'), 'utf8'); const src = await fs.readFile(path.join(ROOT, 'scripts', 'fetch.mjs'), 'utf8');
+  const at = name => wf.indexOf('- name: ' + name); const resend = wf.slice(at('Send the digest again if Telegram did not take it'), at('Telegram alert if this run failed'));
+  assert(at('Commit snapshot') > 0 && at('Commit snapshot') < at('Results dates top-up and the Results drift list') && at('Results dates top-up and the Results drift list') < at('Send the digest again if Telegram did not take it') && at('Send the digest again if Telegram did not take it') < at('Telegram alert if this run failed')
+    && /if: steps\.gate\.outputs\.run == 'true' && steps\.fetch\.outputs\.digest == 'unsent'/.test(resend) && /run: node scripts\/fetch\.mjs --resend/.test(resend) && /TELEGRAM_BOT_TOKEN/.test(resend),
+    'daily.yml: the digest is sent again only when the fetch step says it was not sent, and only after the snapshot and the results list are committed');
+  assert(/'digest=unsent\\n'/.test(src) && /const sent = await telegram\(text\);/.test(src) && !/FORCE\) await telegram\(text\);/.test(src) && /AbortSignal\.timeout/.test(src) && /E\.retry\(/.test(src), 'fetch.mjs: an unsent digest is an output for the workflow, not an error that ends the run before the commit');
+  const before = (await fs.stat(path.join(ROOT, 'data', 'latest.json')).catch(() => null) || {}).mtimeMs; const env = { ...process.env }; delete env.TELEGRAM_BOT_TOKEN; delete env.TELEGRAM_CHAT_ID; delete env.GITHUB_OUTPUT;
+  const rs = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'fetch.mjs'), '--resend'], { encoding: 'utf8', env });
+  assert(rs.status === 0 && /telegram not configured/.test(rs.stdout) && !/NSE answered|fetched \d+ stocks/.test(rs.stdout + rs.stderr) && (await fs.stat(path.join(ROOT, 'data', 'latest.json')).catch(() => null) || {}).mtimeMs === before, 'fetch.mjs --resend: reads the digest on file, calls nothing at NSE and writes nothing'); }
+
+// 25. the twenty-one books' start days are frozen (A21, 15 Dec 2026): config.json → paper.starts, the line the job printed on 14 Dec
+{ const cfg = JSON.parse(await fs.readFile(path.join(ROOT, 'config.json'), 'utf8')); const st = (cfg.paper || {}).starts || [];
+  assert(st.length === cfg.paper.books && st.length === 21 && st[0] === cfg.paper.from && st.every((d, k) => /^\d{4}-\d\d-\d\d$/.test(d) && (k === 0 || d > st[k - 1]) && ![0, 6].includes(new Date(d + 'T00:00:00Z').getUTCDay())) && st[20] === '2026-12-14' && !st.includes('2026-11-24'),
+    'config.json: paper.starts holds the 21 start days, 13 Nov → 14 Dec 2026, in order, one a session (24 Nov, a holiday, is not among them)');
+  const B = (starts) => M.paperBooks(bars, {}, {}, { from: bars.dates[250], books: 3, starts, capital: 500000, benchmarks: null });
+  const free = B(undefined), froz = B(bars.dates.slice(250, 253)); const strip = b => JSON.stringify(b && b.rows.map(r => [r.from, r.value, r.ret]));
+  assert(free && froz && !free.frozen && froz.frozen && strip(free) === strip(froz) && froz.starts.join() === bars.dates.slice(250, 253).join(), 'paperBooks: frozen on the days they were counted from, the books are the same books — only "frozen" changes'); }
+
+// 26. where each stock on the Results drift card stands today (owner, 15 Dec 2026; reports/results-drift-standing-2026-12-15.md): the four
+//     labels, the day count, the link out, and the script that stamps them into drift.json
+{ const DR = require(path.join(ROOT, 'drift.js')); const PD = await import('./backtest-pead.mjs'); const t = { entry: 100, stop: 92, open: true };
+  const st = (c, rank, o) => { const r = DR.standing(Object.assign({}, t, (o || {}).t), Object.assign({ closes: c, lows: c.map(x => x - 0.5), prior: [90, 91, 92, 93, 94], rank }, (o || {}).s)); return r && r.label + '/' + r.why; };
+  const up = n => Array.from({ length: n }, (_, i) => 101 + i);
+  assert(DR.STAND.hold === 20 && DR.STAND.minLeft === 5 && DR.STAND.stall === 3 && DR.STAND.look === 5 && DR.STAND.rank === M.DEFAULTS.holdRank && DR.LABELS.asap === 'buy ASAP' && DR.LABELS.buy === 'still buyable' && DR.LABELS.maybe === 'maybe' && /^don.t buy$/.test(DR.LABELS.no),
+    'drift labels: four of them, and the numbers of the rule file — 20 sessions, 5 left, 3 without a high, a 5-session look, the momentum engine\'s own rank 30');
+  assert(st([101, 102], null) === 'asap/results just out' && st([101, 102, 103, 102, 103], 200) === 'asap/results just out' && st([103], 3) === 'asap/results just out' && st([101, 102, 103, 102, 103, 102.9], 200) !== 'asap/results just out' && st([101, 102], null, { s: { lows: [91, 101] } }) !== 'asap/results just out',
+    'drift labels: buy ASAP is the 1 Dec tag — the first five sessions, at most 3% over the entry, the stop untouched — whatever the momentum list says');
+  assert(st([104, 105], 12) === 'buy/rally with momentum' && st(up(7), 30) === 'buy/rally with momentum' && st(up(7), 31) === 'maybe/no momentum behind it' && st(up(7), null) === 'maybe/no momentum behind it' && st([104, 105], null) === 'maybe/no momentum behind it',
+    'drift labels: still buyable needs the rally, a close above the entry and a momentum rank of 30 or better; without the rank it is a maybe that says so — also for a stock that ran more than 3% in its first sessions');
+  assert(st(up(30), 5) === 'buy/on momentum, past the 20 sessions' && st(up(30), 45) === 'no/window over' && st(up(21), null) === 'no/window over' && st(up(18), 45) === 'maybe/late' && st(up(18), 5) === 'buy/rally with momentum',
+    'drift labels: a stock on the momentum list is judged on its rally at any age, and the label says when the 20 sessions are over; any other stock is on the results clock — late with under five sessions left, don\'t buy after the twentieth');
+  const stall = [101, 103, 110, 106, 107, 108, 107], fade = [101, 103, 105, 104, 99, 98, 97];
+  assert(st(stall, 12) === 'maybe/slowing' && st(stall, 99) === 'maybe/slowing' && st(up(14).concat([113, 112, 111, 110]), 99) === 'no/late and slowing' && st(up(14).concat([113, 112, 111, 110]), 9) === 'maybe/slowing' && st(up(30).concat([120, 119, 118]), 9) === 'maybe/slowing' && st(up(30).concat([120, 119, 118]), 99) === 'no/window over',
+    'drift labels: slowing — no new closing high for three sessions, or the last five flat or down — is a yellow maybe while there is time or the momentum list behind it, and a don\'t buy when there is neither');
+  assert(st(fade, 12) === 'no/given back' && st([97, 96, 96.5, 97, 98, 99, 99.5], 12) === 'maybe/under the entry' && st([101, 103, 91.5], 5) === 'no/under the stop' && st([101, 103, 92], 5) === 'no/under the stop'
+    && st([101, 91, 104, 106, 108, 110, 112], 5, { s: { lows: [100, 90, 103, 105, 107, 109, 111] } }) === 'buy/rally with momentum',
+    'drift labels: at or under the entry and slowing is given back; rallying from under it is a maybe; a close at or under the stop is a don\'t buy — but a stop touched on the way to new highs does not make a stock red today');
+  const closed = DR.standing({ entry: 100, stop: 92, open: false, reason: 'stop' }, { closes: up(30), lows: up(30), prior: [], rank: 4 });
+  assert(DR.standing(t, { closes: [101, null, 105], rank: 5 }) === null && DR.standing(t, {}) === null && DR.standing(null, {}) === null && closed.label === 'buy' && closed.k === 29 && closed.left === -9 && closed.over === 30 && closed.sinceHigh === 0 && closed.rank === 4,
+    'drift labels: a missing close gives no label — nothing is assumed; a trade the list closed long ago is read like any other, on where the stock stands today');
+  assert(DR.daysSince('2026-11-16', Date.parse('2026-12-15T03:00:00Z')) === 29 && DR.daysSince('2026-12-15', Date.parse('2026-12-14T19:00:00Z')) === 0 && DR.daysSince('2026-12-14', Date.parse('2026-12-14T19:00:00Z')) === 1 && DR.daysSince('nonsense') === null,
+    'drift card: the days since a results day are counted on the Indian calendar — 00:30 IST on the 15th is already the 15th');
+  // the script's side: today's ranks, what the rule is given, and the stamp on every trade
+  const N = bars.dates.length; const ranks = PD.momentumRanks(bars, N - 1, null, {}); const R0 = M.rankAt(bars, N - 1, {}, {}, null); const top = R0.ranked[0].sym, out = Object.keys(bars.sym).find(s2 => !(s2 in ranks)) || null;
+  const onlyTop = PD.momentumRanks(bars, N - 1, { symbols: { [top]: [[null, null]] } }, {});
+  assert(R0.ranked.length > 5 && R0.ranked.every(r => ranks[r.sym] === r.rank) && Object.keys(ranks).length === R0.ranked.length && Object.keys(onlyTop).join() === top && onlyTop[top] === 1, 'momentumRanks: the engine\'s rank of every ranked stock at that close, on the membership list when one is given');
+  const Bt = bars.sym[top]; const i0 = N - 4; const inp = PD.standingInput(Bt, i0, N - 1, ranks[top]);
+  assert(inp.closes.length === 4 && inp.closes[3] === Bt.c[N - 1] && inp.lows.length === 4 && inp.prior.length === DR.STAND.look && inp.prior[DR.STAND.look - 1] === Bt.c[i0 - 1] && inp.rank === 1 && PD.standingInput(Bt, i0, N - 2, undefined).closes.length === 3 && PD.standingInput(Bt, i0, N - 2, undefined).rank === null,
+    'standingInput: closes and lows from the entry day to the day read, the five closes before the entry, the rank or null');
+  const mk = (sym, back, o) => Object.assign({ sym, R: bars.dates[N - 1 - back - 1], entryDate: bars.dates[N - 1 - back], entry: bars.sym[sym].c[N - 1 - back], stop: bars.sym[sym].c[N - 1 - back] * 0.5, open: true, reason: 'end of data' }, o || {});
+  const D = PD.driftStanding({ seasons: [{ trades: [mk(top, 3), mk(top, 30, { open: false, reason: 'time' }), mk(top, 3, { entryDate: '1999-01-01' }), Object.assign(mk(top, 3), { sym: 'NOSUCH' })] }] }, bars, ranks); const T = D.seasons[0].trades;
+  const direct = DR.standing(T[0], PD.standingInput(Bt, N - 4, N - 1, 1));
+  assert(T[0].now && T[0].now.label === direct.label && T[0].now.why === direct.why && T[0].now.k === 3 && T[0].now.sinceR === 4 && T[0].now.rank === 1 && T[1].now && T[1].now.k === 30 && T[1].now.sinceR === 31 && !('now' in T[2]) && !('now' in T[3])
+    && D.standing.asOf === bars.dates[N - 1] && D.standing.counts.none === 2 && D.standing.counts.asap + D.standing.counts.buy + D.standing.counts.maybe + D.standing.counts.no === 2 && D.standing.rule.rank === 30 && D.standing.rule.fresh.sessions === 5,
+    'driftStanding: every trade on the card carries its label at the last close with the sessions since its results day; a trade without bars or without its entry day on file carries none, and the count says so');
+  // the check on the record: label-days and their means
+  const CK = await import('./drift-standing-check.mjs'); const ld = CK.labelDays([mk(top, 20, { stop: 1 })], bars, () => ranks, { span: 5, ahead: 3 }); const Bx = bars.sym[top]; const d0 = N - 21; const want = (Bx.c[d0 + 3] * (1 - 0.0015)) / (Bx.o[d0 + 1] * (1 + 0.0015)) - 1;
+  assert(ld.length === 6 && ld[0].k === 0 && ld[5].k === 5 && Math.abs(ld[0].ret - want * 100) < 1e-9 && Math.abs(ld[0].excess - (want - (bars.index.c[d0 + 3] / bars.index.c[d0] - 1)) * 100) < 1e-9 && CK.labelDays([mk(top, 2)], bars, () => ranks, { span: 5, ahead: 3 }).length === 0
+    && CK.summarize(ld).n === 6 && CK.summarize(ld).trades === 1 && CK.summarize([]).n === 0 && CK.summarize([{ ret: 2, excess: 1, id: 0 }, { ret: -1, excess: -2, id: 1 }]).ret === 0.5,
+    'drift-standing-check: one label-day per close from the entry, bought at the next open and sold at the close `ahead` sessions on, less 30 bps and less the index; a day without that later close is left out');
+  // the page: the link out, the Today column, the day count; the journal between Results drift and the manual snapshot, in its own colour; the whole ranked list behind a button
+  const js = await fs.readFile(path.join(ROOT, 'drift.js'), 'utf8'), html = await fs.readFile(path.join(ROOT, 'index.html'), 'utf8'), app = await fs.readFile(path.join(ROOT, 'app.js'), 'utf8');
+  const link = (app.match(/const symLink = sym => `([^`]+)`/) || [])[1] || '', link2 = (js.match(/const symLink = sym => `([^`]+)`/) || [])[1] || '';
+  assert(/nseindia\.com\/get-quotes\/equity\?symbol=\$\{encodeURIComponent\(sym\)\}/.test(link2) && link.split('" target')[0] === link2.split('" target')[0] && /\$\{esc\(t\.sym\)\}\$\{symLink\(t\.sym\)\}/.test(js) && /<th[^>]*>Today<\/th>/.test(js) && /class="days"/.test(js) && !/buy if you can/.test(js.slice(js.indexOf('function render'))),
+    'drift card: every stock carries the same link to its NSE quote page as the other tables, a Today label and the days since its results; the old tag\'s name is gone from the page');
+  const pos = id => html.indexOf(`id="${id}"`);
+  assert(pos('positionsCard') > 0 && pos('positionsCard') < pos('driftCard') && pos('driftCard') < pos('journalGrid') && pos('journalGrid') < pos('importCard') && pos('importCard') < pos('backtestCard') && (html.match(/class="card journal /g) || []).length === 2 && /\.card\.journal\{background:var\(--journal\)/.test(html) && (html.match(/--journal:#/g) || []).length === 3 && pos('jForm') > pos('journalGrid') && pos('jForm') < pos('importCard'),
+    'index.html: the trade journal sits between Results drift and the manual snapshot, and it and its performance card have a colour of their own in the light and both dark themes');
+  assert(pos('momMoreBtn') > pos('momTbl') && pos('momMoreBtn') < pos('momEmpty') && /S\.momAll/.test(app) && /all \? sel\.ranked : sel\.picks/.test(app) && /Show all \$\{sel\.ranked\.length\} ranked/.test(app) && /sector cap/.test(app),
+    'momentum card: the table opens on the list to hold and a button shows every ranked stock, each one outside the list saying why'); }
+
 console.log('\n' + E.digest(res, E.DEFAULTS).split('\n').slice(0, 6).join('\n'));
 if (fails) { console.error(`\n${fails} test(s) failed`); process.exit(1); } else console.log('\nall tests passed');

@@ -5,6 +5,7 @@
  *   node scripts/fetch.mjs            # normal run
  *   node scripts/fetch.mjs --force    # save even if the snapshot date already exists with the same time
  *   node scripts/fetch.mjs --dry      # fetch + compute, print digest, write nothing
+ *   node scripts/fetch.mjs --resend   # send the digest of the snapshot on file again; no call to NSE, nothing written
  *
  * Env: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (optional) — set as GitHub Actions secrets.
  *
@@ -122,16 +123,32 @@ async function fetchBenchmarks(names, date) {
 }
 /** Telegram caps a message at 4,096 characters; the digest passed that on 13 Nov 2026 when the paper book joined it, so a long
  *  digest now goes as consecutive messages split at blank lines (E.chunks; a block is never cut in half unless it is itself over the cap). */
-async function telegram(text) {
+/** Sends `text` to Telegram; resolves to true when every part was taken, false when not (and true when Telegram is not configured —
+ *  there is nothing to send). Never throws (15 Dec 2026): on 14 Dec the run that had fetched and computed the whole evening lost its
+ *  connection to Telegram on this call ("fetch failed"), the error ended the run before the snapshot was committed, and the digest came
+ *  two hours later from the next slot. Each message is now tried up to four times (E.retry: a lost connection, a 429 or a 5xx is tried
+ *  again after 2, 5 and 15 seconds; a refusal — a 400 — is not), and a digest that still cannot be sent is the caller's to report. */
+async function telegram(text, opts) {
   const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chat) { console.log('(telegram not configured)'); return; }
-  const send = async body => { const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: body, disable_web_page_preview: true }) });
-    if (!res.ok) console.warn('telegram failed', res.status, await res.text()); return res.ok; };
+  if (!token || !chat) { console.log('(telegram not configured)'); return true; }
+  const send = async body => { const r = await E.retry(async () => { const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: body, disable_web_page_preview: true }), signal: AbortSignal.timeout(10000) });
+      if (res.ok) return { ok: true }; const why = `HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 200)}`; return { ok: false, retry: res.status === 429 || res.status >= 500, why }; }, opts);
+    if (!r.ok) console.warn(`telegram failed after ${r.tries} ${r.tries === 1 ? 'try' : 'tries'}: ${r.why}`); else if (r.tries > 1) console.log(`telegram: sent on try ${r.tries}`); return r; };
   // One message whenever the text fits Telegram's cap (18 Nov 2026); if Telegram refuses it anyway, or it is longer, split at blank lines — 4,000 leaves room for the "(1/2) " prefix.
-  if (text.length <= E.TELEGRAM_MAX && await send(text)) return;
+  // A message that could not be delivered at all (no connection after every try) is not split and tried again: the parts would not get through either.
+  if (text.length <= E.TELEGRAM_MAX) { const r = await send(text); if (r.ok) return true; if (!r.refused) return false; }
   const parts = E.chunks(text, 4000);
-  for (let k = 0; k < parts.length; k++) if (!await send((parts.length > 1 ? `(${k + 1}/${parts.length}) ` : '') + parts[k])) break;
+  for (let k = 0; k < parts.length; k++) if (!(await send((parts.length > 1 ? `(${k + 1}/${parts.length}) ` : '') + parts[k])).ok) return false;
+  return true;
 }
+
+// --resend (15 Dec 2026): send the digest of the snapshot on file again and nothing else — no call to NSE, nothing written. The workflow
+// runs it after the commit when the evening's send did not get through; it waits longer between tries (five, fifteen seconds apart; two minutes at the most).
+if (args.has('--resend')) { const latest = await readJSON(path.join(DATA, 'latest.json'), null);
+  if (!latest || !latest.digest) { console.error('--resend: data/latest.json has no digest'); process.exit(1); }
+  if (!process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_CHAT_ID) { console.log('(telegram not configured) — nothing to send'); process.exit(0); }
+  const sent = await telegram(latest.digest, { tries: 5, waits: [15000] });
+  console.log(sent ? `digest of ${latest.date} ${latest.time || ''} sent` : `::error::The digest of ${latest.date} could not be sent to Telegram. The snapshot is saved and the site is current; the digest's text is in data/latest.json.`); process.exit(sent ? 0 : 1); }
 
 try {
   // Nothing new to fetch (21 Nov 2026): once the snapshot on file is the last session's, with its closing stamp, NSE is not called at all.
@@ -265,7 +282,11 @@ try {
   // Tells the workflow that this run saved the day's closing snapshot (2 Dec 2026): only that run goes on to the results-dates top-up and
   // the Results drift list, so the slots after it still do not call NSE at all (A19).
   if (process.env.GITHUB_OUTPUT && (!intraday || config.alertIntraday)) await fs.appendFile(process.env.GITHUB_OUTPUT, `saved=${date}\n`).catch(() => {});
-  if (!intraday || config.alertIntraday || FORCE) await telegram(text);
+  // A digest Telegram would not take does not fail the run (15 Dec 2026): the snapshot is written and the workflow commits it first; its
+  // next step sends the digest again from data/latest.json (--resend) and that step, not this one, fails the run if it still cannot.
+  if (!intraday || config.alertIntraday || FORCE) { const sent = await telegram(text);
+    if (!sent) { console.log('::warning::The digest was not sent: Telegram did not take it after four tries. The snapshot is saved; the workflow sends the digest again after committing it.');
+      if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, 'digest=unsent\n').catch(() => {}); } }
 } catch (e) {
   console.error('FETCH FAILED:', e.message); if (LAST_NSE && !String(e.message).includes(LAST_NSE)) console.error('last answer from NSE:', LAST_NSE);
   // The alert says what failed, what is already on file and what happens next (21 Nov 2026) — the old one said "run it from your own

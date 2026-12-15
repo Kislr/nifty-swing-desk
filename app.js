@@ -172,6 +172,7 @@ function detailRow(s) { const r = s.row; const sz = s.size;
 }
 function renderMomentum(bars, sel) {
   const M = window.MomentumEngine; const tbl = $('momTbl'), empty = $('momEmpty'), note = $('momNote');
+  if ($('momMore')) $('momMore').hidden = true;
   if (!M || !bars || !bars.dates.length || !sel) { $('momSub').textContent = ''; note.hidden = true; empty.hidden = false; empty.textContent = 'Needs history.'; tbl.querySelector('tbody').innerHTML = ''; return; }
   const P = sel.params; const g = sel.gate;
   $('momSub').textContent = `${P.lookback}-bar momentum, skip ${P.skip}, top ${P.topN}, rebalance every ${P.rebalance} bars, ${P.trail}% trailing stop · ${sel.ranked.length} eligible of ${sel.universe.length}`;
@@ -181,7 +182,17 @@ function renderMomentum(bars, sel) {
   if (!sel.picks.length) { tbl.querySelector('tbody').innerHTML = ''; empty.hidden = false; empty.textContent = `Not enough history for a ${P.lookback + P.skip}-bar lookback yet.`; return; }
   empty.hidden = true;
   const pc = (x, d = 0) => x == null ? '—' : `<span class="num chg ${x > 0 ? 'up' : x < 0 ? 'down' : ''}">${(x * 100 > 0 ? '+' : '') + (x * 100).toFixed(d)}%</span>`;
-  tbl.querySelector('tbody').innerHTML = sel.picks.map(r => `<tr><td class="r num">${r.rank}</td><td><span class="sym">${esc(r.sym)}${symLink(r.sym)}<span class="sec">${esc(r.sector)}</span></span></td><td class="r num">${fmt(r.ltp)}</td><td class="r num">${P.volAdjust ? r.score.toFixed(2) : pc(r.ret)}</td><td class="r">${pc(r.ret1)}</td><td class="r">${pc(r.ret6)}</td><td class="r">${pc(r.ret12)}</td><td class="r num">${r.offHigh.toFixed(1)}%</td><td class="r num">₹${fmt(r.avgTurn, 0)} cr</td><td class="r num">${fmt(r.ltp * (1 - P.trail / 100))}</td></tr>`).join('');
+  // The whole ranked list behind a button (15 Dec 2026, owner): the table opens on the list to hold — the top 15 after the sector cap —
+  // and the button shows every name the engine ranks today, so a "momentum #24" tag elsewhere on the page can be found here. A name
+  // outside the list is greyed and says why it is not on it; the line under rank 30 (holdRank) is where a holding is sold at a rebalance.
+  const picked = new Set(sel.picks.map(r => r.sym)); const all = !!S.momAll && sel.ranked.length > sel.picks.length; const list = all ? sel.ranked : sel.picks;
+  const lastHold = all ? sel.ranked.filter(r => r.rank <= P.holdRank).length : 0;
+  const why = r => picked.has(r.sym) ? '' : r.skipped ? ` <span class="tag momq" title="Ranked high enough for the list, but ${P.maxPerSector} names of its sector are already on it — the sector cap">sector cap</span>`
+    : r.rank <= P.holdRank ? ` <span class="tag momq" title="Not one of the ${P.topN} to buy, but inside rank ${P.holdRank}: a name already held is kept at the monthly rebalance">kept if held</span>` : '';
+  const more = $('momMore'), moreBtn = $('momMoreBtn'); if (more && moreBtn) { more.hidden = sel.ranked.length <= sel.picks.length; moreBtn.textContent = all ? `Show the top ${sel.picks.length} only` : `Show all ${sel.ranked.length} ranked`; moreBtn.setAttribute('aria-expanded', String(all));
+    moreBtn.onclick = () => { S.momAll = !all; renderMomentum(bars, sel); if (all) $('momCard').scrollIntoView({ block: 'nearest' }); };
+    $('momMoreNote').textContent = all ? `Every name the engine ranks today, strongest first. The list to hold is the ${sel.picks.length} not greyed out; below rank ${P.holdRank} a holding is sold at the next rebalance.` : `The table shows the list to hold; ${sel.ranked.length - sel.picks.length} more are ranked below it or left out by the sector cap.`; }
+  tbl.querySelector('tbody').innerHTML = list.map((r, k) => `<tr class="${all && !picked.has(r.sym) ? 'mom-rest' : ''}${all && k + 1 === lastHold && k + 1 < list.length ? ' mom-cut' : ''}"><td class="r num">${r.rank}</td><td><span class="sym">${esc(r.sym)}${symLink(r.sym)}${all ? why(r) : ''}<span class="sec">${esc(r.sector)}</span></span></td><td class="r num">${fmt(r.ltp)}</td><td class="r num">${P.volAdjust ? r.score.toFixed(2) : pc(r.ret)}</td><td class="r">${pc(r.ret1)}</td><td class="r">${pc(r.ret6)}</td><td class="r">${pc(r.ret12)}</td><td class="r num">${r.offHigh.toFixed(1)}%</td><td class="r num">₹${fmt(r.avgTurn, 0)} cr</td><td class="r num">${fmt(r.ltp * (1 - P.trail / 100))}</td></tr>`).join('');
 }
 const T2T_TIP = 'In trade-for-trade: NSE has moved the share to the BE or BZ series, where it trades inside a 5% daily band with no intraday trading. Locked at the band, the close is not always a price one could have had.';
 /* Paper book (13 Nov 2026): the momentum engine's rules, both switches on, replayed from config.paper.from on the same bars the

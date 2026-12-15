@@ -3,7 +3,19 @@
  *   node scripts/compounder-fetch-us.mjs --universe          build compounder/data/us/universe.json (tickers → CIK, exchange, SIC, fiscal year end)
  *   node scripts/compounder-fetch-us.mjs --facts             pull XBRL company facts for every universe member → compounder/data/us/facts/NN.json
  *   node scripts/compounder-fetch-us.mjs --all               both
+ *   node scripts/compounder-fetch-us.mjs --departed          add the departed filers to universe.json, from survivors.json — no network (15 Dec 2026)
+ *   node scripts/compounder-fetch-us.mjs --facts-departed    pull company facts for those departed filers into the same facts/NN.json; one already fetched is skipped
  *   options: --limit N (first N companies, for testing)  --cik 320193,1018724 (only these)  --fresh (ignore existing store, refetch everything)
+ *
+ * The departed filers (15 Dec 2026; the third hypothesis, reports/compounder-hypothesis-3-2026-11-23.md, step (b)). The store holds the
+ * companies listed today, so every past cohort is survivors only. The survivor count (compounder-survivors-us.mjs → survivors.json)
+ * names the filers that are gone, and 1,675 of them were non-financial 10-K filers with a reported float inside the screen's band on
+ * a cohort date — companies the screen could have held. `--departed` writes them into universe.json under a key of their own,
+ * `departed`, each marked departed: true with no ticker; `companies`, `count` and `screenable` are not touched, so everything that
+ * reads the store — the weekly screen, the Yahoo prices, the survivor count, the coverage check, the Sharadar loader — sees exactly
+ * what it saw. `--facts-departed` pulls their company facts the same way as the store's, into the same shards (a CIK is in one
+ * list or the other, never both); the screen skips a facts entry whose CIK is not in `companies`, so nothing changes until the
+ * backtest on the Sharadar store asks for them. A rebuild of the universe (--universe) writes the list again from survivors.json.
  *
  * What "point-in-time" means here. A 10-K for fiscal 2023 also restates fiscal 2022 and 2021 as comparatives, so EDGAR holds
  * several values for the same (concept, period), each with the date it was filed. For each fiscal-year end we keep the value
@@ -17,6 +29,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { departedInBand } from './compounder-sharadar-coverage.mjs';
+import { cohortDates } from './compounder-survivors-us.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'compounder', 'data', 'us');
@@ -122,6 +136,21 @@ async function sec(url, tries = 4) {
   throw new Error(`gave up on ${url}`);
 }
 
+/** The departed filers the screen could have held, as universe entries: the survivor count's own definition (departedInBand — an annual
+ *  report in the 456 days before a cohort date, not in the store, not a financial, a reported float inside $300M–$10B), in CIK order.
+ *  No ticker: EDGAR does not keep one for a filer that has left, and the price series is tied to the filer by the Sharadar loader. */
+export function departedList({ universe, survivors, dates = cohortDates() }) {
+  if (!survivors || !survivors.filings || !survivors.departed) return [];
+  const band = departedInBand({ filings: survivors.filings, universe, departed: survivors.departed, dates });
+  return [...band.entries()].sort((a, b) => a[0] - b[0]).map(([cik, e]) => { const d = survivors.departed[cik] || {}, f = survivors.filings[cik] || {};
+    return { cik, ticker: null, tickers: [], name: d.name || e.name || null, exchange: null, sic: d.sic == null ? null : d.sic, sicDesc: d.sicDesc || null, fye: null, state: d.state || null, annualForm: '10-K', financial: false, domestic: true,
+      departed: true, cohorts: e.dates.length, firstCohort: e.dates[0], lastCohort: e.dates[e.dates.length - 1], form25: !!e.form25, lastAnnual: (f.annual || []).slice(-1)[0] || null }; });
+}
+/** universe.json with its `departed` list written from survivors.json; `companies`, `count` and `screenable` as they were. Returns the document. */
+export function withDeparted(universe, survivors) { const list = departedList({ universe, survivors }); const doc = Object.assign({}, universe); delete doc.departed; delete doc.departedAsOf; delete doc.departedCount;
+  if (!list.length) return doc; return Object.assign(doc, { departedAsOf: survivors.asOf || null, departedCount: list.length, departed: list }); }
+const readSurvivors = async () => JSON.parse(await fs.readFile(path.join(OUT, 'survivors.json'), 'utf8').catch(() => 'null'));
+
 export async function buildUniverse() {
   const tk = await sec('https://www.sec.gov/files/company_tickers_exchange.json');
   const F = tk.fields; const rows = tk.data.map(r => Object.fromEntries(F.map((k, i) => [k, r[i]])));
@@ -143,16 +172,21 @@ export async function buildUniverse() {
       financial: sic != null && sic >= 6000 && sic <= 6799, domestic: annual ? /^10-K/.test(annual) : false });
   }
   await fs.mkdir(OUT, { recursive: true });
-  const doc = { asOf: new Date().toISOString().slice(0, 10), source: 'sec.gov company_tickers_exchange.json + data.sec.gov submissions', count: out.length,
-    screenable: out.filter(c => c.domestic && !c.financial).length, companies: out };
+  const doc = withDeparted({ asOf: new Date().toISOString().slice(0, 10), source: 'sec.gov company_tickers_exchange.json + data.sec.gov submissions', count: out.length,
+    screenable: out.filter(c => c.domestic && !c.financial).length, companies: out }, await readSurvivors());   // the departed list is written again from survivors.json, so a rebuild does not drop it (15 Dec 2026)
   await fs.writeFile(path.join(OUT, 'universe.json'), JSON.stringify(doc));
-  console.log(`wrote universe.json: ${doc.count} filers, ${doc.screenable} screenable (10-K filers, non-financial)`);
+  console.log(`wrote universe.json: ${doc.count} filers, ${doc.screenable} screenable (10-K filers, non-financial)${doc.departed ? `; ${doc.departedCount} departed filers kept beside them` : ''}`);
   return doc;
 }
 
 const shardOf = cik => String(cik % 100).padStart(2, '0');
 
-export async function buildFacts(universe, { limit, ciks, fresh } = {}) {
+/** `departed: true` pulls the departed filers of universe.departed instead of the store's companies (15 Dec 2026): the same extraction
+ *  into the same shards, an entry marked departed: true. Their facts do not change — they have stopped filing — so one already in its
+ *  shard is skipped unless `fresh`, and the store's facts.meta.json keeps its own figures with a `departed` block beside them.
+ *  `get` and `dir` are the tests' (a stand-in for SEC, another folder). */
+export async function buildFacts(universe, { limit, ciks, fresh, departed, get = sec, dir: outDir } = {}) {
+  if (departed) return buildDepartedFacts(universe, { limit, ciks, fresh, get, dir: outDir });
   let list = universe.companies.filter(c => c.domestic && !c.financial);
   if (ciks) list = list.filter(c => ciks.includes(c.cik));
   if (limit) list = list.slice(0, limit);
@@ -175,13 +209,36 @@ export async function buildFacts(universe, { limit, ciks, fresh } = {}) {
   return meta;
 }
 
+async function buildDepartedFacts(universe, { limit, ciks, fresh, get, dir: outDir }) {
+  let list = (universe.departed || []).slice(); if (ciks) list = list.filter(c => ciks.includes(c.cik)); if (limit) list = list.slice(0, limit);
+  const base = outDir || OUT; const dir = path.join(base, 'facts'); await fs.mkdir(dir, { recursive: true }); const shards = {}; const load = async s => { if (shards[s]) return shards[s]; try { shards[s] = JSON.parse(await fs.readFile(path.join(dir, s + '.json'), 'utf8')); } catch { shards[s] = {}; } return shards[s]; };
+  const save = async () => { for (const [s, d] of Object.entries(shards)) await fs.writeFile(path.join(dir, s + '.json'), JSON.stringify(d)); };
+  const today = new Date().toISOString().slice(0, 10); let n = 0, asked = 0, ok = 0, empty = 0, skipped = 0, withData = 0;
+  for (const c of list) { const shard = await load(shardOf(c.cik)); n++; const have = shard[c.cik];
+    if (have && !have.departed) throw new Error(`CIK ${c.cik} is in the store's facts and on the departed list: rebuild the list (--departed) before pulling`);
+    if (have && !fresh) { skipped++; if (Object.keys(have.fy || {}).length) withData++; continue; }
+    const doc = await get(`https://data.sec.gov/api/xbrl/companyfacts/CIK${String(c.cik).padStart(10, '0')}.json`); asked++;
+    if (!doc) { empty++; shard[c.cik] = { cik: c.cik, ticker: null, name: c.name, departed: true, fetched: today, fy: {} }; }
+    else { const fy = extractFacts(doc); shard[c.cik] = { cik: c.cik, ticker: null, name: doc.entityName || c.name, departed: true, fetched: today, fy }; if (Object.keys(fy).length) { ok++; withData++; } }
+    if (asked && asked % 100 === 0) { console.log(`  departed facts ${n}/${list.length} (${ok} with data, ${empty} none, ${skipped} already on file)`); await save(); } }
+  await save();
+  const mp = path.join(base, 'facts.meta.json'); const meta = JSON.parse(await fs.readFile(mp, 'utf8').catch(() => '{}'));
+  meta.departed = { asOf: today, listAsOf: universe.departedAsOf || null, companies: n, asked, withData, noXbrl: empty, alreadyOnFile: skipped }; await fs.writeFile(mp, JSON.stringify(meta, null, 2));
+  console.log(`departed facts done: ${n} filers — ${asked} asked of EDGAR (${ok} with annual data, ${empty} without XBRL), ${skipped} already on file; ${withData} of the ${n} have annual data`);
+  return meta.departed;
+}
+
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   (async () => {
-    const doUni = flag('universe') || flag('all'), doFacts = flag('facts') || flag('all');
-    if (!doUni && !doFacts) { console.log('usage: --universe | --facts | --all  [--limit N] [--cik a,b] [--fresh]'); process.exit(1); }
+    const doUni = flag('universe') || flag('all'), doFacts = flag('facts') || flag('all'), doDep = flag('departed'), doDepFacts = flag('facts-departed');
+    if (!doUni && !doFacts && !doDep && !doDepFacts) { console.log('usage: --universe | --facts | --all | --departed | --facts-departed  [--limit N] [--cik a,b] [--fresh]'); process.exit(1); }
     let uni = null;
     if (doUni) uni = await buildUniverse();
+    if (doDep || doDepFacts) { if (!uni) uni = JSON.parse(await fs.readFile(path.join(OUT, 'universe.json'), 'utf8'));
+      if (doDep || !uni.departed) { const sv = await readSurvivors(); if (!sv) { console.error('compounder/data/us/survivors.json not found — run node scripts/compounder-survivors-us.mjs first'); process.exit(2); }
+        uni = withDeparted(uni, sv); await fs.writeFile(path.join(OUT, 'universe.json'), JSON.stringify(uni)); console.log(`universe.json: ${uni.count} filers and ${uni.screenable} screenable as before; ${uni.departedCount || 0} departed filers written beside them (survivors.json as of ${sv.asOf})`); }
+      if (doDepFacts) { const ciks = opt('cik') ? opt('cik').split(',').map(Number) : null; await buildFacts(uni, { limit: Number(opt('limit', 0)) || null, ciks, fresh: flag('fresh'), departed: true }); } }
     if (doFacts) {
       if (!uni) uni = JSON.parse(await fs.readFile(path.join(OUT, 'universe.json'), 'utf8'));
       const ciks = opt('cik') ? opt('cik').split(',').map(Number) : null;
