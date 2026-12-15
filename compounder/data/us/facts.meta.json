@@ -94,5 +94,14 @@
       "dei:EntityPublicFloat"
     ]
   },
-  "pointInTime": "v/filed = earliest 10-K reporting the period; r = latest differing restatement"
+  "pointInTime": "v/filed = earliest 10-K reporting the period; r = latest differing restatement",
+  "departed": {
+    "asOf": "2026-12-15",
+    "listAsOf": "2026-11-23",
+    "companies": 1675,
+    "asked": 1675,
+    "withData": 1672,
+    "noXbrl": 0,
+    "alreadyOnFile": 0
+  }
 }
