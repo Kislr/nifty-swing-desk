@@ -1,9 +1,9 @@
 {
- "asOf": "2026-12-14",
+ "asOf": "2026-12-15",
  "report": "reports/pead-2026-11-23-adjusted-members.md",
  "events": {
-  "built": "2026-12-14",
-  "to": "2026-12-15"
+  "built": "2026-12-15",
+  "to": "2026-12-16"
  },
  "verdict": {
   "result": "pass",
@@ -14,12 +14,12 @@
   "expectancy": 0.156,
   "meanExcess": 0.2,
   "maxYearShare": 0.35,
-  "openAtEnd": 4
+  "openAtEnd": 2
  },
  "desk": {
   "n": 340,
-  "expectancy": 0.094,
-  "meanExcess": -0.15
+  "expectancy": 0.093,
+  "meanExcess": -0.16
  },
  "reportAsOf": "2026-11-20",
  "by": "daily job",
@@ -50,7 +50,19 @@
      "excess": 11.51,
      "promise": true,
      "desk": true,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 38,
+      "left": -18,
+      "over": 18.32,
+      "sinceHigh": 16,
+      "ret5": -3.3,
+      "rank": 40,
+      "close": 145.15,
+      "sinceR": 39
+     }
     },
     {
      "sym": "TATACONSUM",
@@ -70,7 +82,19 @@
      "excess": 2.63,
      "promise": true,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 33,
+      "left": -13,
+      "over": 14.62,
+      "sinceHigh": 14,
+      "ret5": -0.9,
+      "rank": 253,
+      "close": 1144.4,
+      "sinceR": 34
+     }
     },
     {
      "sym": "IGIL",
@@ -90,7 +114,19 @@
      "excess": 4.19,
      "promise": true,
      "desk": true,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 36,
+      "left": -16,
+      "over": 31.45,
+      "sinceHigh": 7,
+      "ret5": -1.31,
+      "rank": 45,
+      "close": 470,
+      "sinceR": 37
+     }
     },
     {
      "sym": "MAHABANK",
@@ -110,7 +146,19 @@
      "excess": 5.18,
      "promise": true,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 33,
+      "left": -13,
+      "over": 31.86,
+      "sinceHigh": 2,
+      "ret5": 4.14,
+      "rank": 95,
+      "close": 104.26,
+      "sinceR": 34
+     }
     },
     {
      "sym": "KFINTECH",
@@ -130,7 +178,19 @@
      "excess": 0.38,
      "promise": true,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 33,
+      "left": -13,
+      "over": 13.08,
+      "sinceHigh": 1,
+      "ret5": 0.52,
+      "rank": 100,
+      "close": 984.1,
+      "sinceR": 34
+     }
     },
     {
      "sym": "DELHIVERY",
@@ -150,7 +210,19 @@
      "excess": 2.26,
      "promise": true,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 29,
+      "left": -9,
+      "over": 16.38,
+      "sinceHigh": 0,
+      "ret5": 2.55,
+      "rank": 233,
+      "close": 477,
+      "sinceR": 30
+     }
     },
     {
      "sym": "WELSPUNLIV",
@@ -170,7 +242,19 @@
      "excess": 7.99,
      "promise": true,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "maybe",
+      "why": "slowing",
+      "k": 29,
+      "left": -9,
+      "over": 18.49,
+      "sinceHigh": 4,
+      "ret5": 1.18,
+      "rank": 6,
+      "close": 290.75,
+      "sinceR": 30
+     }
     },
     {
      "sym": "SAILIFE",
@@ -190,7 +274,19 @@
      "excess": 8.64,
      "promise": true,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "buy",
+      "why": "on momentum, past the 20 sessions",
+      "k": 25,
+      "left": -5,
+      "over": 15.8,
+      "sinceHigh": 0,
+      "ret5": 3,
+      "rank": 10,
+      "close": 2068,
+      "sinceR": 26
+     }
     },
     {
      "sym": "ZENTEC",
@@ -210,7 +306,19 @@
      "excess": 6.03,
      "promise": true,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 29,
+      "left": -9,
+      "over": 10.61,
+      "sinceHigh": 3,
+      "ret5": -2.44,
+      "rank": 119,
+      "close": 1850,
+      "sinceR": 30
+     }
     },
     {
      "sym": "ATHERENERG",
@@ -230,7 +338,19 @@
      "excess": 2.66,
      "promise": true,
      "desk": true,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "buy",
+      "why": "on momentum, past the 20 sessions",
+      "k": 34,
+      "left": -14,
+      "over": 28.06,
+      "sinceHigh": 0,
+      "ret5": 1.38,
+      "rank": 2,
+      "close": 2061,
+      "sinceR": 35
+     }
     },
     {
      "sym": "RKFORGE",
@@ -250,7 +370,19 @@
      "excess": 3.96,
      "promise": true,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 29,
+      "left": -9,
+      "over": 28.76,
+      "sinceHigh": 0,
+      "ret5": 11.48,
+      "rank": 43,
+      "close": 910.55,
+      "sinceR": 30
+     }
     },
     {
      "sym": "HCLTECH",
@@ -270,7 +402,19 @@
      "excess": -7.05,
      "promise": false,
      "desk": true,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 42,
+      "left": -22,
+      "over": 15.64,
+      "sinceHigh": 4,
+      "ret5": -1.68,
+      "rank": 79,
+      "close": 1528.8,
+      "sinceR": 43
+     }
     },
     {
      "sym": "BHEL",
@@ -290,7 +434,19 @@
      "excess": -7.53,
      "promise": false,
      "desk": true,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "given back",
+      "k": 41,
+      "left": -21,
+      "over": -3.85,
+      "sinceHigh": 9,
+      "ret5": -0.69,
+      "rank": 157,
+      "close": 433.8,
+      "sinceR": 42
+     }
     },
     {
      "sym": "TARIL",
@@ -310,7 +466,19 @@
      "excess": -9.99,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "under the stop",
+      "k": 41,
+      "left": -21,
+      "over": -18.98,
+      "sinceHigh": 41,
+      "ret5": -4.35,
+      "rank": null,
+      "close": 284.45,
+      "sinceR": 42
+     }
     },
     {
      "sym": "TATAELXSI",
@@ -330,7 +498,19 @@
      "excess": -6.36,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 41,
+      "left": -21,
+      "over": 3.43,
+      "sinceHigh": 4,
+      "ret5": -3.75,
+      "rank": null,
+      "close": 3779.8,
+      "sinceR": 42
+     }
     },
     {
      "sym": "TECHM",
@@ -350,7 +530,19 @@
      "excess": -9.87,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 39,
+      "left": -19,
+      "over": 8.74,
+      "sinceHigh": 6,
+      "ret5": -0.01,
+      "rank": 53,
+      "close": 958.35,
+      "sinceR": 40
+     }
     },
     {
      "sym": "WIPRO",
@@ -370,7 +562,19 @@
      "excess": -6.79,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 39,
+      "left": -19,
+      "over": 5.38,
+      "sinceHigh": 4,
+      "ret5": -4.04,
+      "rank": null,
+      "close": 194.19,
+      "sinceR": 40
+     }
     },
     {
      "sym": "LTTS",
@@ -390,7 +594,19 @@
      "excess": -10.26,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 37,
+      "left": -17,
+      "over": 13.04,
+      "sinceHigh": 5,
+      "ret5": -2.29,
+      "rank": 80,
+      "close": 4484,
+      "sinceR": 38
+     }
     },
     {
      "sym": "CYIENT",
@@ -410,7 +626,19 @@
      "excess": -20.14,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 35,
+      "left": -15,
+      "over": 15.23,
+      "sinceHigh": 1,
+      "ret5": -0.89,
+      "rank": 69,
+      "close": 1408.5,
+      "sinceR": 36
+     }
     },
     {
      "sym": "COFORGE",
@@ -430,7 +658,19 @@
      "excess": -9.69,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "buy",
+      "why": "on momentum, past the 20 sessions",
+      "k": 34,
+      "left": -14,
+      "over": 15.37,
+      "sinceHigh": 0,
+      "ret5": 0.79,
+      "rank": 15,
+      "close": 2286.5,
+      "sinceR": 35
+     }
     },
     {
      "sym": "DRREDDY",
@@ -450,7 +690,19 @@
      "excess": -7,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 34,
+      "left": -14,
+      "over": 5.53,
+      "sinceHigh": 5,
+      "ret5": -4.38,
+      "rank": 156,
+      "close": 1383.4,
+      "sinceR": 35
+     }
     },
     {
      "sym": "APLAPOLLO",
@@ -470,7 +722,19 @@
      "excess": -19.5,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "under the stop",
+      "k": 33,
+      "left": -13,
+      "over": -28.43,
+      "sinceHigh": 21,
+      "ret5": 1.42,
+      "rank": null,
+      "close": 1590.5,
+      "sinceR": 34
+     }
     },
     {
      "sym": "MANKIND",
@@ -490,7 +754,19 @@
      "excess": -6.56,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 33,
+      "left": -13,
+      "over": 12.87,
+      "sinceHigh": 0,
+      "ret5": 1.74,
+      "rank": 144,
+      "close": 2822.1,
+      "sinceR": 34
+     }
     },
     {
      "sym": "ONESOURCE",
@@ -510,7 +786,19 @@
      "excess": -18.65,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "under the stop",
+      "k": 33,
+      "left": -13,
+      "over": -13.96,
+      "sinceHigh": 25,
+      "ret5": -3.62,
+      "rank": null,
+      "close": 1396,
+      "sinceR": 34
+     }
     },
     {
      "sym": "SONACOMS",
@@ -530,7 +818,19 @@
      "excess": -10.87,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "buy",
+      "why": "on momentum, past the 20 sessions",
+      "k": 33,
+      "left": -13,
+      "over": 16.8,
+      "sinceHigh": 0,
+      "ret5": 2.18,
+      "rank": 16,
+      "close": 999,
+      "sinceR": 34
+     }
     },
     {
      "sym": "KPRMILL",
@@ -550,7 +850,19 @@
      "excess": -2.48,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 32,
+      "left": -12,
+      "over": 12.64,
+      "sinceHigh": 1,
+      "ret5": 0.48,
+      "rank": 59,
+      "close": 1240.9,
+      "sinceR": 33
+     }
     },
     {
      "sym": "PGEL",
@@ -570,7 +882,19 @@
      "excess": -6.2,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 32,
+      "left": -12,
+      "over": 6.58,
+      "sinceHigh": 16,
+      "ret5": -1.47,
+      "rank": 103,
+      "close": 570,
+      "sinceR": 33
+     }
     },
     {
      "sym": "PPLPHARMA",
@@ -590,7 +914,19 @@
      "excess": -13.43,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 32,
+      "left": -12,
+      "over": 17.89,
+      "sinceHigh": 0,
+      "ret5": 7.81,
+      "rank": 34,
+      "close": 273.6,
+      "sinceR": 33
+     }
     },
     {
      "sym": "SYNGENE",
@@ -610,7 +946,19 @@
      "excess": -4.7,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 32,
+      "left": -12,
+      "over": 9.63,
+      "sinceHigh": 6,
+      "ret5": -1.91,
+      "rank": null,
+      "close": 453.45,
+      "sinceR": 33
+     }
     },
     {
      "sym": "ADANIPORTS",
@@ -630,7 +978,19 @@
      "excess": -15.22,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "given back",
+      "k": 31,
+      "left": -11,
+      "over": -1.92,
+      "sinceHigh": 25,
+      "ret5": -3.63,
+      "rank": 143,
+      "close": 1837.9,
+      "sinceR": 32
+     }
     },
     {
      "sym": "BSOFT",
@@ -650,7 +1010,19 @@
      "excess": -20.37,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "under the stop",
+      "k": 31,
+      "left": -11,
+      "over": -17.29,
+      "sinceHigh": 25,
+      "ret5": -7.33,
+      "rank": null,
+      "close": 278,
+      "sinceR": 32
+     }
     },
     {
      "sym": "CUB",
@@ -670,7 +1042,19 @@
      "excess": -10.74,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "under the stop",
+      "k": 31,
+      "left": -11,
+      "over": -10.7,
+      "sinceHigh": 16,
+      "ret5": -5.93,
+      "rank": 72,
+      "close": 202.12,
+      "sinceR": 32
+     }
     },
     {
      "sym": "JSWENERGY",
@@ -690,7 +1074,19 @@
      "excess": -20.53,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "given back",
+      "k": 31,
+      "left": -11,
+      "over": -2.99,
+      "sinceHigh": 26,
+      "ret5": 0.87,
+      "rank": 196,
+      "close": 495.5,
+      "sinceR": 32
+     }
     },
     {
      "sym": "ZENSARTECH",
@@ -710,7 +1106,19 @@
      "excess": -16.9,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 31,
+      "left": -11,
+      "over": 6.36,
+      "sinceHigh": 4,
+      "ret5": -2.4,
+      "rank": null,
+      "close": 572,
+      "sinceR": 32
+     }
     },
     {
      "sym": "LAURUSLABS",
@@ -730,7 +1138,19 @@
      "excess": -9.59,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "buy",
+      "why": "on momentum, past the 20 sessions",
+      "k": 30,
+      "left": -10,
+      "over": 17.3,
+      "sinceHigh": 0,
+      "ret5": 2.78,
+      "rank": 7,
+      "close": 2826.5,
+      "sinceR": 31
+     }
     },
     {
      "sym": "TRENT",
@@ -750,7 +1170,19 @@
      "excess": -3.07,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 30,
+      "left": -10,
+      "over": 5.44,
+      "sinceHigh": 9,
+      "ret5": -2.96,
+      "rank": 106,
+      "close": 3204.2,
+      "sinceR": 31
+     }
     },
     {
      "sym": "VEDPOWER",
@@ -770,7 +1202,19 @@
      "excess": -7.09,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 30,
+      "left": -10,
+      "over": 4.08,
+      "sinceHigh": 27,
+      "ret5": -1.06,
+      "rank": null,
+      "close": 34.4,
+      "sinceR": 31
+     }
     },
     {
      "sym": "VOGL",
@@ -790,7 +1234,19 @@
      "excess": -14.99,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "given back",
+      "k": 30,
+      "left": -10,
+      "over": -4.09,
+      "sinceHigh": 27,
+      "ret5": -1.19,
+      "rank": null,
+      "close": 29.1,
+      "sinceR": 31
+     }
     },
     {
      "sym": "AFFLE",
@@ -810,7 +1266,19 @@
      "excess": -1.6,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 29,
+      "left": -9,
+      "over": 0.14,
+      "sinceHigh": 11,
+      "ret5": -5.91,
+      "rank": 142,
+      "close": 1508.3,
+      "sinceR": 30
+     }
     },
     {
      "sym": "DIXON",
@@ -830,7 +1298,19 @@
      "excess": -2.98,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 29,
+      "left": -9,
+      "over": 1.98,
+      "sinceHigh": 5,
+      "ret5": -7.76,
+      "rank": 102,
+      "close": 12605,
+      "sinceR": 30
+     }
     },
     {
      "sym": "ENGINERSIN",
@@ -850,7 +1330,19 @@
      "excess": -2.97,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 29,
+      "left": -9,
+      "over": 4.76,
+      "sinceHigh": 4,
+      "ret5": -0.71,
+      "rank": 78,
+      "close": 300.7,
+      "sinceR": 30
+     }
     },
     {
      "sym": "MSUMI",
@@ -870,7 +1362,19 @@
      "excess": -4.95,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 29,
+      "left": -9,
+      "over": 10.09,
+      "sinceHigh": 0,
+      "ret5": 4.44,
+      "rank": 210,
+      "close": 42.78,
+      "sinceR": 30
+     }
     },
     {
      "sym": "NH",
@@ -890,7 +1394,19 @@
      "excess": -3.05,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 29,
+      "left": -9,
+      "over": 11.16,
+      "sinceHigh": 2,
+      "ret5": 0.43,
+      "rank": 187,
+      "close": 2066,
+      "sinceR": 30
+     }
     },
     {
      "sym": "RELIANCE",
@@ -910,7 +1426,19 @@
      "excess": -5.07,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "given back",
+      "k": 29,
+      "left": -9,
+      "over": -1.46,
+      "sinceHigh": 13,
+      "ret5": -4.23,
+      "rank": null,
+      "close": 1271,
+      "sinceR": 30
+     }
     },
     {
      "sym": "SJVN",
@@ -930,7 +1458,19 @@
      "excess": -14.86,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "given back",
+      "k": 29,
+      "left": -9,
+      "over": -3.08,
+      "sinceHigh": 23,
+      "ret5": 2.99,
+      "rank": null,
+      "close": 55.43,
+      "sinceR": 30
+     }
     },
     {
      "sym": "MARICO",
@@ -950,7 +1490,19 @@
      "excess": -0.32,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 28,
+      "left": -8,
+      "over": 9.35,
+      "sinceHigh": 0,
+      "ret5": 1.27,
+      "rank": 141,
+      "close": 955,
+      "sinceR": 29
+     }
     },
     {
      "sym": "TRIDENT",
@@ -970,7 +1522,19 @@
      "excess": -8.1,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 28,
+      "left": -8,
+      "over": 8.5,
+      "sinceHigh": 3,
+      "ret5": 7.57,
+      "rank": 228,
+      "close": 26.29,
+      "sinceR": 29
+     }
     },
     {
      "sym": "EMCURE",
@@ -990,7 +1554,19 @@
      "excess": -6.11,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 27,
+      "left": -7,
+      "over": 1.86,
+      "sinceHigh": 21,
+      "ret5": 0.29,
+      "rank": 33,
+      "close": 2222.9,
+      "sinceR": 28
+     }
     },
     {
      "sym": "FRACTAL",
@@ -1010,7 +1586,19 @@
      "excess": -9.28,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 27,
+      "left": -7,
+      "over": 0.14,
+      "sinceHigh": 6,
+      "ret5": -0.91,
+      "rank": null,
+      "close": 839.45,
+      "sinceR": 28
+     }
     },
     {
      "sym": "JYOTICNC",
@@ -1030,7 +1618,19 @@
      "excess": -1.88,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "maybe",
+      "why": "slowing",
+      "k": 27,
+      "left": -7,
+      "over": 9.37,
+      "sinceHigh": 4,
+      "ret5": -1.99,
+      "rank": 20,
+      "close": 1160,
+      "sinceR": 28
+     }
     },
     {
      "sym": "LINDEINDIA",
@@ -1050,7 +1650,19 @@
      "excess": -5.34,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "given back",
+      "k": 27,
+      "left": -7,
+      "over": -0.89,
+      "sinceHigh": 13,
+      "ret5": -0.1,
+      "rank": 236,
+      "close": 6398,
+      "sinceR": 28
+     }
     },
     {
      "sym": "REDINGTON",
@@ -1070,7 +1682,19 @@
      "excess": -15.1,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "under the stop",
+      "k": 27,
+      "left": -7,
+      "over": -18.12,
+      "sinceHigh": 22,
+      "ret5": -2.32,
+      "rank": null,
+      "close": 307.5,
+      "sinceR": 28
+     }
     },
     {
      "sym": "BALKRISIND",
@@ -1090,7 +1714,19 @@
      "excess": -8.6,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 26,
+      "left": -6,
+      "over": 0.1,
+      "sinceHigh": 11,
+      "ret5": 2.81,
+      "rank": 175,
+      "close": 2406.1,
+      "sinceR": 27
+     }
     },
     {
      "sym": "FINCABLES",
@@ -1110,7 +1746,19 @@
      "excess": -13.53,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "under the stop",
+      "k": 24,
+      "left": -4,
+      "over": -14.04,
+      "sinceHigh": 21,
+      "ret5": -3.43,
+      "rank": null,
+      "close": 1139,
+      "sinceR": 25
+     }
     },
     {
      "sym": "KALYANKJIL",
@@ -1130,7 +1778,19 @@
      "excess": -10.17,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "maybe",
+      "why": "slowing",
+      "k": 22,
+      "left": -2,
+      "over": 4.51,
+      "sinceHigh": 9,
+      "ret5": 0.08,
+      "rank": 4,
+      "close": 706.5,
+      "sinceR": 23
+     }
     },
     {
      "sym": "CUPID",
@@ -1150,7 +1810,19 @@
      "excess": -7.04,
      "promise": false,
      "desk": true,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "maybe",
+      "why": "slowing",
+      "k": 21,
+      "left": -1,
+      "over": 14,
+      "sinceHigh": 3,
+      "ret5": 0.11,
+      "rank": 1,
+      "close": 444,
+      "sinceR": 22
+     }
     },
     {
      "sym": "AMBER",
@@ -1160,17 +1832,29 @@
      "entryDate": "2026-11-16",
      "entry": 6700.03,
      "stop": 6104.82,
-     "exitDate": "2026-12-14",
-     "exit": 6766.34,
-     "reason": "end of data",
-     "open": true,
-     "bars": 19,
-     "ret": 0.99,
-     "Rm": 0.111,
-     "excess": -2.14,
+     "exitDate": "2026-12-15",
+     "exit": 6763.84,
+     "reason": "time",
+     "open": false,
+     "bars": 20,
+     "ret": 0.95,
+     "Rm": 0.107,
+     "excess": -2.06,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "window over",
+      "k": 20,
+      "left": 0,
+      "over": 1.1,
+      "sinceHigh": 5,
+      "ret5": -4.59,
+      "rank": null,
+      "close": 6774,
+      "sinceR": 21
+     }
     },
     {
      "sym": "POWERINDIA",
@@ -1180,17 +1864,29 @@
      "entryDate": "2026-11-16",
      "entry": 31942.84,
      "stop": 29217.84,
-     "exitDate": "2026-12-14",
-     "exit": 30743.81,
-     "reason": "end of data",
-     "open": true,
-     "bars": 19,
-     "ret": -3.75,
-     "Rm": -0.44,
-     "excess": -6.88,
+     "exitDate": "2026-12-15",
+     "exit": 30698.88,
+     "reason": "time",
+     "open": false,
+     "bars": 20,
+     "ret": -3.89,
+     "Rm": -0.456,
+     "excess": -6.9,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "given back",
+      "k": 20,
+      "left": 0,
+      "over": -3.75,
+      "sinceHigh": 10,
+      "ret5": -3.26,
+      "rank": null,
+      "close": 30745,
+      "sinceR": 21
+     }
     },
     {
      "sym": "BELRISE",
@@ -1200,17 +1896,29 @@
      "entryDate": "2026-11-17",
      "entry": 236.6,
      "stop": 220.05,
-     "exitDate": "2026-12-14",
-     "exit": 235.64,
+     "exitDate": "2026-12-15",
+     "exit": 241.04,
      "reason": "end of data",
      "open": true,
-     "bars": 18,
-     "ret": -0.41,
-     "Rm": -0.059,
-     "excess": -2.94,
+     "bars": 19,
+     "ret": 1.87,
+     "Rm": 0.268,
+     "excess": -0.54,
      "promise": false,
      "desk": false,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "late and slowing",
+      "k": 19,
+      "left": 1,
+      "over": 2.03,
+      "sinceHigh": 11,
+      "ret5": 1.41,
+      "rank": 182,
+      "close": 241.4,
+      "sinceR": 20
+     }
     },
     {
      "sym": "DEEPAKFERT",
@@ -1220,25 +1928,37 @@
      "entryDate": "2026-11-17",
      "entry": 1369.45,
      "stop": 1268.18,
-     "exitDate": "2026-12-14",
-     "exit": 1442.23,
+     "exitDate": "2026-12-15",
+     "exit": 1409.18,
      "reason": "end of data",
      "open": true,
-     "bars": 18,
-     "ret": 5.31,
-     "Rm": 0.719,
-     "excess": 2.78,
+     "bars": 19,
+     "ret": 2.9,
+     "Rm": 0.392,
+     "excess": 0.49,
      "promise": false,
      "desk": true,
-     "forward": false
+     "forward": false,
+     "now": {
+      "label": "no",
+      "why": "late and slowing",
+      "k": 19,
+      "left": 1,
+      "over": 3.06,
+      "sinceHigh": 9,
+      "ret5": -6.51,
+      "rank": 214,
+      "close": 1411.3,
+      "sinceR": 20
+     }
     }
    ],
    "all": {
     "n": 60,
-    "open": 4,
+    "open": 2,
     "starred": 11,
     "desk": 7,
-    "expectancy": 0.46,
+    "expectancy": 0.459,
     "totalR": 27.6,
     "meanExcess": -6.17
    },
@@ -1253,10 +1973,10 @@
    },
    "seen": {
     "n": 60,
-    "open": 4,
+    "open": 2,
     "starred": 11,
     "desk": 7,
-    "expectancy": 0.46,
+    "expectancy": 0.459,
     "totalR": 27.6,
     "meanExcess": -6.17
    }
@@ -1270,5 +1990,26 @@
   "expectancy": null,
   "totalR": 0,
   "meanExcess": null
+ },
+ "standing": {
+  "asOf": "2026-12-15",
+  "counts": {
+   "asap": 0,
+   "buy": 5,
+   "maybe": 4,
+   "no": 51,
+   "none": 0
+  },
+  "rule": {
+   "fresh": {
+    "sessions": 5,
+    "above": 0.03
+   },
+   "hold": 20,
+   "minLeft": 5,
+   "stall": 3,
+   "look": 5,
+   "rank": 30
+  }
  }
 }
