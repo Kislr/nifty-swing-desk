@@ -970,5 +970,77 @@ globalThis.fetch = async url => { const u = new URL(String(url)); if (!/^www\\.n
   assert(pos('momMoreBtn') > pos('momTbl') && pos('momMoreBtn') < pos('momEmpty') && /S\.momAll/.test(app) && /all \? sel\.ranked : sel\.picks/.test(app) && /Show all \$\{sel\.ranked\.length\} ranked/.test(app) && /sector cap/.test(app),
     'momentum card: the table opens on the list to hold and a button shows every ranked stock, each one outside the list saying why'); }
 
+// 27. special sessions (owner, 18 Dec 2026; reports/special-sessions-rule-2026-12-18.md): the pull must not miss a session held at odd hours,
+//     on a holiday or at a weekend. Until now the job ran Monday to Friday and read "14:30 or later" as the close: Sunday 8 Nov 2026 was
+//     never asked for, an evening session would have been saved half-way through and kept, and one over by 12:30 never reached the history.
+{ const at = s2 => Date.parse(s2); const st = (date, time, now, sp) => E.sessionState({ date, time }, at(now), sp || []);
+  const muh = [{ date: '2027-10-29', name: 'Muhurat trading', open: '18:15', close: '19:15' }], drill = [{ date: '2026-12-19', name: 'DR drill', open: '09:15', close: '12:30' }], aft = [{ date: '2026-11-08', name: 'Muhurat trading', open: '14:20', close: '15:30' }], budget = [{ date: '2026-02-01', name: 'Budget day', open: '09:15', close: '15:30' }];
+  // the regular day is what it was
+  const r1 = st('2026-12-17', '16:00', '2026-12-17T12:35:00Z'), r2 = st('2026-12-17', '10:59', '2026-12-17T05:30:00Z'), r3 = st('2026-12-17', '15:00', '2026-12-17T09:31:00Z');
+  assert(r1.final && r1.rule === 'regular' && r1.kind === 'regular' && r1.age === 125 && !r2.final && r2.kind === 'regular' && r3.final && r3.rule === 'regular' && E.sessionState(null) === null && E.sessionState({ date: '2026-12-17', time: null }, at('2026-12-17T12:35:00Z')).final === true,
+    'sessionState: a regular day is read as before — the 16:00 table at 18:05 is the close, a stamp of 10:59 is intraday, 15:00 is taken as the close, a table without a time too');
+  // an evening session nobody listed: open, just closed, settled
+  const e1 = st('2027-10-29', '18:31', '2027-10-29T13:02:00Z'), e2 = st('2027-10-29', '19:27', '2027-10-29T14:02:00Z'), e3 = st('2027-10-29', '19:27', '2027-10-29T15:32:00Z'), e4 = st('2027-10-29', '19:27', '2027-10-30T02:32:00Z');
+  assert(!e1.final && e1.rule === 'evening' && e1.age === 1 && !e2.final && e2.age === 5 && e3.final && e3.kind === 'evening' && e3.age === 95 && e4.final,
+    'sessionState: a stamp after 16:10 is a session in the evening — not saved while its table is moving or has stood still for five minutes, saved once it is half an hour old (the 21:02 slot, or the next morning\'s first)');
+  // a weekend: the afternoon Muhurat hour of Sunday 8 Nov 2026, and a drill over by 12:30 that nobody listed
+  const w1 = st('2026-11-08', '15:45', '2026-11-08T13:02:00Z'), w2 = st('2026-12-19', '12:45', '2026-12-19T08:00:00Z'), w3 = st('2026-12-19', '12:45', '2026-12-19T13:02:00Z'), w4 = st('2026-12-21', '13:10', '2026-12-21T12:35:00Z');
+  assert(w1.final && w1.kind === 'weekend' && w1.rule === 'regular' && w1.weekend && !w2.final && w3.final && w3.rule === 'short' && w3.kind === 'weekend' && w4.final && w4.kind === 'short' && !w4.weekend,
+    'sessionState: Sunday 8 Nov 2026\'s table (14:20–15:30) is a close like any other and is marked a weekend session; a stamp of 12:45 is intraday at 13:30 and a short session once it is past 18:00 IST — on a weekend or a weekday');
+  // listed sessions: the close is the list's, and a wrong list delays a session without losing it
+  const l1 = st('2027-10-29', '18:31', '2027-10-29T13:02:00Z', muh), l2 = st('2027-10-29', '19:27', '2027-10-29T14:02:00Z', muh), l3 = st('2027-10-29', '19:27', '2027-10-29T15:32:00Z', muh), l4 = st('2027-10-29', '15:45', '2027-10-29T13:02:00Z', muh), l5 = st('2027-10-29', '15:45', '2027-10-29T15:32:00Z', muh);
+  const l6 = st('2026-12-19', '12:45', '2026-12-19T08:00:00Z', drill), l7 = st('2026-12-19', '10:05', '2026-12-19T05:20:00Z', drill), l8 = st('2026-11-08', '14:40', '2026-11-08T09:11:00Z', aft), l9 = st('2026-11-08', '15:45', '2026-11-08T12:35:00Z', aft), l10 = st('2026-02-01', '16:00', '2026-02-01T12:35:00Z', budget);
+  assert(!l1.final && !l2.final && l3.final && l3.rule === 'listed' && l3.kind === 'special' && l3.name === 'Muhurat trading' && l3.hours === '18:15–19:15' && !l4.final && /before the listed close/.test(l4.why) && l5.final && /hours wrong/.test(l5.why),
+    'sessionState: a listed evening session is saved once its stamp is at or after the listed close and half an hour old; if the list has the hours wrong (held in the afternoon) it is saved all the same, once the clock is an hour past the listed close');
+  assert(l6.final && l6.rule === 'listed' && !l7.final && !l8.final && l9.final && l9.rule === 'listed' && l10.final && l10.rule === 'regular' && l10.kind === 'special',
+    'sessionState: a listed drill over by 12:30 is final at 13:30 and not in the break between its two sessions; a listed afternoon Muhurat hour is not final at 14:40 (the old rule said it was); a listed session at regular hours is read as a regular day');
+  // sessionDone reads the record left with the snapshot
+  const done = (L, now) => E.sessionDone(L, at(now));
+  assert(!done({ date: '2027-10-29', time: '18:31', session: { final: false, rule: 'evening' } }, '2027-10-29T15:32:00Z') && done({ date: '2027-10-29', time: '19:27', session: { final: true, rule: 'evening', kind: 'evening' } }, '2027-10-29T17:32:00Z')
+    && done({ date: '2026-12-19', time: '12:45', session: { final: true, rule: 'listed', kind: 'special' } }, '2026-12-19T15:32:00Z') && !done({ date: '2026-12-19', time: '12:45', session: { final: true, rule: 'short', kind: 'weekend' } }, '2026-12-19T15:32:00Z')
+    && done({ date: '2026-12-18', time: '16:00', session: null }, '2026-12-18T13:30:00Z') && !done({ date: '2026-12-18', time: '15:00' }, '2026-12-18T13:30:00Z') && E.sessionCutoff(at('2026-12-18T10:29:00Z')) === '2026-12-17' && E.sessionCutoff(at('2026-12-18T10:30:00Z')) === '2026-12-18',
+    'sessionDone: a table saved while its session was open is never the last word (the old code kept an 18:31 table for good); a listed session\'s closing table is, whatever its stamp; a short session nobody listed is asked for again; without a record the 16:00 stamp decides, as before');
+  // pullPlan: done, pull or probe
+  const fri = { date: '2026-12-18', time: '16:00' }; const plan = (now, sp, L) => E.pullPlan(L === undefined ? fri : L, at(now), sp || []).plan;
+  assert(plan('2026-12-19T02:32:00Z') === 'done' && plan('2026-12-19T13:02:00Z') === 'probe' && plan('2026-12-20T13:02:00Z') === 'probe' && plan('2026-12-20T20:30:00Z') === 'probe' && plan('2026-12-21T12:35:00Z') === 'pull' && plan('2026-12-19T13:02:00Z', drill) === 'pull'
+    && plan('2026-12-20T13:02:00Z', [{ date: '2026-12-20', name: 'x' }]) === 'pull' && plan('2026-12-21T12:35:00Z', [], null) === 'pull' && plan('2026-12-21T12:35:00Z', [], { date: '2026-12-21', time: '10:59', session: { final: false, rule: 'short' } }) === 'pull' && /weekend with no session listed/.test(E.pullPlan(fri, at('2026-12-19T13:02:00Z'), []).why),
+    'pullPlan: with Friday\'s close on file a Saturday morning has nothing to fetch, the weekend\'s evenings and Monday at 02:00 are probes, Monday evening is a pull; a listed weekend date is a pull; no snapshot, or an intraday one, is a pull');
+  // the flag reaches the analysis: the site and the digest read a snapshot as the job did
+  const mkSnap = (time, session) => { const d2 = JSON.parse(JSON.stringify(doc)); d2.time = time; if (session) d2.session = session; return d2; };
+  const a1 = E.analyzeLatest([], [mkSnap('12:45', { final: true, rule: 'listed', kind: 'special' })], E.DEFAULTS, {}), a2 = E.analyzeLatest([], [mkSnap('18:31', { final: false, rule: 'evening', kind: 'evening' })], E.DEFAULTS, {}), a3 = E.analyzeLatest([], [mkSnap('12:45')], E.DEFAULTS, {}), a4 = E.analyzeLatest([], [mkSnap('18:31')], E.DEFAULTS, {});
+  assert(a1.reg.intraday === false && a2.reg.intraday === true && a3.reg.intraday === true && a4.reg.intraday === false && /\(intraday\)/.test(E.digest(a2, E.DEFAULTS).split('\n')[0]) && !/\(intraday\)/.test(E.digest(a1, E.DEFAULTS).split('\n')[0]),
+    'analysis: a snapshot that carries its session\'s record is read by it — a 12:45 closing table is not intraday, an 18:31 table saved while open is — and one without a record by its stamp, as before');
+  // the digest says so once, on the day; an ordinary day says nothing
+  const n1 = E.noticesDigest([], null, undefined, { session: l3 }), n2 = E.noticesDigest([], null, undefined, { session: w1 }), n3 = E.noticesDigest([], null, undefined, { session: w3 });
+  assert(/^DATA NOTICES\n• SPECIAL SESSION: Muhurat trading, Friday \(listed 18:15–19:15\) — NSE's table closed at 19:27\./.test(n1) && /SPECIAL SESSION: a weekend session, Sunday — NSE's table closed at 15:45/.test(n2) && /a weekend session, Saturday/.test(n3) && n1.length < 190
+    && E.noticesDigest([], null, undefined, { session: r1 }) === null && E.noticesDigest([], null, undefined, { session: e1 }) === null,
+    `notices: a special session is one line in the digest (${n1.length} characters with a name and hours), and a regular day or a table that is not final says nothing`);
+  // a reminder can come round once a year; the list in config.json is well formed
+  const cfg = JSON.parse(await fs.readFile(path.join(ROOT, 'config.json'), 'utf8')); const yr = cfg.reminders.find(r => r.repeat === 'yearly'); const hhmm = x => x == null || /^\d{2}:\d{2}$/.test(x);
+  assert(yr && /sessions\.special/.test(yr.text) && yr.text.length <= 245 && /DESK CHECKS DUE\n• 2028-10-01 \(yearly\)/.test(E.remindersDue([yr], '2028-10-02', undefined, '2028-09-29') || '') && E.remindersDue([yr], '2028-09-30', undefined, '2028-09-29') === null && E.remindersDue([yr], '2028-10-03', undefined, '2028-10-02') === null
+    && cfg.sessions && Array.isArray(cfg.sessions.special) && cfg.sessions.special.every(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date) && hhmm(x.open) && hhmm(x.close)),
+    `reminders: 'yearly' comes round every 1 Oct and is printed once (${yr ? yr.text.length : 0} characters); config.json → sessions.special is a list of dated entries with hours as HH:MM`);
+  // the workflow: slots on Saturday and Sunday, two late ones every day, the weekday ladder as it was; the job reads the plan and the session
+  const wf = await fs.readFile(path.join(ROOT, '.github', 'workflows', 'daily.yml'), 'utf8'); const crons = (wf.match(/- cron: '([^']+)'/g) || []).map(x => x.slice(9, -1)); const dow = c => c.split(' ')[4];
+  const fj = await fs.readFile(path.join(ROOT, 'scripts', 'fetch.mjs'), 'utf8');
+  assert(crons.filter(c => dow(c) === '1-5').length === 14 && crons.filter(c => dow(c) === '0,6').length === 3 && crons.filter(c => dow(c) === '*').join() === '32 15 * * *,32 17 * * *' && new Set(crons).size === crons.length && crons.length === 19,
+    'daily.yml: the fourteen weekday slots as they were, two late slots on every day (21:02 and 23:02 IST) and three more on Saturday and Sunday');
+  assert(/E\.pullPlan\(latest0, Date\.now\(\), SPECIAL\)/.test(fj) && /E\.sessionState\(\{ date, time \}, Date\.now\(\), SPECIAL\)/.test(fj) && /if \(PROBE\) \{[^\n]*process\.exit\(0\)/.test(fj) && fj.indexOf('if (PROBE) {') < fj.indexOf('await telegram(E.failureNotice')
+    && /!sess\.final && SCHEDULED && !FORCE && !DRY/.test(fj) && fj.indexOf('snapshot unchanged') < fj.indexOf("fetchIndex('NIFTY 50')") && /latestSession: doc\.session \|\| null/.test(fj) && /existing\.session\.final === false && sess\.final/.test(fj),
+    'fetch.mjs: the plan is read before NSE is called and the session off the table\'s stamp; a refused weekend probe ends quietly, before the alert; a scheduled run saves no open session; "unchanged" is found before the second call; a table saved while open is saved again once final'); }
+
+// 28. the Results drift card opens on its green rows (owner, 18 Dec 2026): each season has a small button of its own that shows every stock
+//     of that season and hides them again — apart from the card's fold in its title.
+{ const DR = require(path.join(ROOT, 'drift.js')); const H = DR.highlighted;
+  assert(H({ promise: true }, { label: 'no' }) && H({ promise: true }, null) && H({}, { label: 'asap' }) && H({}, { label: 'buy' }) && !H({}, { label: 'maybe' }) && !H({}, { label: 'no' }) && !H({}, null) && !H(null, { label: 'buy' }),
+    'drift card: the rows a season opens on are the ★ rows and the stocks labelled buy ASAP or still buyable; maybe, don\'t buy and unlabelled rows are behind the season\'s button');
+  const js = await fs.readFile(path.join(ROOT, 'drift.js'), 'utf8'), html = await fs.readFile(path.join(ROOT, 'index.html'), 'utf8'); const page = js.slice(js.indexOf('function render'));
+  assert(/const all = !rest \|\| !!OPEN\[S\.label\]; const list = all \? rowsAll : hi;/.test(page) && /Show all \$\{rowsAll\.length\}/.test(page) && /Show the \$\{hi\.length\} highlighted only/.test(page) && /aria-expanded="\$\{all\}"/.test(page) && /const OPEN = \{\};/.test(js) && !/localStorage|sessionStorage/.test(js)
+    && /closest\('#driftBody \.drift-more'\)/.test(page) && /\.btn\.drift-more\{[^}]*font-size:11\.5px/.test(html) && /<details class="card" id="driftCard" open hidden>/.test(html) && /small button on the season’s line/.test(await fs.readFile(path.join(ROOT, 'help.js'), 'utf8')),
+    'drift card: a season with rows to hide gets a small button — Show all N / Show the N highlighted only — smaller than the card\'s own fold, which is unchanged; nothing is remembered between loads; the "?" box says so');
+  const D = JSON.parse(await fs.readFile(path.join(ROOT, 'data', 'results', 'drift.json'), 'utf8')); const S0 = D.seasons[D.seasons.length - 1]; const hi = S0.trades.filter(t => H(t, t.now || null));
+  assert(hi.length > 0 && hi.length < S0.trades.length && hi.filter(t => t.promise).length === S0.trades.filter(t => t.promise).length && S0.trades.filter(t => t.now && (t.now.label === 'asap' || t.now.label === 'buy')).every(t => hi.includes(t)),
+    `drift card, on the file as committed: the newest season opens on ${hi.length} of its ${S0.trades.length} stocks — every ★ row and every stock labelled buy ASAP or still buyable`); }
+
 console.log('\n' + E.digest(res, E.DEFAULTS).split('\n').slice(0, 6).join('\n'));
 if (fails) { console.error(`\n${fails} test(s) failed`); process.exit(1); } else console.log('\nall tests passed');

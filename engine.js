@@ -296,11 +296,14 @@
   function percentileRank(values, x) { const v = values.filter(y => y != null).sort((a, b) => a - b); if (!v.length || x == null) return null; let n = 0; for (const y of v) if (y <= x) n++; return n / v.length * 100; }
 
   /* ---------- core analysis at bar index i ---------- */
-  function regimeFromRows(rows, idxPct, time) {
+  /* `final` (18 Dec 2026, special sessions): what the daily job read off NSE's table and the clock — true = the session's closing table,
+   * false = saved while the session was open (E.sessionState; it travels with the snapshot as snap.session.final). Without it the stamp
+   * decides, as it always has: before 14:30 is intraday. */
+  function regimeFromRows(rows, idxPct, time, final) {
     let up = 0, down = 0; for (const r of rows) { if (r.pct > 0) up++; else if (r.pct < 0) down++; }
     const breadth = (up + down) ? up / (up + down) : 0.5; const idx = idxPct == null ? null : idxPct;
     let state = 'Mixed'; if (breadth >= 0.6 && (idx == null || idx > 0)) state = 'Strong'; else if (breadth <= 0.4 || (idx != null && idx < -0.5)) state = 'Weak';
-    const intraday = time ? time < '14:30' : false;
+    const intraday = final === true ? false : final === false ? true : (time ? time < '14:30' : false);
     return { up, down, breadth, idx, state, intraday, sizeMult: state === 'Weak' ? 0.5 : 1 };
   }
   function boardFromRows(rows) {
@@ -365,7 +368,7 @@
     const bench = idxRet20 != null ? idxRet20 : medianRet;
     for (const r of rows) { r.rs = (r.ret20 != null && bench != null) ? (r.ret20 - bench) * 100 : null; }
     const rsVals = rows.map(r => r.rs); for (const r of rows) r.rsPct = percentileRank(rsVals, r.rs);
-    const reg = regimeFromRows(rows, idxPct, time); const board = boardFromRows(rows);
+    const reg = regimeFromRows(rows, idxPct, time, opts.final); const board = boardFromRows(rows);
     const signals = [];
     for (const r of rows) {
       r.leader = board.leaders.has(r.sector); r.laggard = board.laggards.has(r.sector);
@@ -432,7 +435,7 @@
   function analyzeLatest(historyFiles, snaps, settings, custom, adjustments) {
     const bars = buildBars(historyFiles, snaps, { adjustments }); if (!bars.dates.length) return { signals: [], reg: null, board: null, universe: [], bars, snap: null, coverage: 0 };
     const i = bars.dates.length - 1; const snap = (snaps || []).find(s => s.date === bars.dates[i]) || null;
-    const res = analyzeAt(bars, i, { settings, custom, time: snap ? snap.time : null });
+    const res = analyzeAt(bars, i, { settings, custom, time: snap ? snap.time : null, final: snap && snap.session && typeof snap.session.final === 'boolean' ? snap.session.final : undefined });
     res.bars = bars; res.snap = snap || { date: bars.dates[i], time: null, count: res.count, index: bars.index && bars.index.c[i] != null ? { name: bars.index.name, ltp: bars.index.c[i], pct: res.reg.idx } : null };
     return res;
   }
@@ -592,10 +595,75 @@
    *  2026 one of them a night was answered HTTP 403 and failed the run. Weekends and holidays are not known here, so on those days
    *  the answer is false and the run asks NSE once, as before ('snapshot unchanged'). */
   function sessionDone(latest, nowMs) {
-    if (!latest || !latest.date || !latest.time || !(String(latest.time) >= '16:00')) return false;
+    if (!latest || !latest.date || !latest.time) return false;
+    // Special sessions (18 Dec 2026): latest.session is the record the job saved with the snapshot (sessionState, below). A session saved
+    // while it was open is never the last word; a listed session's closing table counts whatever its stamp (a Muhurat hour that ended at
+    // 14:45, a drill that ended at 12:30). Anything else needs the 16:00 stamp, as before.
+    const s = latest.session || null; if (s && s.final === false) return false;
+    if (!(String(latest.time) >= '16:00') && !(s && s.final === true && s.rule === 'listed')) return false;
+    return String(latest.date) >= sessionCutoff(nowMs);
+  }
+  /** The last calendar day whose session can be final at `nowMs`: today once it is 16:00 IST, otherwise yesterday. */
+  function sessionCutoff(nowMs) {
     const ist = new Date((nowMs == null ? Date.now() : nowMs) + 330 * 60000); const hhmm = ist.toISOString().slice(11, 16);
-    const cutoff = hhmm >= '16:00' ? ist.toISOString().slice(0, 10) : new Date(ist.getTime() - 86400000).toISOString().slice(0, 10);
-    return String(latest.date) >= cutoff;
+    return hhmm >= '16:00' ? ist.toISOString().slice(0, 10) : new Date(ist.getTime() - 86400000).toISOString().slice(0, 10);
+  }
+  /* ---------- Special sessions (18 Dec 2026, owner; reports/special-sessions-rule-2026-12-18.md) ----------
+   * NSE trades on some days and at some hours the desk was not built for: the Muhurat hour on Diwali (a holiday, and in 2026 a Sunday;
+   * in the evening most years, in the afternoon in 2025 and 2026), Budget day when it falls on a weekend, the disaster-recovery drills
+   * (two short sessions on a Saturday morning). Until now the job ran Monday to Friday and read a table as final when its stamp was 14:30
+   * or later: the Muhurat session of Sunday 8 Nov 2026 was never asked for, an evening session would have been saved half-way through
+   * and kept, and a session over by 12:30 would never have reached the history. The rules, each a pure function so that it is tested:
+   *   sessionState — is the table NSE is showing the closing table of its session? From the table's own stamp, the clock and, when
+   *     there is one, the session's entry in config.json → sessions.special. Nothing is assumed about the calendar: an unlisted session
+   *     is recognised by its stamp.
+   *   pullPlan — does a run ask NSE at all, and is a refusal worth an alert? 'done' (nothing to fetch), 'pull' (a session may have been
+   *     held: a weekday or a listed date lies between the snapshot on file and now) or 'probe' (only unlisted weekend days do: ask once,
+   *     quietly — the weekend slots exist to find a session nobody listed).
+   *   sessionDone, above — reads the record sessionState left with the snapshot. */
+  const SESSION = { open: '09:15', close: '15:30', early: '14:30', late: '16:10', settle: 30, dayOver: '18:00', grace: 60 };
+  const hhmmMin = t => { const m = String(t == null ? '' : t).match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const isWeekend = d => { const k = new Date(d + 'T00:00:00Z').getUTCDay(); return k === 0 || k === 6; };
+  /** The entry of config.json → sessions.special for a date, or null. An entry is { date, name?, open?, close? } — hours as 'HH:MM' IST. */
+  function specialOn(special, date) { return (Array.isArray(special) ? special : []).find(s => s && s.date === date) || null; }
+  /** Is this the closing table? `stamp` = { date, time } read off NSE's rows; `nowMs` = the clock; `special` = the listed sessions.
+   *  → { date, time, final, rule, kind, why, age, name, hours, weekend }; null without a date. `age` = minutes from the stamp to the clock. The
+   *  first rule that applies (S = SESSION):
+   *    listed  — the date is listed with hours that are not the regular 09:15–15:30: final when the table has stopped moving (the stamp
+   *              is S.settle minutes old) and the stamp is at or after the listed close — or, should the list be wrong about the hours,
+   *              once the clock is past 18:00 IST and an hour past the listed close. A wrong entry can delay a session; it cannot lose one.
+   *    evening — a stamp after 16:10, later than a regular table ever carries (an evening Muhurat hour nobody listed, extended hours):
+   *              final when the stamp is S.settle minutes old. During the session it is seconds old.
+   *    short   — a stamp before 14:30: final only once the regular day is over too (18:00 IST on the stamp's date, and S.settle minutes
+   *              old). Before that it is what it has always been, an intraday reading.
+   *    regular — a stamp from 14:30 to 16:10: final, as before. An afternoon Muhurat hour that nobody listed ends here.
+   *  `kind` says what sort of day it was — 'special' (listed), 'weekend', 'evening', 'short' or 'regular' — for the log, the digest and
+   *  the site; only `final` and `rule` decide anything. */
+  function sessionState(stamp, nowMs, special) {
+    if (!stamp || !stamp.date) return null; const S = SESSION; const L = specialOn(special, stamp.date); const t = hhmmMin(stamp.time); const now = nowMs == null ? Date.now() : nowMs;
+    const day0 = Date.parse(stamp.date + 'T00:00:00+05:30'); const since = isFinite(day0) ? (now - day0) / 60000 : 0; const age = t == null || !isFinite(day0) ? null : Math.max(0, Math.round(since - t));
+    const weekend = isWeekend(stamp.date); const lc = L ? hhmmMin(L.close) : null, lo = L ? hhmmMin(L.open) : null; const odd = L != null && lc != null && (lc !== hhmmMin(S.close) || (lo != null && lo !== hhmmMin(S.open)));
+    const hours = L && lc != null ? `${L.open ? L.open + '–' : 'to '}${L.close}` : null; const name = L ? (L.name || 'special session') : null; const settled = age != null && age >= S.settle;
+    const out = (final, rule, why) => ({ date: stamp.date, time: stamp.time || null, final, rule, kind: L ? 'special' : weekend ? 'weekend' : rule === 'evening' ? 'evening' : rule === 'short' && final ? 'short' : 'regular', why, age, name, hours, weekend });
+    if (t == null) return out(true, 'regular', 'no time on the table; taken as the close, as before');
+    if (odd) { const over = Math.max(hhmmMin(S.dayOver), lc + S.grace);
+      if (!settled) return out(false, 'listed', `the table moved ${age} min ago; a listed session is saved once its table has stood still for ${S.settle} min`);
+      if (t >= lc) return out(true, 'listed', `stamp ${stamp.time} is at or after the listed close ${L.close}`);
+      return since >= over ? out(true, 'listed', `stamp ${stamp.time} is before the listed close ${L.close}, but the day is over — the list has the hours wrong`) : out(false, 'listed', `stamp ${stamp.time} is before the listed close ${L.close}`); }
+    if (t > hhmmMin(S.late)) return settled ? out(true, 'evening', `stamp ${stamp.time} is after ${S.late} and ${age} min old: an evening session, over`) : out(false, 'evening', `stamp ${stamp.time} is after ${S.late} and only ${age} min old: a session is open`);
+    if (t < hhmmMin(S.early)) return settled && since >= hhmmMin(S.dayOver) ? out(true, 'short', `stamp ${stamp.time} has not moved and it is past ${S.dayOver} IST: a short session`) : out(false, 'short', `stamp ${stamp.time} is before ${S.early}: intraday`);
+    return out(true, 'regular', `stamp ${stamp.time}`);
+  }
+  /** What a run does before it calls NSE. `latest` = { date, time, session } of the snapshot on file. → { plan: 'done' | 'pull' | 'probe', why }.
+   *  The days a session can have been held on are those after the snapshot's date up to the last day that can be final (sessionCutoff). */
+  function pullPlan(latest, nowMs, special) {
+    if (sessionDone(latest, nowMs)) return { plan: 'done', why: 'the snapshot on file is the last session NSE can have published' };
+    if (!latest || !latest.date) return { plan: 'pull', why: 'no snapshot on file' };
+    const cutoff = sessionCutoff(nowMs); const days = []; let d = latest.date;
+    for (let guard = 0; guard < 400; guard++) { d = new Date(Date.parse(d + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10); if (d > cutoff) break; days.push(d); }
+    if (!days.length) return { plan: 'pull', why: `the snapshot of ${latest.date} is not its session's closing table` };
+    const due = days.find(x => !isWeekend(x) || specialOn(special, x));
+    return due ? { plan: 'pull', why: `${due} is a ${isWeekend(due) ? 'listed special session' : 'weekday'}` } : { plan: 'probe', why: `${days.join(' and ')}: a weekend with no session listed` };
   }
   /** The Telegram alert for a daily run that failed (21 Nov 2026). o = { what, nowMs, latest: {date, time}|null, scheduled, runUrl }.
    *  It names the fault, the last snapshot on file, and what happens next — the ladder's later slots retry on a scheduled run. */
@@ -638,6 +706,9 @@
    *  ordinary evening has neither and the block says nothing of the repair. */
   function noticesDigest(pend, gap, applied, ix) {
     const L = []; pend = pend || [];
+    // ix.session (18 Dec 2026) = E.sessionState of the table just saved: said once, on the day, when the session was not an ordinary one.
+    const ss = ix && ix.session; if (ss && ss.final && ss.kind !== 'regular') { const wd = ss.date ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(ss.date + 'T00:00:00Z').getUTCDay()] : null;
+      L.push(`• SPECIAL SESSION: ${ss.name || (ss.kind === 'weekend' ? 'a weekend session' : ss.kind === 'evening' ? 'an evening session' : 'a short session')}${wd ? ', ' + wd : ''}${ss.hours ? ` (listed ${ss.hours})` : ''} — NSE's table closed at ${ss.time || '?'}. Saved as a session like any other, as the ten-year history has them`); }
     for (const p of pend.slice(0, 6)) L.push(`• ${applied === false ? 'LOOKS ADJUSTED, NOT APPLIED' : 'ADJUSTED'}: ${p.sym} ÷${p.factor} before ${p.exDate} — NSE's change today is ${pct(p.pct)} where the raw bars say ${pct((p.close / p.yclose - 1) * 100, 1)}: a bonus or split went ex. ${applied === false ? 'Too many in one day to apply unseen; check and run corporate-actions' : 'Provisional until the corporate-actions refresh'} (BACKFILL.md)`);
     if (pend.length > 6) L.push(`• … and ${pend.length - 6} more`);
     if (gap && gap.missing) L.push(`• HISTORY GAP: ${gap.off} of ${gap.n} previous closes differ from NSE's — a session between ${gap.prevDate} and ${gap.date} is not in the history (a weekend or special session, or a day the job did not run). Fill it from home (BACKFILL.md)`);
@@ -651,7 +722,7 @@
       if (g && g.source === 'breadth') L.push(`• GATE FROM BREADTH: the NIFTY 50 series cannot give a ${g.n}-day average today (too many closes missing, or too short), so the gate is the share of stocks above their own 200-day average (${Math.round(g.breadth * 100)}%) — not the rule the backtest used`); }
     return L.length ? ['DATA NOTICES', ...L].join('\n') : null;
   }
-  /** Reminders for the digest (config.json "reminders": [{date, text, repeat?: 'monthly'|'quarterly'|'semiannual', days?}]). A reminder is due from its
+  /** Reminders for the digest (config.json "reminders": [{date, text, repeat?: 'monthly'|'quarterly'|'semiannual'|'yearly', days?}]). A reminder is due from its
    *  date for `days` days if it says so, otherwise for `windowDays` (7) days, so a missed day still nags for a week; a repeating one is due around every occurrence. Returns
    *  the digest block or null. Edit or remove the entry in config.json once the check is done.
    *  Printed once (owner, 2 Dec 2026): with `prev` — the date of the digest before this one, null when there was none — a reminder without `days` is
@@ -664,7 +735,7 @@
     const dayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
     const addMonths = (d, n) => { const t = new Date(d + 'T00:00:00Z'); const day = t.getUTCDate(); t.setUTCDate(1); t.setUTCMonth(t.getUTCMonth() + n); const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); t.setUTCDate(Math.min(day, last)); return t.toISOString().slice(0, 10); };
     const due = [];
-    for (const r of list) { if (!r || !r.date || !r.text) continue; const step = r.repeat === 'monthly' ? 1 : r.repeat === 'quarterly' ? 3 : r.repeat === 'semiannual' ? 6 : 0;
+    for (const r of list) { if (!r || !r.date || !r.text) continue; const step = r.repeat === 'monthly' ? 1 : r.repeat === 'quarterly' ? 3 : r.repeat === 'semiannual' ? 6 : r.repeat === 'yearly' ? 12 : 0;
       let occ = r.date; if (step) { let guard = 0; while (addMonths(occ, step) <= today && guard++ < 600) occ = addMonths(occ, step); }
       const d = dayDiff(occ, today); if (d >= 0 && d < (r.days > 0 ? r.days : W) && (r.days > 0 || prev === undefined || prev == null || prev < occ)) due.push({ date: occ, text: r.text, repeat: r.repeat || null }); }   // `days` (21 Nov 2026): a note that should show for fewer days than a check, so two long ones do not push the digest over Telegram's cap
     if (!due.length) return null;
@@ -749,5 +820,5 @@
   }
 
   return { SECTOR_LISTS, SECTOR_OF, DEFAULTS, F, tick, fmt, pct, esc, rowObj, sectorOf, parseAny, rowsFromCSV, rowsFromPaste, rowsFromNseApi, toSnapshotDoc,
-    sameIndex, buildBars, clipBars, seriesAt, T2T, applyAdjustments, appendSnapshotToHistory, analyzeAt, analyzeLatest, buildSignals, sizing, journalStatus, DISCRETIONARY, discretionaryCheck, bookStats, POSITION_RULES, positionLine, positionsDigest, pendingAdjustments, sessionGap, officialCloses, applyCloseFixes, sessionDone, indexHoles, failureNotice, retry, provisionalEvent, noticesDigest, snapFactor, tagMomentum, digest, digestFit, DIGEST_CAPS, TELEGRAM_MAX, chunks, remindersDue, indexCode, benchmarkClose, INDEX_CODES, indicators: { sma, atr, rsi, candles } };
+    sameIndex, buildBars, clipBars, seriesAt, T2T, applyAdjustments, appendSnapshotToHistory, analyzeAt, analyzeLatest, buildSignals, sizing, journalStatus, DISCRETIONARY, discretionaryCheck, bookStats, POSITION_RULES, positionLine, positionsDigest, pendingAdjustments, sessionGap, officialCloses, applyCloseFixes, sessionDone, sessionCutoff, sessionState, pullPlan, specialOn, SESSION, indexHoles, failureNotice, retry, provisionalEvent, noticesDigest, snapFactor, tagMomentum, digest, digestFit, DIGEST_CAPS, TELEGRAM_MAX, chunks, remindersDue, indexCode, benchmarkClose, INDEX_CODES, indicators: { sma, atr, rsi, candles } };
 });
