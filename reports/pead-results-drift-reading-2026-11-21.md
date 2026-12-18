@@ -51,3 +51,26 @@ The case for a re-run rather than a live setup is the same case with slightly di
 Found 1 Dec, made 8 Dec on the owner's yes, before the first reading and before any forward trade exists. NSE lists some results twice and six trades of the list were the same trade counted twice (NILKAMAL 2019-08-07, ARE&M 2020-02-03, JSWSTEEL 2020-05-26, APOLLOHOSP 2020-11-13, METROBRAND 2023-05-24, AMBER 2026-11-13; +1.84R together). From today a stock is traded at most once on a reaction day. `RULE`, the freeze date, the mark and the ranking are untouched, so no other trade moves: 1,928 trades → 1,922, +0.156R before and after, the verdict and the largest year's share (35%) the same, the mark's share still 23.6%. `--keep-duplicates` reproduces the list as it was, byte for byte. Detail, and the stricter change that was tried and not kept: `reports/pead-duplicates-2026-12-08.md`.
 
 The readings above are made on the list as it now stands. Reading 1 (after 16 Dec) is unchanged in what it asks.
+
+## 18 Dec 2026 — reading 1, made
+
+`npm run backtest:pead` on the history to the close of 17 Dec (2,508 days; events to 17 Dec, 96,101 on 2,833 symbols), the one-trade-per-stock list at NSE's official closes: `reports/pead-2026-12-18-adjusted-members.md`. Not one trade is open at the end of the data.
+
+**The three conditions of the 13 Nov rule, on the finished list:**
+
+| condition | bar | reading |
+|---|---|---|
+| expectancy of the primary row | at least +0.1R over 300 trades or more | **+0.156R over 1,920 trades** (profit factor 1.33, 46% winners) |
+| mean 20-bar excess over the NIFTY 50 | positive in 6 or more of the years with 20 trades or more | **7 of 10** (+0.20% a trade over all) |
+| no year over 40% of the total R | 40% | **2020: 104.2R of 299.7R, 34.8%**; 2023: 103.3R, 34.5% |
+
+**The pass by the letter stands, and it is now final for this list:** no open trade is left to move a year's share. So the setup is not closed, and the paper season is owed as written — reading 2, after 12 Apr 2027.
+
+**The trades that were open.** 44 were open on the list of 20 Nov (`pead-2026-11-23-adjusted-members`), marked at +27.1R together. Three of them are not trades at NSE's official closes (INTELLECT, MEDANTA, SUNDARMFIN — the three named in `reports/official-closes-2026-12-10.md`; marked +1.1R together). The other 41 all ran their 20 bars — none was stopped — and closed at **+29.5R** together, against +26.0R as they were marked on 20 Nov. The cap would have been breached only had they given back about 31R.
+
+**What has not changed** — the reasons the rule is watched and not traded read as they did on 21 Nov: 2020, 2021 and 2023 supply 93% of the R; the other eight years make +0.015R a trade over 1,382 trades; 2024–2026 make +0.05R over 563 with a mean excess of −0.40%; the four-slot desk row is +0.093R over 340 trades, under the bar, with −0.16% against the index. The mark's share on the record is unchanged: 454 of 1,920 closed trades, 23.6%.
+
+**The Sep-quarter 2026 season, closed** (reaction days October to December 2026; all 60 trades seen before the freeze — context, not evidence): +0.461R a trade and **−6.13% against the NIFTY 50** — the index rose faster than the trades did — 11 ★ (18%), the desk row took 7. No trade has a results day after the freeze; the first forward season is the Dec-quarter one, January and February 2027.
+
+Nothing in the rule, the freeze date or the mark was touched. The Today labels on the site's card (15 Dec) are no part of this reading.
+
