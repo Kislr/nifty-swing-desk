@@ -69,7 +69,7 @@ function renderStrip(snap, reg) {
   pillSet('pillRegime', { Strong: 'up', Weak: 'down', Mixed: 'warn' }[reg.state], `${reg.state} tape`);
   pillSet('pillIndex', reg.idx == null ? '' : (reg.idx >= 0 ? 'up' : 'down'), snap.index ? `${esc(snap.index.name)} ${fmt(snap.index.ltp)} <span class="num">${pct(snap.index.pct)}</span>` : 'Index not in data');
   pillSet('pillBreadth', reg.breadth >= 0.6 ? 'up' : reg.breadth <= 0.4 ? 'down' : 'warn', `Breadth ${reg.up}▲ ${reg.down}▼`);
-  pillSet('pillAsOf', reg.intraday ? 'warn' : 'accent', `As of ${snap.date}${snap.time ? ' ' + snap.time : ''}${reg.intraday ? ' · intraday' : ''}`);
+  pillSet('pillAsOf', reg.intraday ? 'warn' : 'accent', `As of ${snap.date}${snap.time ? ' ' + snap.time : ''}${reg.intraday ? ' · intraday' : ''}${snap.session && snap.session.kind && snap.session.kind !== 'regular' ? ' · ' + esc(snap.session.name || 'special session') : ''}`);   // the session's record, when the job saved one (18 Dec 2026: a Muhurat hour, a weekend session)
 }
 function renderRegime(reg, snap) {
   const st = $('regimeStats'), n = $('regimeNote');

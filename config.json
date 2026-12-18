@@ -3,6 +3,9 @@
   "historyDays": 90,
   "keepDays": 400,
   "alertIntraday": false,
+  "sessions": {
+    "special": []
+  },
   "risk": {
     "capital": 500000,
     "riskPct": 1,
@@ -81,6 +84,11 @@
       "date": "2027-01-05",
       "text": "Quarterly: from home, npm run corporate-actions (new bonuses/splits), then the two backtests; check every workflow's actions/* versions and Node version are still supported.",
       "repeat": "quarterly"
+    },
+    {
+      "date": "2027-10-01",
+      "text": "Special sessions (yearly): when NSE gives this year's Muhurat hours or announces a weekend session, add {date, name, open, close} to config.json → sessions.special. Optional: the job finds one without it (README, 'Special sessions').",
+      "repeat": "yearly"
     },
     {
       "date": "2027-04-02",

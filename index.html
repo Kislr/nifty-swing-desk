@@ -223,7 +223,10 @@ h1 .help{vertical-align:3px;margin-left:4px}
 .helppop-x{position:absolute;top:6px;right:6px;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--fg-3);font-size:18px;line-height:1;display:none}
 .helppop.pinned .helppop-x{display:block} .helppop-x:hover{background:var(--surface-2);color:var(--fg)}
 /* Results drift card (drift.js) */
-.drift-season{margin:14px 0 6px;font-size:13px}
+.drift-season{margin:14px 0 6px;font-size:13px;display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap}
+/* the season's own show-all / highlighted-only button (18 Dec 2026, owner) — smaller than the card's fold and apart from it */
+.btn.drift-more{margin-left:auto;flex:none;padding:2px 8px;font-size:11.5px;font-weight:600;color:var(--fg-3);white-space:nowrap} .btn.drift-more:hover{color:var(--fg)}
+.drift-count{margin:-2px 0 6px} .drift-foot{display:flex;margin-top:6px}
 .drift-tbl tr.star td{background:var(--up-soft)} .drift-tbl tr.star .sym{font-weight:700}
 /* Today's label for each stock (15 Dec 2026, owner): buy ASAP, still buyable, a yellow maybe, a red don't buy; the reason in small beside the last two, the numbers in the hover text */
 .tag.st{white-space:nowrap;cursor:help} .tag.st-asap{background:var(--accent);color:var(--accent-fg)} .tag.st-buy{background:var(--up);color:var(--surface)} .tag.st-maybe{background:#f2c230;color:#3a2c00} .tag.st-no{background:var(--down-soft);color:var(--down)}

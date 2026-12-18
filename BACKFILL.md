@@ -120,7 +120,7 @@ NSE trades on some Saturdays and Sundays: the Muhurat hour when Diwali falls on 
 
 What not to do: do not leave out `--members` (the day would get today's 500 names only, and the past members a hole); do not add `--years` as well as `--from`; do not run it at the same time as another backfill.
 
-From now on nothing special is needed: any top-up tries the weekend dates of its last 60 days by itself, so when the digest says `HISTORY GAP`, `node scripts/backfill.mjs --from <the earlier date in that line> --members` fills the session.
+Since 18 Dec 2026 the daily job has slots on Saturday and Sunday and saves a weekend or odd-hours session itself (README, "Special sessions"), so this home run is the net under it, not the way such a session arrives. From now on nothing special is needed: any top-up tries the weekend dates of its last 60 days by itself, so when the digest says `HISTORY GAP`, `node scripts/backfill.mjs --from <the earlier date in that line> --members` fills the session.
 
 ## Series — the home run (23 Nov 2026, interim audit A20)
 
@@ -231,7 +231,7 @@ What not to do: do not delete `data/results/raw/tail/` by hand — `events.json`
 
 **Corporate actions between refreshes (19 Nov 2026, interim audit A7).** The daily job now reads a bonus or split off NSE's own row on the ex-date — NSE's change is measured from the adjusted price while its previous close is not — writes a provisional entry into `data/adjustments.json` and says so in the digest under DATA NOTICES. The quarterly `corporate-actions` run replaces provisional entries with verified ones. More than five in one day are reported and not applied.
 
-**Weekend sessions (interim audit A18; code 21 Nov 2026, the catch-up is the home run above).** The daily job runs Monday to Friday, so a session held on a weekend — the Muhurat session of Sunday 8 Nov 2026 for one — is not saved by it; the digest's DATA NOTICES line `HISTORY GAP` says so on the next trading day, and any backfill top-up from that date now picks the session up (it tries the weekend dates of its last 60 days). The sessions before November 2026 need the one-off `--weekends` run.
+**Weekend sessions (interim audit A18; code 21 Nov 2026, the catch-up is the home run above).** Until 18 Dec 2026 the daily job ran Monday to Friday, so a session held on a weekend — the Muhurat session of Sunday 8 Nov 2026 for one — was not saved by it (since then it has weekend slots and saves such a session itself; README, "Special sessions"). If one is missed all the same, the digest's DATA NOTICES line `HISTORY GAP` says so on the next trading day, and any backfill top-up from that date now picks the session up (it tries the weekend dates of its last 60 days). The sessions before November 2026 need the one-off `--weekends` run.
 
 **NSE's host.** From some connections `www.nseindia.com` redirects to `www.nseindia.in`. Every script that calls NSE's site follows it to whichever host answers (`scripts/nse.mjs`, 21 Nov 2026) and prints `NSE answered on …` when that is not `.com`. The archive host (`nsearchives.nseindia.com`) is a different server and is not affected.
 
