@@ -2417,6 +2417,17 @@
     "observed": 1.9024,
     "checked": "2024-02-19 close 563.1 → 2024-02-20 open 296",
     "apply": true
+   },
+   {
+    "exDate": "2026-12-18",
+    "type": "provisional",
+    "detail": "÷2, read off NSE's change on the ex-date by the daily job",
+    "factor": 2,
+    "observed": 1.9999,
+    "source": "daily job 2026-12-18: NSE change 0.61% on a close of 389 after 764",
+    "checked": "2026-12-17 close 764 → 2026-12-18 NSE previous close 773.25, adjusted base 386.64",
+    "apply": true,
+    "provisional": true
    }
   ],
   "HLEGLAS": [
