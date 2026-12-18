@@ -2,7 +2,7 @@ name: Daily NSE snapshot
 
 on:
   schedule:
-    # Target 18:00 IST Mon–Fri (= 12:30 UTC). NSE closes 15:30 IST; the market-watch table carries its final 16:00 stamp well before six.
+    # Target 18:00 IST Mon–Fri (= 12:30 UTC); since 18 Dec 2026 also the weekend and late-evening slots at the end of this list. NSE closes 15:30 IST; the market-watch table carries its final 16:00 stamp well before six.
     # GitHub's free-tier scheduler does not start these on time. Measured from the run list: 3–6 hours late in the week of 21–29 Oct 2026,
     # 7–9 hours in the first half of November, and on 16–17 Nov the four evening slots started 8h08–9h54 late (digest at 02:45–04:00 IST).
     # Four slots half an hour apart cannot beat a delay that size, so since 18 Nov 2026 the schedule is a ladder: one slot an hour from
@@ -29,6 +29,23 @@ on:
     - cron: '2 13 * * 1-5'
     - cron: '32 13 * * 1-5'
     - cron: '2 14 * * 1-5'
+    # Special sessions (18 Dec 2026, owner; reports/special-sessions-rule-2026-12-18.md). NSE also trades on days and at hours the ladder
+    # above was not built for — the Muhurat hour on Diwali (a holiday; Sunday 8 Nov 2026 was missed because nothing ran that day), Budget
+    # day on a weekend, the Saturday disaster-recovery drills — so:
+    #   - two late slots on every day of the week (21:02 and 23:02 IST when started on time): an evening session ends after the ladder's
+    #     last slot, and fetch.mjs saves a session only once its table has stood still for half an hour. On an ordinary evening they find
+    #     the day's snapshot on file and stop without calling NSE, like every other late slot;
+    #   - three more slots on Saturday and Sunday. NSE's table keeps showing a weekend session until Monday's pre-open, so any slot that
+    #     starts after the session has closed saves it — however late the scheduler is — and sends the digest. On a weekend without a
+    #     session (nearly all of them) a slot asks NSE once, reads "snapshot unchanged" and stops; if NSE refuses, that is a warning in
+    #     the log and not an alert (fetch.mjs: a probe).
+    # Nobody has to tell the job that a session is coming: it is recognised by the stamp on NSE's table. Listing it in config.json →
+    # sessions.special (date, open, close) only makes the close exact. The gate below is unchanged and applies on every day.
+    - cron: '32 15 * * *'
+    - cron: '32 17 * * *'
+    - cron: '32 2 * * 0,6'
+    - cron: '32 8 * * 0,6'
+    - cron: '2 13 * * 0,6'
   workflow_dispatch:
     inputs:
       force:
