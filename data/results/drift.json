@@ -1,6 +1,6 @@
 {
  "asOf": "2026-12-17",
- "report": "reports/pead-2026-11-23-adjusted-members.md",
+ "report": "reports/pead-2026-12-18-adjusted-members.md",
  "events": {
   "built": "2026-12-17",
   "to": "2026-12-17"
@@ -21,8 +21,6 @@
   "expectancy": 0.093,
   "meanExcess": -0.16
  },
- "reportAsOf": "2026-11-20",
- "by": "daily job",
  "frozen": "2026-11-21",
  "showFrom": "2026-10-01",
  "starR": 1,
