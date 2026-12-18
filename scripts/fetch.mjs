@@ -21,6 +21,12 @@
  * unchanged; the PAPER BOOK block gains a TRADE-FOR-TRADE line on a day a holding is in BE / BZ or a trade was made at its band, and
  * latest.json carries the record (paper.t2t, paperBooks.t2t). Nothing is bought, sold or skipped because of it. The live momentum list
  * is ranked on the point-in-time membership, as the books are.
+ * Special sessions (18 Dec 2026; reports/special-sessions-rule-2026-12-18.md): the workflow now has slots on Saturday and Sunday and two
+ * late ones every evening, and this job no longer reads "14:30 or later" as the close. E.pullPlan says whether to ask NSE at all — on a
+ * weekend with no session listed the run is a probe: it asks once, and a refusal is a warning, not an alert. E.sessionState says whether
+ * the table is its session's closing table, from the table's stamp, the clock and config.json → sessions.special; the answer is saved
+ * with the snapshot (`session`, only when the day was not an ordinary one) and in data/index.json (`latestSession`). A scheduled run
+ * that finds a session still open saves nothing and leaves it to a later slot, so a Muhurat hour is never kept half-way through.
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -37,6 +43,9 @@ const config = JSON.parse(await fs.readFile(path.join(ROOT, 'config.json'), 'utf
 const args = new Set(process.argv.slice(2));
 const DRY = args.has('--dry'), FORCE = args.has('--force');
 const DATA = path.join(ROOT, 'data'), SNAPS = path.join(DATA, 'snapshots');
+const SPECIAL = (config.sessions && Array.isArray(config.sessions.special)) ? config.sessions.special : [];   // listed special sessions: [{date, name?, open?, close?}]
+const SCHEDULED = process.env.GITHUB_EVENT_NAME === 'schedule';
+let PROBE = false;   // a scheduled run on a weekend with no session listed: it asks NSE once, and a refusal is not an alert
 
 // NSE's host (audit A17, 21 Nov 2026): the first visit says where NSE answers from this connection (www.nseindia.com, or www.nseindia.in
 // when .com redirects there) and every API call goes to that host — a call sent to .com with a cookie issued on .in is refused, because
@@ -154,10 +163,23 @@ try {
   // Nothing new to fetch (21 Nov 2026): once the snapshot on file is the last session's, with its closing stamp, NSE is not called at all.
   // The slot ladder runs about a dozen more slots after the one that sends the digest; each used to make four calls to learn "snapshot
   // unchanged", and on 19 and 20 Nov one a night was refused (HTTP 403) and failed the run. --force and --dry always fetch.
-  if (!DRY && !FORCE) { const idx0 = await readJSON(path.join(DATA, 'index.json'), null); const latest0 = idx0 && idx0.latest ? { date: idx0.latest, time: idx0.latestTime } : null;
-    if (E.sessionDone(latest0)) { console.log(`snapshot ${latest0.date} ${latest0.time} is the latest NSE can have published — nothing to fetch, NSE not called`); process.exit(0); } }
-  const rows = await fetchIndex(config.index || 'NIFTY 500');
+  const idx0 = await readJSON(path.join(DATA, 'index.json'), null); const latest0 = idx0 && idx0.latest ? { date: idx0.latest, time: idx0.latestTime, session: idx0.latestSession || null } : null;
+  if (!DRY && !FORCE) { const plan = E.pullPlan(latest0, Date.now(), SPECIAL);
+    if (plan.plan === 'done') { console.log(`snapshot ${latest0.date} ${latest0.time} is the latest NSE can have published — nothing to fetch, NSE not called`); process.exit(0); }
+    if (plan.plan === 'probe' && SCHEDULED) { PROBE = true; console.log(`weekend probe (${plan.why}): asking NSE once whether a session was held`); } }
+  const rows = await fetchIndex(config.index || 'NIFTY 500', PROBE ? 2 : 4);
   const { date, time } = stampOf(rows);
+  // Special sessions (18 Dec 2026): is this the session's closing table? Read off the stamp, the clock and the listed sessions — E.sessionState.
+  const sess = E.sessionState({ date, time }, Date.now(), SPECIAL);
+  if (PROBE && latest0 && date > latest0.date) { PROBE = false; console.log(`weekend probe: NSE has a session of ${date} — from here on this is an ordinary run`); }
+  if (sess.kind !== 'regular' || !sess.final) console.log(`session: ${date} ${time} — ${sess.final ? 'closing table' : 'not final'} (${sess.kind}${sess.name ? ', ' + sess.name : ''}${sess.hours ? ', listed ' + sess.hours : ''}): ${sess.why}`);
+  // Nothing new: the table is the one already on file. Asked before the NIFTY 50 and index-fund calls (18 Dec 2026), so a holiday or a
+  // weekend probe costs NSE one call. One exception — the table on file was saved while its session was open, and the same stamp is now final.
+  const existing = await readJSON(path.join(SNAPS, date + '.json'), null);
+  const reopen = !!(existing && existing.session && existing.session.final === false && sess.final);
+  if (existing && existing.time === time && !FORCE && !reopen) { console.log('snapshot unchanged (market closed today?) — nothing to do'); process.exit(0); }
+  // A scheduled run never saves a session that is still open: the slot that finds the closing table does (the late slots, or tomorrow's first).
+  if (!sess.final && SCHEDULED && !FORCE && !DRY) { console.log(`::notice::NSE's table for ${date} is stamped ${time} and is not final (${sess.why}). Nothing saved; a later slot saves the session once it has closed.`); process.exit(0); }
   // The history files carry NIFTY 50 as the benchmark (see backfill.mjs). When the universe is a different index its
   // market-watch payload only includes that index's row, so fetch the NIFTY 50 row separately and use it as doc.index;
   // the universe's own index row is kept as doc.universeIndex for display.
@@ -166,14 +188,14 @@ try {
     catch (e) { console.warn('NIFTY 50 fetch failed (' + e.message + '); index bar will not be appended to history'); }
   }
   const doc = E.toSnapshotDoc(rows, date, time, 'nse-api');
+  // The session's record travels with the snapshot when the day was not an ordinary one, so the site reads it as the job did (E.analyzeLatest → snap.session.final).
+  if (sess.kind !== 'regular' || !sess.final) doc.session = { final: sess.final, rule: sess.rule, kind: sess.kind, name: sess.name || undefined, hours: sess.hours || undefined };
   console.log(`fetched ${doc.count} stocks for ${date} ${time} (${config.index})`);
   // Series (A22, 25 Nov 2026): NSE's row says which series each share trades in today; the snapshot and the history keep the ones that are not EQ.
   if (doc.series) { const by = {}; for (const sr of Object.values(doc.series)) by[sr] = (by[sr] || 0) + 1; const t2t = Object.keys(doc.series).filter(k => E.T2T.includes(doc.series[k])).sort();
     console.log(`series: ${doc.count - Object.keys(doc.series).length} in EQ${Object.keys(by).sort().map(k => `, ${by[k]} in ${k}`).join('')}${t2t.length ? ` — trade-for-trade: ${t2t.join(', ')}` : ''}`); }
   else console.warn('series: the payload names no series today — none recorded for this day (the bhavcopy has them: BACKFILL.md, "Series — the home run")');
 
-  const existing = await readJSON(path.join(SNAPS, date + '.json'), null);
-  if (existing && existing.time === time && !FORCE) { console.log('snapshot unchanged (market closed today?) — nothing to do'); process.exit(0); }
 
   const hist = (await loadHistory(config.historyDays || 90)).filter(s => s.date !== date);
   const snaps = [...hist, doc].sort((a, b) => a.date.localeCompare(b.date));
@@ -242,7 +264,7 @@ try {
       if (!books.pending && !books.frozen) console.log(`paper books: all ${books.n} have started — freeze the start days: config.json → paper.starts = ${JSON.stringify(books.starts)}`); }
     const T = books && books.t2t; if (T) console.log(`paper books, trade-for-trade (A22): series on record for ${T.known} of book 1's ${T.days} days${T.from ? ` (from ${T.from})` : ''}; held in BE / BZ today: ${T.held.length ? T.held.map(h => `${h.sym} ${h.series} (books ${h.books.join(', ')})`).join('; ') : 'none'}; purchases or sales at a band on those days: ${T.fills.length ? T.fills.map(f => `${f.date} ${f.side} ${f.sym} ${f.band} (books ${f.books.join(', ')})`).join('; ') : 'none'}`);
   }
-  const notices = E.noticesDigest(pend, gap, pend.length ? applyPend : undefined, { repaired: repairs, missing: E.indexHoles(result.bars, result.bars.dates.length - 1), gate: mom.gate, closes: { flips, far: closeFix.far.filter(x => x.date === yesterday) } });
+  const notices = E.noticesDigest(pend, gap, pend.length ? applyPend : undefined, { repaired: repairs, missing: E.indexHoles(result.bars, result.bars.dates.length - 1), gate: mom.gate, closes: { flips, far: closeFix.far.filter(x => x.date === yesterday) }, session: sess });
   // One Telegram message whenever possible: the watch-only lists give way first (E.DIGEST_CAPS); momentum, the paper book, the pullbacks and the reminders never do.
   // Open positions pasted into config.json get one rule line each (E.positionLine); a hand-bought momentum name is read against today's ranking.
   // A reminder is printed once (2 Dec 2026): in the first digest on or after its date. The digest before this one is the last snapshot on file
@@ -273,10 +295,10 @@ try {
   const keep = config.keepDays || 400; const pruned = dates.slice(-keep);
   for (const old of dates.filter(d => !pruned.includes(d))) await fs.rm(path.join(SNAPS, old + '.json'), { force: true });
   const historyYears = (await fs.readdir(HISTDIR).catch(() => [])).filter(f => /^\d{4}\.json$/.test(f)).map(f => Number(f.slice(0, 4))).sort();
-  await fs.writeFile(path.join(DATA, 'index.json'), JSON.stringify({ dates: pruned, latest: date, latestTime: time, index: config.index, historyYears, generatedAt: new Date().toISOString() }, null, 1));
+  await fs.writeFile(path.join(DATA, 'index.json'), JSON.stringify({ dates: pruned, latest: date, latestTime: time, latestSession: doc.session || null, index: config.index, historyYears, generatedAt: new Date().toISOString() }, null, 1));
   const strip = s => ({ sym: s.sym, sector: s.sector, kind: s.kind, setup: s.setup, tag: s.tag || null, momRank: s.momRank ?? null, score: s.score, entry: s.entry ?? null, stop: s.stop ?? null, target: s.target ?? null, qty: s.size ? s.size.qty : null, trigger: s.trigger || null, ltp: s.row.ltp, pct: s.row.pct, d30: s.row.d30, reasons: s.reasons });
   const momOut = { date: mom.date, gate: mom.gate, params: mom.params, picks: mom.picks.map(r => ({ rank: r.rank, sym: r.sym, sector: r.sector, ltp: r.ltp, ret: r.ret, ret1: r.ret1, ret6: r.ret6, ret12: r.ret12, offHigh: r.offHigh })) };
-  await fs.writeFile(path.join(DATA, 'latest.json'), JSON.stringify({ date, time, regime: { ...result.reg }, leaders: [...result.board.leaders], laggards: [...result.board.laggards], signals: result.signals.map(strip), momentum: momOut, paper, paperBooks: books ? (({ list, ...rest }) => rest)(books) : null, digest: text }, null, 1));
+  await fs.writeFile(path.join(DATA, 'latest.json'), JSON.stringify({ date, time, regime: { ...result.reg }, leaders: [...result.board.leaders], laggards: [...result.board.laggards], signals: result.signals.map(strip), momentum: momOut, paper, paperBooks: books ? (({ list, ...rest }) => rest)(books) : null, session: doc.session || null, digest: text }, null, 1));
   console.log(`wrote data/snapshots/${date}.json, data/index.json, data/latest.json`);
   const intraday = result.reg.intraday;
   // Tells the workflow that this run saved the day's closing snapshot (2 Dec 2026): only that run goes on to the results-dates top-up and
@@ -289,6 +311,9 @@ try {
       if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, 'digest=unsent\n').catch(() => {}); } }
 } catch (e) {
   console.error('FETCH FAILED:', e.message); if (LAST_NSE && !String(e.message).includes(LAST_NSE)) console.error('last answer from NSE:', LAST_NSE);
+  // A weekend probe that NSE refused (18 Dec 2026) is not a failed evening: no session was listed, nothing is known to be missing, the other
+  // weekend slots ask again, and a session that slips through all of them is the HISTORY GAP line of the next digest. A warning in the log, no alert.
+  if (PROBE) { console.log(`::warning::Weekend probe: NSE did not answer (${e.message}). No session is listed for this weekend, so nothing is known to be missing; the other weekend slots ask again.`); process.exit(0); }
   // The alert says what failed, what is already on file and what happens next (21 Nov 2026) — the old one said "run it from your own
   // machine" on two nights when the digest had already gone out and nothing was missing.
   const idxF = await readJSON(path.join(DATA, 'index.json'), null); const env = process.env;
