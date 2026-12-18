@@ -1,9 +1,9 @@
 {
- "asOf": "2026-12-17",
+ "asOf": "2026-12-18",
  "report": "reports/pead-2026-12-18-adjusted-members.md",
  "events": {
-  "built": "2026-12-17",
-  "to": "2026-12-17"
+  "built": "2026-12-18",
+  "to": "2026-12-18"
  },
  "verdict": {
   "result": "pass",
@@ -21,6 +21,8 @@
   "expectancy": 0.093,
   "meanExcess": -0.16
  },
+ "reportAsOf": "2026-12-17",
+ "by": "daily job",
  "frozen": "2026-11-21",
  "showFrom": "2026-10-01",
  "starR": 1,
@@ -52,14 +54,14 @@
      "now": {
       "label": "maybe",
       "why": "slowing",
-      "k": 40,
-      "left": -20,
-      "over": 17.26,
-      "sinceHigh": 18,
-      "ret5": -4.84,
-      "rank": 19,
-      "close": 143.86,
-      "sinceR": 41
+      "k": 41,
+      "left": -21,
+      "over": 21.21,
+      "sinceHigh": 19,
+      "ret5": -1.49,
+      "rank": 25,
+      "close": 148.7,
+      "sinceR": 42
      }
     },
     {
@@ -84,14 +86,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 35,
-      "left": -15,
-      "over": 15.08,
-      "sinceHigh": 16,
-      "ret5": 1.5,
-      "rank": 246,
-      "close": 1149,
-      "sinceR": 36
+      "k": 36,
+      "left": -16,
+      "over": 16.8,
+      "sinceHigh": 17,
+      "ret5": 1.75,
+      "rank": 231,
+      "close": 1166.2,
+      "sinceR": 37
      }
     },
     {
@@ -114,16 +116,16 @@
      "desk": true,
      "forward": false,
      "now": {
-      "label": "maybe",
-      "why": "slowing",
-      "k": 38,
-      "left": -18,
-      "over": 30.06,
-      "sinceHigh": 9,
-      "ret5": 0.5,
-      "rank": 30,
-      "close": 465,
-      "sinceR": 39
+      "label": "no",
+      "why": "window over",
+      "k": 39,
+      "left": -19,
+      "over": 28.24,
+      "sinceHigh": 10,
+      "ret5": -3.39,
+      "rank": 46,
+      "close": 458.5,
+      "sinceR": 40
      }
     },
     {
@@ -148,14 +150,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 35,
-      "left": -15,
-      "over": 18.33,
-      "sinceHigh": 4,
-      "ret5": -11.27,
-      "rank": 78,
-      "close": 93.56,
-      "sinceR": 36
+      "k": 36,
+      "left": -16,
+      "over": 18.88,
+      "sinceHigh": 5,
+      "ret5": -12.28,
+      "rank": 79,
+      "close": 94,
+      "sinceR": 37
      }
     },
     {
@@ -180,14 +182,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 35,
-      "left": -15,
-      "over": 14.38,
-      "sinceHigh": 3,
-      "ret5": 1.6,
-      "rank": 93,
-      "close": 995.45,
-      "sinceR": 36
+      "k": 36,
+      "left": -16,
+      "over": 16.63,
+      "sinceHigh": 4,
+      "ret5": 2.85,
+      "rank": 115,
+      "close": 1015,
+      "sinceR": 37
      }
     },
     {
@@ -212,14 +214,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 31,
-      "left": -11,
-      "over": 15.99,
-      "sinceHigh": 2,
-      "ret5": 2.4,
-      "rank": 197,
-      "close": 475.4,
-      "sinceR": 32
+      "k": 32,
+      "left": -12,
+      "over": 15.33,
+      "sinceHigh": 3,
+      "ret5": 1.22,
+      "rank": 211,
+      "close": 472.7,
+      "sinceR": 33
      }
     },
     {
@@ -242,16 +244,16 @@
      "desk": false,
      "forward": false,
      "now": {
-      "label": "maybe",
-      "why": "slowing",
-      "k": 31,
-      "left": -11,
-      "over": 18.86,
-      "sinceHigh": 6,
-      "ret5": 0.24,
+      "label": "buy",
+      "why": "on momentum, past the 20 sessions",
+      "k": 32,
+      "left": -12,
+      "over": 18.6,
+      "sinceHigh": 1,
+      "ret5": 2.65,
       "rank": 5,
-      "close": 291.65,
-      "sinceR": 32
+      "close": 291,
+      "sinceR": 33
      }
     },
     {
@@ -276,14 +278,14 @@
      "now": {
       "label": "buy",
       "why": "on momentum, past the 20 sessions",
-      "k": 27,
-      "left": -7,
-      "over": 20.83,
-      "sinceHigh": 0,
-      "ret5": 6.2,
+      "k": 28,
+      "left": -8,
+      "over": 18.61,
+      "sinceHigh": 1,
+      "ret5": 5.16,
       "rank": 14,
-      "close": 2157.8,
-      "sinceR": 28
+      "close": 2118.1,
+      "sinceR": 29
      }
     },
     {
@@ -308,14 +310,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 31,
-      "left": -11,
-      "over": 10.97,
-      "sinceHigh": 5,
-      "ret5": -9.03,
-      "rank": 140,
-      "close": 1856,
-      "sinceR": 32
+      "k": 32,
+      "left": -12,
+      "over": 11.81,
+      "sinceHigh": 6,
+      "ret5": -6.21,
+      "rank": 138,
+      "close": 1870,
+      "sinceR": 33
      }
     },
     {
@@ -340,14 +342,14 @@
      "now": {
       "label": "buy",
       "why": "on momentum, past the 20 sessions",
-      "k": 36,
-      "left": -16,
-      "over": 35.14,
+      "k": 37,
+      "left": -17,
+      "over": 36.7,
       "sinceHigh": 0,
-      "ret5": 6.88,
+      "ret5": 8.81,
       "rank": 2,
-      "close": 2175,
-      "sinceR": 37
+      "close": 2200.1,
+      "sinceR": 38
      }
     },
     {
@@ -372,14 +374,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 31,
-      "left": -11,
-      "over": 31.08,
-      "sinceHigh": 0,
-      "ret5": 12.3,
-      "rank": 40,
-      "close": 926.95,
-      "sinceR": 32
+      "k": 32,
+      "left": -12,
+      "over": 30.24,
+      "sinceHigh": 1,
+      "ret5": 9.73,
+      "rank": 47,
+      "close": 921,
+      "sinceR": 33
      }
     },
     {
@@ -404,14 +406,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 44,
-      "left": -24,
-      "over": 8.44,
-      "sinceHigh": 6,
-      "ret5": -7.9,
-      "rank": 95,
-      "close": 1433.5,
-      "sinceR": 45
+      "k": 45,
+      "left": -25,
+      "over": 9.39,
+      "sinceHigh": 7,
+      "ret5": -5.86,
+      "rank": 108,
+      "close": 1446.1,
+      "sinceR": 46
      }
     },
     {
@@ -436,14 +438,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 43,
-      "left": -23,
-      "over": 1,
-      "sinceHigh": 0,
-      "ret5": 6.15,
-      "rank": 152,
-      "close": 455.7,
-      "sinceR": 44
+      "k": 44,
+      "left": -24,
+      "over": 0.79,
+      "sinceHigh": 1,
+      "ret5": 4.84,
+      "rank": 169,
+      "close": 454.75,
+      "sinceR": 45
      }
     },
     {
@@ -468,14 +470,14 @@
      "now": {
       "label": "no",
       "why": "under the stop",
-      "k": 43,
-      "left": -23,
-      "over": -18.91,
-      "sinceHigh": 43,
-      "ret5": -2.72,
+      "k": 44,
+      "left": -24,
+      "over": -19.19,
+      "sinceHigh": 44,
+      "ret5": -2.14,
       "rank": null,
-      "close": 284.7,
-      "sinceR": 44
+      "close": 283.7,
+      "sinceR": 45
      }
     },
     {
@@ -500,14 +502,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 43,
-      "left": -23,
-      "over": 3.94,
-      "sinceHigh": 6,
-      "ret5": -5.85,
+      "k": 44,
+      "left": -24,
+      "over": 2.89,
+      "sinceHigh": 7,
+      "ret5": -3.96,
       "rank": null,
-      "close": 3798.3,
-      "sinceR": 44
+      "close": 3760,
+      "sinceR": 45
      }
     },
     {
@@ -532,14 +534,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 41,
-      "left": -21,
-      "over": 5.69,
-      "sinceHigh": 8,
-      "ret5": -1.72,
-      "rank": 80,
-      "close": 931.5,
-      "sinceR": 42
+      "k": 42,
+      "left": -22,
+      "over": 9.02,
+      "sinceHigh": 9,
+      "ret5": 0.55,
+      "rank": 89,
+      "close": 960.8,
+      "sinceR": 43
      }
     },
     {
@@ -564,14 +566,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 41,
-      "left": -21,
-      "over": 1.86,
-      "sinceHigh": 6,
-      "ret5": -6.16,
+      "k": 42,
+      "left": -22,
+      "over": 1.37,
+      "sinceHigh": 7,
+      "ret5": -5.53,
       "rank": null,
-      "close": 187.7,
-      "sinceR": 42
+      "close": 186.8,
+      "sinceR": 43
      }
     },
     {
@@ -596,14 +598,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 39,
-      "left": -19,
-      "over": 12.84,
-      "sinceHigh": 7,
-      "ret5": -1.49,
-      "rank": 94,
-      "close": 4476,
-      "sinceR": 40
+      "k": 40,
+      "left": -20,
+      "over": 13.44,
+      "sinceHigh": 8,
+      "ret5": 1.14,
+      "rank": 104,
+      "close": 4500,
+      "sinceR": 41
      }
     },
     {
@@ -628,14 +630,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 37,
-      "left": -17,
-      "over": 18.22,
-      "sinceHigh": 3,
-      "ret5": 2.5,
-      "rank": 74,
-      "close": 1445,
-      "sinceR": 38
+      "k": 38,
+      "left": -18,
+      "over": 20.57,
+      "sinceHigh": 4,
+      "ret5": 2.46,
+      "rank": 84,
+      "close": 1473.8,
+      "sinceR": 39
      }
     },
     {
@@ -660,14 +662,14 @@
      "now": {
       "label": "buy",
       "why": "on momentum, past the 20 sessions",
-      "k": 36,
-      "left": -16,
-      "over": 13.93,
-      "sinceHigh": 2,
-      "ret5": 1.03,
-      "rank": 18,
-      "close": 2258,
-      "sinceR": 37
+      "k": 37,
+      "left": -17,
+      "over": 17.56,
+      "sinceHigh": 0,
+      "ret5": 2.69,
+      "rank": 29,
+      "close": 2330,
+      "sinceR": 38
      }
     },
     {
@@ -692,14 +694,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 36,
-      "left": -16,
-      "over": 6.42,
-      "sinceHigh": 7,
-      "ret5": -1.55,
-      "rank": 180,
-      "close": 1395.1,
-      "sinceR": 37
+      "k": 37,
+      "left": -17,
+      "over": 5.7,
+      "sinceHigh": 8,
+      "ret5": 1.31,
+      "rank": 172,
+      "close": 1385.7,
+      "sinceR": 38
      }
     },
     {
@@ -724,14 +726,14 @@
      "now": {
       "label": "no",
       "why": "under the stop",
-      "k": 35,
-      "left": -15,
-      "over": -24.85,
-      "sinceHigh": 23,
-      "ret5": 3.53,
+      "k": 36,
+      "left": -16,
+      "over": -25.72,
+      "sinceHigh": 24,
+      "ret5": 3.36,
       "rank": null,
-      "close": 1670,
-      "sinceR": 36
+      "close": 1650.7,
+      "sinceR": 37
      }
     },
     {
@@ -756,14 +758,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 35,
-      "left": -15,
-      "over": 12.41,
-      "sinceHigh": 2,
-      "ret5": 2.81,
-      "rank": 176,
-      "close": 2810.7,
-      "sinceR": 36
+      "k": 36,
+      "left": -16,
+      "over": 13.28,
+      "sinceHigh": 0,
+      "ret5": 3.21,
+      "rank": 166,
+      "close": 2832.5,
+      "sinceR": 37
      }
     },
     {
@@ -788,14 +790,14 @@
      "now": {
       "label": "no",
       "why": "under the stop",
-      "k": 35,
-      "left": -15,
-      "over": -15.07,
-      "sinceHigh": 27,
-      "ret5": -2.92,
+      "k": 36,
+      "left": -16,
+      "over": -15.24,
+      "sinceHigh": 28,
+      "ret5": -2.59,
       "rank": null,
-      "close": 1378,
-      "sinceR": 36
+      "close": 1375.2,
+      "sinceR": 37
      }
     },
     {
@@ -820,14 +822,14 @@
      "now": {
       "label": "buy",
       "why": "on momentum, past the 20 sessions",
-      "k": 35,
-      "left": -15,
-      "over": 17.5,
-      "sinceHigh": 0,
-      "ret5": 3.17,
-      "rank": 13,
-      "close": 1005,
-      "sinceR": 36
+      "k": 36,
+      "left": -16,
+      "over": 15.07,
+      "sinceHigh": 1,
+      "ret5": 0.16,
+      "rank": 17,
+      "close": 984.2,
+      "sinceR": 37
      }
     },
     {
@@ -852,14 +854,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 34,
-      "left": -14,
-      "over": 13.82,
+      "k": 35,
+      "left": -15,
+      "over": 14.37,
       "sinceHigh": 0,
-      "ret5": 0.68,
-      "rank": 47,
-      "close": 1253.9,
-      "sinceR": 35
+      "ret5": 1.51,
+      "rank": 70,
+      "close": 1260,
+      "sinceR": 36
      }
     },
     {
@@ -884,14 +886,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 34,
-      "left": -14,
-      "over": 4.99,
-      "sinceHigh": 18,
-      "ret5": 2.58,
-      "rank": 109,
-      "close": 561.5,
-      "sinceR": 35
+      "k": 35,
+      "left": -15,
+      "over": 5.83,
+      "sinceHigh": 19,
+      "ret5": 2.87,
+      "rank": 101,
+      "close": 566,
+      "sinceR": 36
      }
     },
     {
@@ -916,14 +918,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 34,
-      "left": -14,
-      "over": 15.19,
-      "sinceHigh": 2,
-      "ret5": 4.15,
-      "rank": 41,
-      "close": 267.33,
-      "sinceR": 35
+      "k": 35,
+      "left": -15,
+      "over": 18.6,
+      "sinceHigh": 0,
+      "ret5": 5.94,
+      "rank": 38,
+      "close": 275.25,
+      "sinceR": 36
      }
     },
     {
@@ -948,14 +950,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 34,
-      "left": -14,
-      "over": 5.82,
-      "sinceHigh": 8,
-      "ret5": -4.06,
+      "k": 35,
+      "left": -15,
+      "over": 7.13,
+      "sinceHigh": 9,
+      "ret5": -0.05,
       "rank": null,
-      "close": 437.7,
-      "sinceR": 35
+      "close": 443.1,
+      "sinceR": 36
      }
     },
     {
@@ -980,14 +982,14 @@
      "now": {
       "label": "no",
       "why": "given back",
-      "k": 33,
-      "left": -13,
-      "over": -2.22,
-      "sinceHigh": 27,
-      "ret5": -2.69,
-      "rank": 161,
-      "close": 1832.2,
-      "sinceR": 34
+      "k": 34,
+      "left": -14,
+      "over": -2.58,
+      "sinceHigh": 28,
+      "ret5": -2.52,
+      "rank": 153,
+      "close": 1825.4,
+      "sinceR": 35
      }
     },
     {
@@ -1012,14 +1014,14 @@
      "now": {
       "label": "no",
       "why": "under the stop",
-      "k": 33,
-      "left": -13,
-      "over": -19.53,
-      "sinceHigh": 27,
-      "ret5": -8.32,
+      "k": 34,
+      "left": -14,
+      "over": -19.96,
+      "sinceHigh": 28,
+      "ret5": -7.1,
       "rank": null,
-      "close": 270.45,
-      "sinceR": 34
+      "close": 269,
+      "sinceR": 35
      }
     },
     {
@@ -1043,15 +1045,15 @@
      "forward": false,
      "now": {
       "label": "no",
-      "why": "under the stop",
-      "k": 33,
-      "left": -13,
-      "over": -14.16,
-      "sinceHigh": 18,
-      "ret5": -7.52,
-      "rank": null,
-      "close": 194.3,
-      "sinceR": 34
+      "why": "given back",
+      "k": 34,
+      "left": -14,
+      "over": -7.67,
+      "sinceHigh": 19,
+      "ret5": 1.85,
+      "rank": 77,
+      "close": 209,
+      "sinceR": 35
      }
     },
     {
@@ -1076,14 +1078,14 @@
      "now": {
       "label": "no",
       "why": "given back",
-      "k": 33,
-      "left": -13,
-      "over": -3.09,
-      "sinceHigh": 28,
-      "ret5": 3.49,
-      "rank": 213,
-      "close": 495,
-      "sinceR": 34
+      "k": 34,
+      "left": -14,
+      "over": -3.12,
+      "sinceHigh": 29,
+      "ret5": 0.21,
+      "rank": 219,
+      "close": 494.8,
+      "sinceR": 35
      }
     },
     {
@@ -1108,14 +1110,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 33,
-      "left": -13,
-      "over": 4.29,
-      "sinceHigh": 6,
-      "ret5": -5.41,
+      "k": 34,
+      "left": -14,
+      "over": 3.76,
+      "sinceHigh": 7,
+      "ret5": -5.05,
       "rank": null,
-      "close": 560.9,
-      "sinceR": 34
+      "close": 558.05,
+      "sinceR": 35
      }
     },
     {
@@ -1138,16 +1140,16 @@
      "desk": false,
      "forward": false,
      "now": {
-      "label": "buy",
-      "why": "on momentum, past the 20 sessions",
-      "k": 32,
-      "left": -12,
-      "over": 13.92,
-      "sinceHigh": 2,
-      "ret5": 0.18,
+      "label": "maybe",
+      "why": "slowing",
+      "k": 33,
+      "left": -13,
+      "over": 12.87,
+      "sinceHigh": 3,
+      "ret5": -0.16,
       "rank": 7,
-      "close": 2745,
-      "sinceR": 33
+      "close": 2719.7,
+      "sinceR": 34
      }
     },
     {
@@ -1172,14 +1174,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 32,
-      "left": -12,
-      "over": 5.99,
-      "sinceHigh": 11,
-      "ret5": -0.76,
-      "rank": 97,
-      "close": 3221,
-      "sinceR": 33
+      "k": 33,
+      "left": -13,
+      "over": 5.16,
+      "sinceHigh": 12,
+      "ret5": -0.9,
+      "rank": 94,
+      "close": 3195.9,
+      "sinceR": 34
      }
     },
     {
@@ -1203,15 +1205,15 @@
      "forward": false,
      "now": {
       "label": "no",
-      "why": "window over",
-      "k": 32,
-      "left": -12,
-      "over": 3.18,
-      "sinceHigh": 29,
-      "ret5": -0.67,
+      "why": "given back",
+      "k": 33,
+      "left": -13,
+      "over": -0.88,
+      "sinceHigh": 30,
+      "ret5": -4.21,
       "rank": null,
-      "close": 34.1,
-      "sinceR": 33
+      "close": 32.76,
+      "sinceR": 34
      }
     },
     {
@@ -1235,15 +1237,15 @@
      "forward": false,
      "now": {
       "label": "no",
-      "why": "given back",
-      "k": 32,
-      "left": -12,
-      "over": -7.81,
-      "sinceHigh": 29,
-      "ret5": -3.65,
+      "why": "under the stop",
+      "k": 33,
+      "left": -13,
+      "over": -13.48,
+      "sinceHigh": 30,
+      "ret5": -9.26,
       "rank": null,
-      "close": 27.97,
-      "sinceR": 33
+      "close": 26.25,
+      "sinceR": 34
      }
     },
     {
@@ -1268,14 +1270,14 @@
      "now": {
       "label": "no",
       "why": "given back",
-      "k": 31,
-      "left": -11,
-      "over": -3.36,
-      "sinceHigh": 13,
-      "ret5": -8.47,
+      "k": 32,
+      "left": -12,
+      "over": -3.24,
+      "sinceHigh": 14,
+      "ret5": -6.45,
       "rank": null,
-      "close": 1455.7,
-      "sinceR": 32
+      "close": 1457.5,
+      "sinceR": 33
      }
     },
     {
@@ -1300,14 +1302,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 31,
-      "left": -11,
-      "over": 2.58,
-      "sinceHigh": 7,
-      "ret5": 1.04,
-      "rank": 87,
-      "close": 12680,
-      "sinceR": 32
+      "k": 32,
+      "left": -12,
+      "over": 4.7,
+      "sinceHigh": 8,
+      "ret5": 4.19,
+      "rank": 106,
+      "close": 12942,
+      "sinceR": 33
      }
     },
     {
@@ -1332,14 +1334,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 31,
-      "left": -11,
-      "over": 4.1,
-      "sinceHigh": 6,
-      "ret5": -4,
-      "rank": 54,
-      "close": 298.8,
-      "sinceR": 32
+      "k": 32,
+      "left": -12,
+      "over": 5.76,
+      "sinceHigh": 7,
+      "ret5": -1.16,
+      "rank": 73,
+      "close": 303.55,
+      "sinceR": 33
      }
     },
     {
@@ -1364,14 +1366,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 31,
-      "left": -11,
-      "over": 9.42,
-      "sinceHigh": 2,
-      "ret5": 5.67,
-      "rank": 194,
-      "close": 42.52,
-      "sinceR": 32
+      "k": 32,
+      "left": -12,
+      "over": 9.39,
+      "sinceHigh": 3,
+      "ret5": 3.38,
+      "rank": 199,
+      "close": 42.51,
+      "sinceR": 33
      }
     },
     {
@@ -1396,14 +1398,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 31,
-      "left": -11,
-      "over": 11.39,
-      "sinceHigh": 4,
-      "ret5": -0.92,
-      "rank": 189,
-      "close": 2070.2,
-      "sinceR": 32
+      "k": 32,
+      "left": -12,
+      "over": 13.94,
+      "sinceHigh": 0,
+      "ret5": 0.68,
+      "rank": 198,
+      "close": 2117.6,
+      "sinceR": 33
      }
     },
     {
@@ -1428,14 +1430,14 @@
      "now": {
       "label": "no",
       "why": "given back",
-      "k": 31,
-      "left": -11,
-      "over": -3.55,
-      "sinceHigh": 15,
-      "ret5": -2.72,
+      "k": 32,
+      "left": -12,
+      "over": -3.4,
+      "sinceHigh": 16,
+      "ret5": -3.01,
       "rank": null,
-      "close": 1244,
-      "sinceR": 32
+      "close": 1246,
+      "sinceR": 33
      }
     },
     {
@@ -1460,14 +1462,14 @@
      "now": {
       "label": "no",
       "why": "given back",
-      "k": 31,
-      "left": -11,
-      "over": -5.81,
-      "sinceHigh": 25,
-      "ret5": 0,
+      "k": 32,
+      "left": -12,
+      "over": -6.4,
+      "sinceHigh": 26,
+      "ret5": 1.04,
       "rank": null,
-      "close": 53.87,
-      "sinceR": 32
+      "close": 53.53,
+      "sinceR": 33
      }
     },
     {
@@ -1492,14 +1494,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 30,
-      "left": -10,
-      "over": 9.62,
+      "k": 31,
+      "left": -11,
+      "over": 11.3,
       "sinceHigh": 0,
-      "ret5": 2.01,
-      "rank": 136,
-      "close": 957.35,
-      "sinceR": 31
+      "ret5": 2.02,
+      "rank": 147,
+      "close": 972,
+      "sinceR": 32
      }
     },
     {
@@ -1524,14 +1526,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 30,
-      "left": -10,
-      "over": 8.01,
-      "sinceHigh": 5,
-      "ret5": -6.2,
-      "rank": 216,
-      "close": 26.17,
-      "sinceR": 31
+      "k": 31,
+      "left": -11,
+      "over": 7.72,
+      "sinceHigh": 6,
+      "ret5": -2.28,
+      "rank": 223,
+      "close": 26.1,
+      "sinceR": 32
      }
     },
     {
@@ -1556,14 +1558,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 29,
-      "left": -9,
-      "over": 1.96,
-      "sinceHigh": 23,
-      "ret5": 0.77,
-      "rank": 39,
-      "close": 2225,
-      "sinceR": 30
+      "k": 30,
+      "left": -10,
+      "over": 6.53,
+      "sinceHigh": 24,
+      "ret5": 6.96,
+      "rank": 40,
+      "close": 2324.8,
+      "sinceR": 31
      }
     },
     {
@@ -1588,14 +1590,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 29,
-      "left": -9,
-      "over": 0.57,
-      "sinceHigh": 8,
-      "ret5": -1.26,
+      "k": 30,
+      "left": -10,
+      "over": 2.59,
+      "sinceHigh": 0,
+      "ret5": 1.01,
       "rank": null,
-      "close": 843,
-      "sinceR": 30
+      "close": 860,
+      "sinceR": 31
      }
     },
     {
@@ -1620,14 +1622,14 @@
      "now": {
       "label": "maybe",
       "why": "slowing",
-      "k": 29,
-      "left": -9,
-      "over": 10.06,
-      "sinceHigh": 6,
-      "ret5": 0.17,
-      "rank": 17,
-      "close": 1167.3,
-      "sinceR": 30
+      "k": 30,
+      "left": -10,
+      "over": 10.98,
+      "sinceHigh": 7,
+      "ret5": -1.41,
+      "rank": 16,
+      "close": 1177,
+      "sinceR": 31
      }
     },
     {
@@ -1652,14 +1654,14 @@
      "now": {
       "label": "no",
       "why": "given back",
-      "k": 29,
-      "left": -9,
-      "over": -3.95,
-      "sinceHigh": 15,
-      "ret5": -3.52,
+      "k": 30,
+      "left": -10,
+      "over": -3.16,
+      "sinceHigh": 16,
+      "ret5": -2.36,
       "rank": null,
-      "close": 6200,
-      "sinceR": 30
+      "close": 6251,
+      "sinceR": 31
      }
     },
     {
@@ -1684,14 +1686,14 @@
      "now": {
       "label": "no",
       "why": "under the stop",
-      "k": 29,
-      "left": -9,
-      "over": -16.98,
-      "sinceHigh": 24,
-      "ret5": -1.73,
+      "k": 30,
+      "left": -10,
+      "over": -17.88,
+      "sinceHigh": 25,
+      "ret5": -0.77,
       "rank": null,
-      "close": 311.8,
-      "sinceR": 30
+      "close": 308.4,
+      "sinceR": 31
      }
     },
     {
@@ -1715,15 +1717,15 @@
      "forward": false,
      "now": {
       "label": "no",
-      "why": "given back",
-      "k": 28,
-      "left": -8,
-      "over": -1.56,
-      "sinceHigh": 13,
-      "ret5": 2.49,
-      "rank": 146,
-      "close": 2366,
-      "sinceR": 29
+      "why": "window over",
+      "k": 29,
+      "left": -9,
+      "over": 1.11,
+      "sinceHigh": 0,
+      "ret5": 3.11,
+      "rank": 155,
+      "close": 2430.2,
+      "sinceR": 30
      }
     },
     {
@@ -1748,14 +1750,14 @@
      "now": {
       "label": "no",
       "why": "under the stop",
-      "k": 26,
-      "left": -6,
-      "over": -16.98,
-      "sinceHigh": 23,
-      "ret5": -8.39,
+      "k": 27,
+      "left": -7,
+      "over": -18.49,
+      "sinceHigh": 24,
+      "ret5": -9.57,
       "rank": null,
-      "close": 1100,
-      "sinceR": 27
+      "close": 1080,
+      "sinceR": 28
      }
     },
     {
@@ -1778,16 +1780,16 @@
      "desk": false,
      "forward": false,
      "now": {
-      "label": "maybe",
-      "why": "slowing",
-      "k": 24,
-      "left": -4,
-      "over": 4.58,
-      "sinceHigh": 11,
-      "ret5": -0.51,
+      "label": "buy",
+      "why": "on momentum, past the 20 sessions",
+      "k": 25,
+      "left": -5,
+      "over": 7.37,
+      "sinceHigh": 0,
+      "ret5": 5.28,
       "rank": 3,
-      "close": 707,
-      "sinceR": 25
+      "close": 725.8,
+      "sinceR": 26
      }
     },
     {
@@ -1812,14 +1814,14 @@
      "now": {
       "label": "maybe",
       "why": "slowing",
-      "k": 23,
-      "left": -3,
-      "over": 11.06,
-      "sinceHigh": 5,
-      "ret5": -7.99,
+      "k": 24,
+      "left": -4,
+      "over": 13.42,
+      "sinceHigh": 6,
+      "ret5": -5.04,
       "rank": 1,
-      "close": 432.55,
-      "sinceR": 24
+      "close": 441.75,
+      "sinceR": 25
      }
     },
     {
@@ -1844,14 +1846,14 @@
      "now": {
       "label": "no",
       "why": "given back",
-      "k": 22,
-      "left": -2,
-      "over": -2.57,
-      "sinceHigh": 7,
-      "ret5": -3.72,
+      "k": 23,
+      "left": -3,
+      "over": -2.76,
+      "sinceHigh": 8,
+      "ret5": -4.25,
       "rank": null,
-      "close": 6528,
-      "sinceR": 23
+      "close": 6515,
+      "sinceR": 24
      }
     },
     {
@@ -1876,14 +1878,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 22,
-      "left": -2,
-      "over": 0.24,
-      "sinceHigh": 12,
-      "ret5": 1.49,
-      "rank": 234,
-      "close": 32020,
-      "sinceR": 23
+      "k": 23,
+      "left": -3,
+      "over": 0.18,
+      "sinceHigh": 13,
+      "ret5": 5.09,
+      "rank": 236,
+      "close": 32000,
+      "sinceR": 24
      }
     },
     {
@@ -1908,14 +1910,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 21,
-      "left": -1,
-      "over": 1.57,
-      "sinceHigh": 13,
-      "ret5": 2.13,
-      "rank": 114,
-      "close": 240.31,
-      "sinceR": 22
+      "k": 22,
+      "left": -2,
+      "over": 2.17,
+      "sinceHigh": 14,
+      "ret5": 3.07,
+      "rank": 122,
+      "close": 241.74,
+      "sinceR": 23
      }
     },
     {
@@ -1940,14 +1942,14 @@
      "now": {
       "label": "no",
       "why": "window over",
-      "k": 21,
-      "left": -1,
-      "over": 3.19,
-      "sinceHigh": 11,
-      "ret5": -2.59,
-      "rank": 120,
-      "close": 1413.1,
-      "sinceR": 22
+      "k": 22,
+      "left": -2,
+      "over": 3.7,
+      "sinceHigh": 12,
+      "ret5": -2.72,
+      "rank": 126,
+      "close": 1420.1,
+      "sinceR": 23
      }
     }
    ],
@@ -1990,12 +1992,12 @@
   "meanExcess": null
  },
  "standing": {
-  "asOf": "2026-12-17",
+  "asOf": "2026-12-18",
   "counts": {
    "asap": 0,
-   "buy": 5,
-   "maybe": 6,
-   "no": 49,
+   "buy": 6,
+   "maybe": 4,
+   "no": 50,
    "none": 0
   },
   "rule": {
