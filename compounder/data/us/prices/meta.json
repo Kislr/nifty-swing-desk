@@ -1,9 +1,9 @@
 {
-  "asOf": "2026-12-19",
+  "asOf": "2026-12-22",
   "source": "Yahoo Finance chart API (adjusted closes)",
   "index": "^RUT",
-  "symbols": 3116,
-  "missing": 36,
+  "symbols": 3117,
+  "missing": 35,
   "errors": 0,
   "years": [
     "2014",
@@ -20,7 +20,7 @@
     "2025",
     "2026"
   ],
-  "lastDate": "2026-12-18",
+  "lastDate": "2026-12-21",
   "missingList": [
     "NATH",
     "VAL",
@@ -45,7 +45,6 @@
     "INDV",
     "ACVA",
     "ATKR",
-    "INM",
     "ACA",
     "UTZ",
     "BEATW",
