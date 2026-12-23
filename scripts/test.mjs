@@ -909,6 +909,31 @@ globalThis.fetch = async url => { const u = new URL(String(url)); if (!/^www\\.n
   const rs = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'fetch.mjs'), '--resend'], { encoding: 'utf8', env });
   assert(rs.status === 0 && /telegram not configured/.test(rs.stdout) && !/NSE answered|fetched \d+ stocks/.test(rs.stdout + rs.stderr) && (await fs.stat(path.join(ROOT, 'data', 'latest.json')).catch(() => null) || {}).mtimeMs === before, 'fetch.mjs --resend: reads the digest on file, calls nothing at NSE and writes nothing'); }
 
+// The failure alert says what is on file (23 Dec 2026, owner's word; run #372 of 19 Dec failed at checkout seven hours after the day's work was
+// saved, and its alert could not say so). The step's own script, read off the workflow file and run in a shell with a stand-in for curl:
+// the site answers, the site cannot be reached, the site answers with something that is not the index, and the unsent-digest alert.
+{ const wf = await fs.readFile(path.join(ROOT, '.github', 'workflows', 'daily.yml'), 'utf8'); const step = wf.slice(wf.indexOf('- name: Telegram alert if this run failed'));
+  const head = step.slice(0, step.indexOf('        run: |\n')); const script = step.slice(step.indexOf('        run: |\n') + 15).split('\n').map(l => l.replace(/^ {10}/, '')).join('\n');
+  assert(/if: \(failure\(\) \|\| cancelled\(\)\) && steps\.fetch\.outcome != 'failure'/.test(head) && (script.match(/api\.telegram\.org/g) || []).length === 1 && /On file: \$ONFILE\./.test(script) && /\/data\/index\.json/.test(script)
+    && script.indexOf('telegram not configured') < script.indexOf('index.json') && (script.match(/\|\| true\)/g) || []).length === 3,
+    'daily.yml: the failure alert is sent on the condition it always was, once, and the look at the site sits between the secrets check and the message with nothing in it that can end the step');
+  if (process.platform !== 'win32') {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'alert-')); const out = path.join(dir, 'sent.txt'); const asked = path.join(dir, 'asked.txt');
+    await fs.writeFile(path.join(dir, 'curl'), `#!/bin/bash\nfor a in "$@"; do case "$a" in */data/index.json) printf '%s\\n' "$a" >> "$STUB_ASKED"; if [ "$STUB_INDEX" = "__fail__" ]; then echo "curl: (6) could not resolve host" >&2; exit 6; fi; printf '%s' "$STUB_INDEX"; exit 0;; esac; done\nprintf '%s\\n' "$@" > "$STUB_OUT"\n`, { mode: 0o755 });
+    const run = async (index, extra) => { await fs.rm(out, { force: true }); await fs.rm(asked, { force: true });
+      const r = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], { encoding: 'utf8', env: { PATH: dir + ':' + process.env.PATH, TELEGRAM_BOT_TOKEN: 'x', TELEGRAM_CHAT_ID: '1', GITHUB_REPOSITORY: 'Kislr/nifty-swing-desk', RUN_URL: 'https://example.test/run/372', WHAT: 'Daily NSE snapshot #372 (schedule)', DIGEST: '', SAVED: '', STUB_INDEX: index, STUB_OUT: out, STUB_ASKED: asked, ...extra } });
+      return { status: r.status, sent: await fs.readFile(out, 'utf8').catch(() => ''), asked: (await fs.readFile(asked, 'utf8').catch(() => '')).trim().split('\n').filter(Boolean) }; };
+    const onFile = await fs.readFile(path.join(ROOT, 'data', 'index.json'), 'utf8'); const idx = JSON.parse(onFile);
+    const a = await run(onFile), b = await run('__fail__'), c = await run('<!DOCTYPE html><html><title>Site not found</title></html>'), d = await run(JSON.stringify({ latest: '2026-12-18', latestSession: { close: '13:45' } })), u = await run(onFile, { DIGEST: 'unsent', SAVED: '2026-12-14' }), n = await run(onFile, { TELEGRAM_BOT_TOKEN: '' });
+    const body = x => x.sent.split('\n'); const common = x => x.status === 0 && /text=⚠ Nifty Swing Desk — Daily NSE snapshot #372 \(schedule\) failed at \d{4}-\d\d-\d\d \d\d:\d\d IST, outside the NSE fetch/.test(x.sent) && /if no digest has come by morning, use Run workflow\./.test(x.sent) && body(x).includes('Log: https://example.test/run/372') && /chat_id=1/.test(x.sent);
+    assert(common(a) && body(a).includes(`On file: the session of ${idx.latest}, ${idx.latestTime}.`) && a.asked.length === 1 && a.asked[0] === 'https://kislr.github.io/nifty-swing-desk/data/index.json',
+      `daily.yml, the failure alert: with the site answering it says "On file: the session of ${idx.latest}, ${idx.latestTime}." between the alert's own text and the log's address — one request, to the site`);
+    assert(common(b) && body(b).includes('On file: could not be read.') && b.asked.length === 1 && common(c) && body(c).includes('On file: could not be read.') && common(d) && body(d).includes('On file: the session of 2026-12-18.'),
+      'daily.yml, the failure alert: a site that cannot be reached or answers with another page is "could not be read", an index without a time gives the date alone, and the alert goes out all the same');
+    assert(u.status === 0 && /the snapshot of 2026-12-14 is saved and the site is current, but Telegram did not take the digest/.test(u.sent) && !/On file/.test(u.sent) && u.asked.length === 0 && n.status === 0 && n.sent === '' && n.asked.length === 0,
+      'daily.yml, the failure alert: the unsent-digest alert is as it was and asks the site nothing; without the two secrets nothing is asked and nothing is sent');
+    await fs.rm(dir, { recursive: true, force: true }); } }
+
 // 25. the twenty-one books' start days are frozen (A21, 15 Dec 2026): config.json → paper.starts, the line the job printed on 14 Dec
 { const cfg = JSON.parse(await fs.readFile(path.join(ROOT, 'config.json'), 'utf8')); const st = (cfg.paper || {}).starts || [];
   assert(st.length === cfg.paper.books && st.length === 21 && st[0] === cfg.paper.from && st.every((d, k) => /^\d{4}-\d\d-\d\d$/.test(d) && (k === 0 || d > st[k - 1]) && ![0, 6].includes(new Date(d + 'T00:00:00Z').getUTCDay())) && st[20] === '2026-12-14' && !st.includes('2026-11-24'),

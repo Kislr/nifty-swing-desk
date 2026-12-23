@@ -142,6 +142,11 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: node scripts/fetch.mjs --resend
       # Telegram alert when the run fails anywhere but in the fetch step — fetch.mjs sends its own alert, with NSE's answer and the last snapshot on file, so a refused fetch is one message, not two (21 Nov 2026). Uses the two secrets the daily digest uses; without them it does nothing.
+      # The line "On file: …" (23 Dec 2026, owner's word; run #372 of 19 Dec, a late slot that failed at checkout seven hours after the day's
+      # snapshot and digest had gone out): a run that fails before it reaches the repository cannot know whether the day's work is saved, so
+      # the alert asks the site for data/index.json — one request, a few seconds — and says which session is on file, or that it could not
+      # be read. It adds a line and takes none away: when an alert is sent, and to whom, is as before, and a refusal or a timeout here
+      # cannot stop the alert. The site is rebuilt after each commit and cached for ten minutes, so it can be that far behind the repository.
       - name: Telegram alert if this run failed
         if: (failure() || cancelled()) && steps.fetch.outcome != 'failure'
         env:
@@ -153,7 +158,16 @@ jobs:
           SAVED: ${{ steps.fetch.outputs.saved }}
         run: |
           if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then echo "telegram not configured"; exit 0; fi
+          ONFILE="could not be read"
+          if [ "$DIGEST" != "unsent" ]; then
+            SITE="https://$(printf '%s' "${GITHUB_REPOSITORY%%/*}" | tr '[:upper:]' '[:lower:]').github.io/${GITHUB_REPOSITORY#*/}"
+            IDX=$(curl -sS --retry 1 --retry-all-errors --retry-delay 3 --max-time 8 "$SITE/data/index.json" 2>/dev/null | tr -d '\n\r' || true)
+            D=$(printf '%s' "$IDX" | sed -n 's/.*"latest"[[:space:]]*:[[:space:]]*"\([0-9]\{4\}-[0-9][0-9]-[0-9][0-9]\)".*/\1/p' || true)
+            T=$(printf '%s' "$IDX" | sed -n 's/.*"latestTime"[[:space:]]*:[[:space:]]*"\([0-9][0-9]:[0-9][0-9]\)".*/\1/p' || true)
+            if [ -n "$D" ]; then ONFILE="the session of $D${T:+, $T}"; fi
+          fi
           TEXT="⚠ Nifty Swing Desk — $WHAT failed at $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M') IST, outside the NSE fetch (checkout, Node set-up or saving the snapshot). The later slots tonight try again on their own; if no digest has come by morning, use Run workflow.
+          On file: $ONFILE.
           Log: $RUN_URL"
           if [ "$DIGEST" = "unsent" ]; then TEXT="⚠ Nifty Swing Desk — the snapshot of ${SAVED:-today} is saved and the site is current, but Telegram did not take the digest ($WHAT, $(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M') IST). No later slot sends it. Read it on the site, or send it again with Run workflow → Force.
           Log: $RUN_URL"; fi
