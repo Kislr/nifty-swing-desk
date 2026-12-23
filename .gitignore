@@ -11,3 +11,5 @@ sharadar*.zip
 sharadar*.csv
 # The cross-check's per-company list names tickers beside Sharadar-derived figures: it stays with the Sharadar files.
 crosscheck.json
+# The same for the third hypothesis's backtest: each cohort's members and close-outs are written beside the store, never into reports/.
+backtest-detail.json

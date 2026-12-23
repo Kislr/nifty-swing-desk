@@ -13,6 +13,7 @@
     "backtest": "node scripts/backtest.mjs",
     "backtest:momentum": "node scripts/backtest-momentum.mjs",
     "backtest:compounder": "node scripts/compounder-backtest-us.mjs",
+    "backtest:compounder:h3": "node scripts/compounder-backtest-us.mjs --h3",
     "backtest:pead": "node scripts/backtest-pead.mjs",
     "backtest:pead-portfolio": "node scripts/backtest-pead-portfolio.mjs",
     "backtest:reversal": "node scripts/backtest-reversal.mjs",
