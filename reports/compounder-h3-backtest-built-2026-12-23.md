@@ -1,6 +1,6 @@
 # The third hypothesis's backtest — built and tried on made-up files, 23 Dec 2026
 
-**Session B of the 10 Dec order, twenty-fourth session. Nothing is bought, no Sharadar file has been read, and no result exists.** This file says what was built, what it was tried on, and the eight details of the arithmetic the hypothesis file leaves open — each the owner's to change before the real run, and not after. What is tested is `reports/compounder-hypothesis-3-2026-11-23.md`, final since 10 Dec; nothing in it is touched.
+**Session B of the 10 Dec order, twenty-fourth session. Nothing is bought, no Sharadar file has been read, and no result exists.** This file says what was built, what it was tried on, and the eight details of the arithmetic the hypothesis file leaves open — each was the owner's to change before the real run, and he has answered: all eight as written (23 Dec). What is tested is `reports/compounder-hypothesis-3-2026-11-23.md`, final since 10 Dec; nothing in it is touched.
 
 Research aid, not investment advice.
 
@@ -34,6 +34,8 @@ The figures that run printed are arithmetic on invented prices and are not writt
 **Checked by another route.** Six cohorts' twelve-month returns — benchmark, top decile, bottom decile and control, on both rows, 48 figures — were recomputed from the store's files by a separate script that shares no code with the test: each holding in closed form, and the benchmark's parked money by iterating its definition to a fixed point instead of stepping through the days. All 48 agree to fourteen decimal places.
 
 ## The eight readings — the owner's to change before the real run
+
+**Owner, 23 Dec 2026, the same session: all eight stand as written.** Series matched by name are used, and `name-matches.json` is read before the run. From here on nothing in this list is changed — not before the real run without a dated line here, and not after it at all.
 
 The hypothesis file fixes the claim, the benchmark, the bars, the rows and the convention. These are details it does not spell out. Each is taken the same way for the top decile and the benchmark, and each is printed again at the foot of every report the script writes.
 
