@@ -417,3 +417,110 @@ if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.
   assert(none.status === 2 && /filers\.json not found/.test(none.stderr) && !(await fsT.readdir(pathT.join(tmp, 'reports2')).catch(() => [])).length, 'cross-check: without the Sharadar store it says where the store comes from and writes nothing');
   await fsT.rm(tmp, { recursive: true, force: true }); }
 if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.log('all Sharadar loader tests passed, and the three steps before the backtest');
+
+// ---- the test of the third hypothesis on the Sharadar store (scripts/compounder-h3.mjs, 23 Dec 2026 — Session B) ----
+// Made-up numbers only. What is tested, and every bar, is reports/compounder-hypothesis-3-2026-11-23.md; nothing here is a result.
+{ const H = await import('./compounder-h3.mjs'); const fsH = await import('node:fs/promises'); const osH = await import('node:os'); const pathH = await import('node:path'); const { spawnSync } = await import('node:child_process'); const { fileURLToPath } = await import('node:url');
+  const near = (a, b, tol = 1e-9) => Math.abs(a - b) <= tol; const HERE = pathH.dirname(fileURLToPath(import.meta.url));
+  assert(H.COST === 0.0025 && H.DD_RATIO === 0.80 && H.EPISODE_FALL === 0.15 && H.EPISODE_SHARE === 0.75 && H.RETURN_SLACK === 0.010 && H.HOLD_DAYS === 365,
+    'hypothesis 3: the bars are the hypothesis file\'s — 25 basis points a side, 80% of the drawdown, falls of 15%, three episodes in four, one point of return');
+
+  // one holding: thirty weekdays, a price that rises a tenth of a point a day from 100
+  const D30 = []; { const d = new Date('2015-01-05T00:00:00Z'); while (D30.length < 30) { if (d.getUTCDay() % 6) D30.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); } }
+  const px = Array.from({ length: 30 }, (_, k) => 100 + k); const hp = (o) => H.holdingPath(Object.assign({ close: i => (i >= 0 && i < px.length ? px[i] : NaN), last: 29, s: 0, e: 25, dates: D30, dep: null }, o));
+  const ev = (k, kind, haircut) => ({ date: D30[k], kind, haircut, codes: [] });
+  const held = hp({ close: i => (i === 7 || i === 8 ? NaN : px[i]) });
+  assert(held.kc === -1 && held.a.length === 26 && near(held.a[25], 1.25) && near(held.a[8], 1.06) && held.kind === null, 'hypothesis 3: a holding with nothing against it is held to the exit; a missing close inside a live series carries the last one forward');
+  const acq = hp({ dep: { listed: 'nasdaq', events: [ev(5, 'acquired', 0)] } }), fail = hp({ dep: { listed: 'nyse', events: [ev(5, 'failed', 0.30)] } });
+  assert(acq.kc === 5 && acq.kind === 'acquired' && near(H.proceedsOf(acq, false), 1.05) && near(H.proceedsOf(acq, true), 1.05) && fail.kc === 5 && near(H.proceedsOf(fail, false), 1.05 * 0.70) && H.proceedsOf(fail, true) === 0,
+    'hypothesis 3: an acquired holding is closed at the last traded price on both rows; a failure at the last price less the haircut — and at nothing on the pessimistic row');
+  const otc = hp({ dep: { listed: 'nasdaq', events: [ev(5, 'otc', 0.55), ev(20, 'unknown', 0.55)] } });
+  assert(otc.kc === 4 && otc.kind === 'otc' && near(H.proceedsOf(otc, false), 1.04 * 0.45) && otc.a.length === 5, 'hypothesis 3: a move over the counter closes the holding at the last price before the move, less the haircut; the prices that go on after it are not used');
+  const stopN = hp({ last: 8, close: i => (i <= 8 ? px[i] : NaN), dep: { listed: 'nyse', events: [] } }), stop0 = hp({ last: 8, close: i => (i <= 8 ? px[i] : NaN) }), stopLate = hp({ last: 8, close: i => (i <= 8 ? px[i] : NaN), dep: { listed: 'nasdaq', events: [ev(28, 'forcause', 0.55)] } });
+  assert(stopN.kc === 8 && stopN.kind === 'unknown' && stopN.haircut === 0.30 && stopN.why === 'stopped, no event' && stop0.haircut === 0.55 && stopLate.kc === 8 && stopLate.kind === 'forcause' && stopLate.why === 'stopped before its event',
+    'hypothesis 3: a series that stops well before the exit with no event is closed at its last close as "reason not given", at the haircut of the exchange it was last listed on; with an event dated after the exit, by that event');
+  const shortGap = hp({ last: 20, close: i => (i <= 20 ? px[i] : NaN) }), before = hp({ dep: { listed: 'nyse', events: [ev(0, 'otc', 0.30)] } }), after = hp({ dep: { listed: 'nyse', events: [ev(28, 'acquired', 0)] } });
+  assert(shortGap.kc === -1 && near(shortGap.a[25], 1.20) && before.kc === -1 && after.kc === -1 && hp({ s: 3, close: () => NaN }) === null,
+    'hypothesis 3: a last close within ten sessions of the exit is the exit price; an event on or before the purchase day or after the exit closes nothing; no price, no holding');
+
+  // one cohort's portfolio: X is held, Y fails on day 1 at half its price with a 30% haircut, Z is acquired on day 1 at 1.2
+  const X = { a: Float64Array.from([1, 1.1, 1.21]), kc: -1, kind: null, haircut: 0 }, Y = { a: Float64Array.from([1, 0.5]), kc: 1, kind: 'failed', haircut: 0.30 }, Z = { a: Float64Array.from([1, 1.2]), kc: 1, kind: 'acquired', haircut: 0 };
+  const b0 = H.legPath([X, Y], 3, { cost: 0 }), bp = H.legPath([X, Y], 3, { cost: 0, pessimistic: true }), bc = H.legPath([X, Y], 3, { cost: 0.01 });
+  assert(near(b0.T[1], (1.1 + 0.35) / 2) && near(b0.T[2], (1.21 + 0.385) / 2) && near(b0.T[2] / b0.T[1], 1.1) && near(b0.A[2], 0.605) && near(b0.D[2], 0.1925) && b0.closed.failed === 1,
+    'hypothesis 3: what a closed holding of the benchmark leaves earns the benchmark\'s own return — which is the return of what it still holds');
+  assert(near(bp.T[1], 0.55) && near(bp.T[2], 0.605) && near(bc.D[1], 0.35 * 0.99 / 2) && near(H.legValue(bc, 2, 0.01), 0.99 * bc.T[2]) && near(H.legValue(bc, 2, 0.01, true), 0.99 * (0.99 * bc.A[2] + bc.D[2])),
+    'hypothesis 3: the pessimistic row leaves nothing of a failure; a closed holding pays the cost of selling once, when it is closed, and the rest of the leg when it is sold');
+  const top = H.legPath([Y, Z], 3, { bench: b0.T, cost: 0 }), early = H.legPath([{ a: Float64Array.from([1]), kc: 0, kind: 'unknown', haircut: 0.55 }, X], 3, { cost: 0 });
+  assert(near(top.T[1], (0.35 + 1.2) / 2) && near(top.T[2], (0.35 + 1.2) * 1.1 / 2) && top.A[2] === 0 && top.closed.acquired === 1 && near(early.T[0], (1 + 0.45) / 2) && near(early.T[2] / early.T[0], 1.21) && H.legPath([], 3).n === 0,
+    'hypothesis 3: in any other portfolio the proceeds earn the same cohort\'s benchmark return; a holding closed on the day it is bought is settled at once');
+
+  // the rolling portfolio: one holding that gains 1% of its cost a day, bought on the first day; marks at the month ends
+  const DM = []; { const d = new Date('2015-01-02T00:00:00Z'); while (d <= new Date('2015-04-30T00:00:00Z')) { if (d.getUTCDay() % 6) DM.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); } }
+  const marks = H.monthMarks(DM, 0, DM.length - 1); const jan = DM.findIndex(d => d > '2015-01-31') - 1, feb = DM.findIndex(d => d > '2015-02-28') - 1;
+  const line = len => ({ a: Float64Array.from({ length: len }, (_, k) => 1 + 0.01 * k), kc: -1, kind: null, haircut: 0 }); const legA = H.legPath([line(DM.length)], DM.length, { cost: 0 });
+  const roll = H.rollingValues([{ s: 0, e: feb + 5, leg: legA }], marks, 0.0025), roll0 = H.rollingValues([{ s: 0, e: feb + 5, leg: legA }, { s: jan + 3, e: DM.length - 1, leg: H.legPath([line(DM.length - jan - 3)], DM.length - jan - 3, { cost: 0 }) }], marks, 0);
+  assert(marks[0] === 0 && marks[1] === jan && marks[2] === feb && marks[marks.length - 1] === DM.length - 1 && marks.length === 5, 'hypothesis 3: the marks are the first purchase, every month end and the last sale');
+  assert(near(roll.returns[0], (0.9975 * (1 + 0.01 * jan) - 1) / 4) && near(roll.returns[1], ((1 + 0.01 * feb) / (1 + 0.01 * jan) - 1) / 4) && near(roll.returns[2], (0.9975 * (1 + 0.01 * (feb + 5)) / (1 + 0.01 * feb) - 1) / 4) && roll.returns[3] === 0 && near(roll.values[4], roll.values[3]),
+    'hypothesis 3: a cohort is a quarter of the rolling portfolio — the cost of buying falls in its first month and of selling in its last, the days before the first month end count, and an empty quarter earns nothing');
+  assert(near(roll0.returns[1], ((1 + 0.01 * feb) / (1 + 0.01 * jan) - 1) / 4 + ((1 + 0.01 * (feb - jan - 3)) - 1) / 4), 'hypothesis 3: a second cohort bought inside a month adds its own quarter from the day it is bought');
+  const cs = H.curveStats([1, 1.1, 0.99, 1.2], ['2015-01-02', '2015-01-30', '2015-02-27', '2016-01-02']);
+  assert(near(cs.maxDrawdown, 0.1) && near(cs.total, 0.2) && near(cs.cagr, Math.pow(1.2, 365.25 / 365) - 1) && cs.months === 3 && cs.sharpe > 0, 'hypothesis 3: a curve\'s largest fall, total, annual return over the calendar years it spans, and Sharpe from the monthly returns');
+
+  // the three conditions
+  const eps = H.episodes([1, 1.1, 0.9, 0.95, 0.88, 1.2, 1.1, 1.25, 1.0, 1.05]);
+  assert(eps.length === 2 && eps[0].peak === 1 && eps[0].trough === 4 && near(eps[0].fall, 0.2) && eps[0].recovered && eps[1].peak === 7 && eps[1].trough === 8 && !eps[1].recovered && H.episodes([1, 0.85, 1]).length === 1 && H.episodes([1, 0.86, 1, 0.9, 1.3]).length === 0,
+    'hypothesis 3: an episode runs from a high to the lowest mark before the high is regained; a fall of 8% is none, a fall of exactly 15% is one, and a fall still open at the end counts');
+  const md = n => Array.from({ length: n }, (_, k) => `2015-${String(k + 1).padStart(2, '0')}-28`);
+  const benchC = [1, 1.1, 0.88, 1.2, 1.25, 1.0, 1.3], topC = [1, 1.05, 0.95, 1.1, 1.15, 1.0, 1.31]; const cd = H.conditions(topC, benchC, md(7));
+  assert(near(cd.c1.bench, 0.2) && near(cd.c1.top, 1 - 1.0 / 1.15) && cd.c1.pass && cd.c2.episodes.length === 2 && cd.c2.need === 2 && cd.c2.won === 2 && cd.c2.pass && cd.c2.episodes[0].from === '2015-02-28' && cd.c2.episodes[0].to === '2015-03-28' && cd.c3.sharpeTop > cd.c3.sharpeBench && cd.c3.pass && cd.pass,
+    'hypothesis 3: a top decile that falls less in every episode, by 65% of the benchmark\'s largest fall, with a better Sharpe and no less return, passes all three');
+  const lag = H.conditions([1, 1.02, 1.0, 1.04, 1.05, 1.03, 1.08], benchC, md(7)), edge = H.conditions([1, 0.8, 1], [1, 0.75, 1], md(3)), calm = H.conditions([1, 1.01, 1.02], [1, 1.02, 1.0], md(3));
+  assert(lag.c1.pass && lag.c2.pass && lag.c3.sharpeTop > lag.c3.sharpeBench && lag.c3.gap < -0.01 && !lag.c3.pass && !lag.pass, 'hypothesis 3: smaller falls bought with a return more than a point below the benchmark\'s are "holds less risk" — condition 3 fails, and so does the test');
+  assert(near(edge.c1.ratio, 0.8) && edge.c1.pass && H.conditions([1, 0.79, 1], [1, 0.75, 1], md(3)).c1.pass === false && calm.c2.episodes.length === 0 && calm.c2.pass === null && calm.pass === false,
+    'hypothesis 3: a drawdown of exactly 80% of the benchmark\'s passes and 84% does not; a window with no fall of 15% leaves condition 2 not testable, and that is not a pass');
+  { const five = [1, 0.8, 1.01, 0.8, 1.02, 0.8, 1.03, 0.8, 1.04, 0.8, 1.05]; const t4 = [1, 0.9, 1.01, 0.9, 1.02, 0.9, 1.03, 0.9, 1.04, 0.7, 1.05], t3 = [1, 0.9, 1.01, 0.9, 1.02, 0.9, 1.03, 0.7, 1.04, 0.7, 1.05]; const dd = md(11);
+    assert(H.conditions(t4, five, dd).c2.need === 4 && H.conditions(t4, five, dd).c2.pass === true && H.conditions(t3, five, dd).c2.won === 3 && H.conditions(t3, five, dd).c2.pass === false, 'hypothesis 3: three of every four, rounded up — four of five episodes pass, three of five do not'); }
+
+  // end to end, on a made-up store in the loader's shape: 12 store companies and 4 that have left, 2014-06 → 2018-12
+  const tmp = await fsH.mkdtemp(pathH.join(osH.tmpdir(), 'compounder-h3-')); const st = pathH.join(tmp, 'store'); await fsH.mkdir(pathH.join(tmp, 'facts'), { recursive: true }); await fsH.mkdir(pathH.join(st, 'prices'), { recursive: true });
+  const cos = [], companies = [], departed = [], filers = {}, deps = {}; const END = '2018-12-31';
+  const good = (g, y1) => { const o = []; for (let y = 2008, i = 0; y <= y1; y++, i++) o.push(yr(`${y}-12-31`, `${y + 1}-02-15`, { rev: 1000 * Math.pow(g, i), cogs: 500 * Math.pow(g, i), ebit: 200 * Math.pow(g, i), ni: 150 * Math.pow(g, i), ocf: 180 * Math.pow(g, i), sharesOut: 20e6 })); return mk(o); };
+  const weak = (k, y1) => { const o = []; for (let y = 2008, i = 0; y <= y1; y++, i++) o.push(yr(`${y}-12-31`, `${y + 1}-02-15`, { rev: 1000, cogs: 500 + 20 * i, ebit: 100 - k, ni: 60, ocf: 70, debtLT: 900 + 10 * k, cash: 50, sharesOut: 20e6 })); return mk(o); };
+  const add = (cik, ticker, fa, o = {}) => { cos.push(Object.assign({}, fa, { cik, ticker: o.gone ? null : ticker, name: 'Company ' + cik }, o.gone ? { departed: true } : {})); (o.gone ? departed : companies).push(Object.assign({ cik, ticker: o.gone ? null : ticker, name: 'Company ' + cik, sic: o.sic || 3570, domestic: true, financial: false }, o.gone ? { departed: true } : {}));
+    filers[cik] = [{ ticker, how: o.how || 'cik', first: '2014-06-02', last: o.last || END, category: 'Domestic Common Stock' }]; deps[ticker] = { ended: !!o.last, last: o.last || END, listed: o.listed || 'nyse', events: o.events || [] }; };
+  for (let k = 0; k < 6; k++) add(100 + k, 'ZG' + k, good(1.12 + 0.01 * k, 2017), { sic: 7372 }); for (let k = 0; k < 6; k++) add(200 + k, 'ZB' + k, weak(k, 2017), { sic: 1311 });
+  add(300, 'ZBIG', good(1.15, 2017));   // $12,000M on the unadjusted close — outside the band, though its adjusted close would put it inside
+  add(400, 'ZDA', good(1.16, 2015), { gone: true, last: '2016-08-15', listed: 'nasdaq', events: [{ date: '2016-08-15', kind: 'acquired', codes: ['acquisitionby'], listed: 'nasdaq', haircut: 0 }] });
+  add(401, 'ZDF', weak(7, 2014), { gone: true, last: '2016-03-10', listed: 'nasdaq', events: [{ date: '2016-03-10', kind: 'failed', codes: ['bankruptcyliquidation'], listed: 'nasdaq', haircut: 0.55 }] });
+  add(402, 'ZDO', weak(8, 2016), { gone: true, last: '2017-12-29', listed: 'nasdaq', events: [{ date: '2017-03-01', kind: 'otc', codes: ['exchangeto'], listed: 'nasdaq', haircut: 0.55 }, { date: '2017-12-29', kind: 'unknown', codes: [], listed: 'nasdaq', haircut: 0.55 }] });
+  add(403, 'ZDN', weak(9, 2014), { gone: true, how: 'name', last: '2015-11-20', listed: 'nyse', events: [{ date: '2015-11-20', kind: 'unknown', codes: [], listed: 'nyse', haircut: 0.30 }] });
+  await fsH.writeFile(pathH.join(tmp, 'universe.json'), JSON.stringify({ asOf: '2018-12-31', screenable: companies.length, companies, departedCount: departed.length, departed }));
+  await fsH.writeFile(pathH.join(tmp, 'facts', '00.json'), JSON.stringify(Object.fromEntries(cos.map(c => [c.cik, c]))));
+  { const files = {}; const d = new Date('2014-06-02T00:00:00Z'); let n = 0, idx = 1200; const p = {}; for (const c of [...companies, ...departed]) p[c.cik] = 100;
+    while (d <= new Date(END + 'T00:00:00Z')) { if (d.getUTCDay() % 6) { const ds = d.toISOString().slice(0, 10); const y = ds.slice(0, 4); const f = files[y] || (files[y] = { year: +y, source: 'made-up', dates: [], symbols: {}, index: { name: '^RUT', o: [], h: [], l: [], c: [] }, splits: {} });
+        const m = ds < '2015-08-01' ? 0.0005 : ds < '2016-02-01' ? -0.0025 : 0.0008; f.dates.push(ds); idx *= 1 + m; for (const a of ['o', 'h', 'l', 'c']) f.index[a].push(+idx.toFixed(2)); const k = f.dates.length - 1;
+        for (const cik of Object.keys(filers)) { const e = filers[cik][0]; if (ds > e.last) continue; const isGood = +cik < 200 || +cik === 300 || +cik === 400; p[cik] *= (isGood ? 1 + 0.4 * m + 0.0003 : 1 + 1.3 * m) * (1 + 0.002 * Math.sin(n * (1 + cik % 5))); const c = +p[cik].toFixed(4);
+          const S = f.symbols[e.ticker] || (f.symbols[e.ticker] = { o: [], h: [], l: [], c: [], v: [], t: [], u: [] }); for (const a of ['o', 'h', 'l', 'c', 'v', 't', 'u']) while (S[a].length < k) S[a].push(null); S.o.push(c); S.h.push(c); S.l.push(c); S.c.push(c); S.v.push(5e4); S.t.push(5); S.u.push(+cik === 300 ? 600 : c); }
+        n++; } d.setUTCDate(d.getUTCDate() + 1); }
+    for (const f of Object.values(files)) { const N = f.dates.length; for (const S of Object.values(f.symbols)) for (const a of ['o', 'h', 'l', 'c', 'v', 't', 'u']) while (S[a].length < N) S[a].push(null); await fsH.writeFile(pathH.join(st, 'prices', f.year + '.json'), JSON.stringify(f)); } }
+  await fsH.writeFile(pathH.join(st, 'filers.json'), JSON.stringify(filers)); await fsH.writeFile(pathH.join(st, 'departures.json'), JSON.stringify({ asOf: '2018-12-31', fileEnd: END, toleranceDays: 7, haircut: { nyse: 0.30, nasdaq: 0.55, other: 0.55 }, series: deps }));
+  const bt = spawnSync(process.execPath, [pathH.join(HERE, 'compounder-backtest-us.mjs'), '--h3', '--data', tmp, '--store', st, '--out', pathH.join(tmp, 'out'), '--deciles', '2'], { encoding: 'utf8' });
+  const outs = await fsH.readdir(pathH.join(tmp, 'out')).catch(() => []); const mdName = outs.find(f => f.endsWith('.md')); const text = mdName ? await fsH.readFile(pathH.join(tmp, 'out', mdName), 'utf8') : ''; const jsonText = mdName ? await fsH.readFile(pathH.join(tmp, 'out', mdName.replace(/\.md$/, '.json')), 'utf8') : '{}';
+  assert(bt.status === 0 && /-made-up\.md$/.test(mdName || '') && /MADE-UP FILES, NOT A RESULT/.test(text) && /## Verdict: /.test(text) && !/\bZ(G|B)\d\b|\bZD[AFON]\b|\bZBIG\b/.test(text + jsonText),
+    'hypothesis 3: end to end through compounder-backtest-us.mjs --h3 on a made-up store — the report says it is made-up, in its name and at its head, and neither it nor its .json names a ticker' + (bt.status ? '\n' + bt.stderr.split('\n').slice(-6).join('\n') : ''));
+  if (bt.status === 0) { const R = JSON.parse(jsonText); const c = R.row1.cohorts; const by = d => c.find(x => x.date.startsWith(d)); const detail = JSON.parse(await fsH.readFile(pathH.join(st, 'backtest-detail.json'), 'utf8'));
+    assert(c.length === 12 && c[0].date === '2015-01-01' && c[11].date === '2017-10-02' && c[0].n.bench === 16 && c[0].counts.departedRanked === 4 && c[0].n.top === 8 && c[0].counts.byName === 1 && R.survivors.main.cohorts[0].n.bench === 12,
+      'hypothesis 3: twelve quarterly cohorts; the benchmark is the twelve store companies in the band and the four that have left (one priced through a name-matched series); the company whose unadjusted close puts it at $12,000M is outside the band; survivors only is the twelve');
+    assert(c[0].closed.bench.unknown === 1 && by('2015-04').closed.bench.failed === 1 && by('2016-04').closed.bench.acquired === 1 && by('2016-04').closed.bench.otc === 1 && by('2016-04').n.bench === 14 && by('2017-04').counts.offExchange === 1 && by('2017-04').n.bench === 12 && R.closed.bench.acquired === 4 && R.closed.top.acquired === 4 && !R.closed.top.failed,
+      'hypothesis 3: each departed share closes the holdings bought before it left — reason not given, failed, acquired, moved over the counter — and is not bought once it has gone or has left its exchange');
+    const s1 = R.row1.stats, s2 = R.row2.stats; const t = R.row1.tests.top;
+    assert(s2.bench.total < s1.bench.total - 0.005 && near(s2.top.total, s1.top.total, 0.02) && R.row1.markDates[0] === '2015-01-01' && R.row1.markDates[R.row1.markDates.length - 1] === '2018-10-02' && R.row1.months === 46 && R.row1.monthsFullyInvested === 28,
+      'hypothesis 3: the pessimistic row costs the benchmark, which holds the failures, and barely touches a top decile that holds none; the marks run from the first purchase to the last sale, with four cohorts held in 28 of the 46 months');
+    assert(t.c2.episodes.length >= 1 && t.c2.episodes[0].from >= '2015-07' && t.c2.episodes[0].to <= '2016-03' && t.c1.pass && t.c2.pass && t.c3.pass && R.row2.tests.top.pass && R.robustness.length === 10 && R.robust === true && R.verdict === 'PASS' && /Verdict: PASS/.test(text),
+      'hypothesis 3: on a store built so that the profitable half falls less and earns more, all three conditions pass on both rows and no ±20% shift turns it — the verdict line says so');
+    assert(detail.cohorts.length === 12 && detail.cohorts[0].top.includes('ZDA') && detail.cohorts[0].band === 16 && detail.cohorts[0].closed.length === 1 && detail.cohorts[0].closed[0].series === 'ZDN' && detail.cohorts[0].closed[0].on === '2015-11-20' && detail.cohorts[0].closed[0].kind === 'unknown',
+      'hypothesis 3: the members of each cohort and how every departed holding was closed are written beside the store, not into the report'); }
+  const none = spawnSync(process.execPath, [pathH.join(HERE, 'compounder-backtest-us.mjs'), '--h3', '--data', tmp, '--store', pathH.join(tmp, 'nowhere'), '--out', pathH.join(tmp, 'out2')], { encoding: 'utf8' });
+  assert(none.status === 2 && /compounder-sharadar-us\.mjs/.test(none.stderr) && !(await fsH.readdir(pathH.join(tmp, 'out2')).catch(() => [])).length, 'hypothesis 3: without the loader\'s store it says where the store comes from and writes nothing');
+  if (process.env.KEEP) console.log('kept', tmp); else await fsH.rm(tmp, { recursive: true, force: true }); }
+if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.log('all tests of the third hypothesis passed — on made-up numbers; the result is a home run');

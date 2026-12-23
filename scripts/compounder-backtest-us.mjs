@@ -6,6 +6,7 @@
  *   node scripts/compounder-backtest-us.mjs --no-robustness       # skip the ±20% threshold re-runs (3× faster)
  *   node scripts/compounder-backtest-us.mjs --deciles 5            # quintiles instead of deciles
  *   node scripts/compounder-backtest-us.mjs --band all             # rank every priced filer, not only the $300M–$10B band
+ *   node scripts/compounder-backtest-us.mjs --h3                   # the third hypothesis, on the survivor-complete store: scripts/compounder-h3.mjs
  *
  * What it does, as specified in compounder/screen.json "backtest" and the 29 Oct 2026 decisions in SCREEN.md / README:
  *   - Cohorts on the first trading day of Jan / Apr / Jul / Oct. On each date the screen runs point-in-time (only 10-Ks filed by
@@ -29,6 +30,11 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+
+// --h3 (23 Dec 2026): the test of the third hypothesis — reports/compounder-hypothesis-3-2026-11-23.md — on the store the Sharadar loader
+// writes. It is another test on another store, so it lives in scripts/compounder-h3.mjs; everything below this line is the test of 5 Nov,
+// kept as it ran, so that the two reports of that day reproduce.
+if (process.argv.includes('--h3')) { const { main } = await import('./compounder-h3.mjs'); await main(process.argv.slice(2).filter(a => a !== '--h3')); process.exit(0); }
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
