@@ -189,19 +189,20 @@ const USED = new Set([...Object.keys(CLOSING), 'exchangefrom', 'exchangeto', 'na
 /** The actions file, streamed: for the tickers in `want`, the rows the loader uses by ticker in date order, and every name the ticker
  *  has carried (the `name` of any of its rows, and the names of its name changes). All rows are counted by code. */
 export async function readActions(file, want) {
-  const by = new Map(), names = new Map(), codes = {}; let rows = 0, col = null;
+  const by = new Map(), names = new Map(), ratio = new Map(), codes = {}; let rows = 0, col = null;
   const need = ['date', 'action', 'ticker', 'value', 'contraticker', 'contraname'];
   const head = await eachRow(file, (f, h) => {
     if (!col) { const missing = need.filter(k => !h.includes(k)); if (missing.length) throw new Error(`this does not look like Sharadar's actions table: no column ${missing.join(', ')} (columns found: ${h.join(', ')})`); col = Object.fromEntries([...need, 'name'].map(k => [k, h.indexOf(k)])); }
     rows++; const action = (f[col.action] || '').trim().toLowerCase(); codes[action] = (codes[action] || 0) + 1; const t = (f[col.ticker] || '').trim(); if (want && !want.has(t)) return;
     const name = col.name >= 0 ? f[col.name] || '' : ''; const contraname = (f[col.contraname] || '').trim();
     if (!names.has(t)) names.set(t, new Set()); if (name) names.get(t).add(name); if ((action === 'namechangefrom' || action === 'namechangeto') && contraname) names.get(t).add(contraname);
+    if (action === 'adrratiosplit') { if (!ratio.has(t)) ratio.set(t, []); ratio.get(t).push((f[col.date] || '').slice(0, 10)); }   // not a closing event: kept apart, for the depositary list's check
     if (!USED.has(action)) return;
     if (!by.has(t)) by.set(t, []); by.get(t).push({ date: (f[col.date] || '').slice(0, 10), action, value: num(f[col.value]), contraticker: (f[col.contraticker] || '').trim(), contraname });
   });
   if (!head) throw new Error('the actions file is empty'); if (!col) { const missing = need.filter(k => !head.includes(k)); if (missing.length) throw new Error(`this does not look like Sharadar's actions table: no column ${missing.join(', ')} (columns found: ${head.join(', ')})`); }
   for (const list of by.values()) list.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  return { by, names, codes, rows, unknownCodes: Object.keys(codes).filter(c => !CODES.includes(c)) };
+  return { by, names, ratio, codes, rows, unknownCodes: Object.keys(codes).filter(c => !CODES.includes(c)) };
 }
 /** The filer → series map. By CIK first; then, for a departed filer Sharadar does not know by CIK, by its EDGAR name in exactly one
  *  series' name history (tickers.name, the names on its action rows, namechangefrom / namechangeto) while it was filing. */
@@ -318,7 +319,7 @@ export async function plan({ tickersFile, actionsFile, universe, survivors, list
   const A = await readActions(actionsFile, new Set([...sel.candidates.map(s => s.ticker), ...sel.series.keys()]));
   const F = mapFilers({ series: sel.series, candidates: sel.candidates, names: A.names, filers, filings: survivors.filings, dates, ties: LT.ties, depositary: LT.depositary });
   // a foreign series kept whose depositary ratio changed inside the window: to be read against the list, never left out by this alone
-  const ratioChanged = [...sel.series.values()].filter(s => isForeign(s.category) && (A.by.get(s.ticker) || []).some(a => a.action === 'adrratiosplit' && a.date >= from)).map(s => s.ticker);
+  const ratioChanged = [...sel.series.values()].filter(s => isForeign(s.category) && (A.ratio.get(s.ticker) || []).some(d => d >= from)).map(s => s.ticker);
   const fileEnd = tickerRows.reduce((m, r) => (isPriceTable(r.table) && (r.lastpricedate || '') > m ? r.lastpricedate.slice(0, 10) : m), '');
   const departures = {}; const count = { ended: 0, byKind: {}, byListed: {}, noCode: 0, movedOtcThenPriced: 0, withTerms: 0, acquired: 0 };
   for (const s of sel.series.values()) { const d = closingEvents(s, A.by.get(s.ticker), { fileEnd }); departures[s.ticker] = d; if (!d.ended) continue; count.ended++;
