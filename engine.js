@@ -565,9 +565,14 @@
    *  Left alone: a day followed by a session the history lacks (sessionGap's test — over 40% of at least 50 names more than 0.5% off);
    *  a name whose bar is more than `maxGap` (5%) from NSE's figure, which is no rounding of a close (returned in `far`, never written);
    *  a name with no bar that day. Open, high, low and volume are not touched. Running it again changes nothing.
-   *  → { fixes: [{date, sym, from, to}], days: {date: fixes}, gapDays: [dates], far: [{date, sym, bar, prev}] } */
+   *  Confirmed closes (26 Dec 2026, owner): `opts.confirmed` = [{date, sym, close}] — closes read by a person on NSE's own archive
+   *  (config.json → closes.confirmed). A bar more than `maxGap` from NSE's figure is set after all when the list names that day and
+   *  stock and its figure is the row's previous close to the paisa; its fix carries `confirmed: true`. A listed figure that is not the
+   *  row's previous close sets nothing, and the bar stays in `far`.
+   *  → { fixes: [{date, sym, from, to, confirmed?}], days: {date: fixes}, gapDays: [dates], far: [{date, sym, bar, prev}] } */
   function officialCloses(files, snaps, opts) {
     const maxGap = (opts && opts.maxGap) || 0.05; const out = { fixes: [], days: {}, gapDays: [], far: [] }; const fileOf = {}; const all = [];
+    const conf = {}; for (const x of (opts && opts.confirmed) || []) if (x && x.date && x.sym && +x.close > 0) conf[x.date + '|' + x.sym] = +x.close;
     const seen = new Set(); const add = d => { if (d && !seen.has(d)) { seen.add(d); all.push(d); } };
     for (const f of files || []) for (const d of (f && f.dates) || []) { add(d); fileOf[d] = f; }
     for (const s of snaps || []) add(s && s.date);   // today's snapshot is a session too, though its bar is not in a file yet
@@ -575,7 +580,7 @@
     for (const snap of (snaps || []).slice().sort((a, b) => a.date.localeCompare(b.date))) {
       const i = pos[snap.date]; if (i == null || i < 1 || !snap.rows) continue; const day = all[i - 1]; const f = fileOf[day]; if (!f) continue; const k = f.dates.indexOf(day); const todo = []; let n = 0, off = 0;
       for (const [s, a] of Object.entries(snap.rows)) { const prev = rowObj(s, a).prev; const B = f.symbols && f.symbols[s]; const c = B && B.c ? B.c[k] : null; if (!(prev > 0) || !(c > 0)) continue;
-        const d = Math.abs(c / prev - 1); n++; if (d > 0.005) off++; if (c === prev) continue; if (d > maxGap) out.far.push({ date: day, sym: s, bar: c, prev }); else todo.push({ date: day, sym: s, from: c, to: prev }); }
+        const d = Math.abs(c / prev - 1); n++; if (d > 0.005) off++; if (c === prev) continue; if (d > maxGap && conf[day + '|' + s] !== prev) out.far.push({ date: day, sym: s, bar: c, prev }); else todo.push(d > maxGap ? { date: day, sym: s, from: c, to: prev, confirmed: true } : { date: day, sym: s, from: c, to: prev }); }
       if (n >= 50 && off / n > 0.4) { out.gapDays.push(day); out.far = out.far.filter(x => x.date !== day); continue; }
       for (const x of todo) { f.symbols[x.sym].c[k] = x.to; out.fixes.push(x); } if (todo.length) out.days[day] = todo.length; }
     return out;

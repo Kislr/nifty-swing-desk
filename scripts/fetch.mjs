@@ -228,10 +228,12 @@ try {
   // next row, as its previous close. So each run sets the earlier day's close from the rows on file: yesterday's from today's, and on its first
   // run every earlier day's from the snapshots kept since 16 Oct. No call to NSE. Today's bar is the last price until tomorrow's run; if
   // yesterday's digest said something of the books that the official close does not bear out, today's says so (the flips, below).
-  const closeFix = E.officialCloses(histFiles, snaps); const yesterday = pre.dates[iL - 1] || null;
+  const CONFIRMED = (config.closes && Array.isArray(config.closes.confirmed)) ? config.closes.confirmed : [];   // closes read on NSE's archive by a person (26 Dec 2026): [{date, sym, close, read, source}]
+  const closeFix = E.officialCloses(histFiles, snaps, { confirmed: CONFIRMED }); const yesterday = pre.dates[iL - 1] || null;
   if (closeFix.fixes.length) { const big = closeFix.fixes.reduce((m, x) => (Math.abs(x.from / x.to - 1) > Math.abs(m.from / m.to - 1) ? x : m)); const ds = Object.keys(closeFix.days).sort();
     console.log(`official closes: ${closeFix.fixes.length} bar(s) on ${ds.length} day(s) (${ds[0]}${ds.length > 1 ? ' → ' + ds[ds.length - 1] : ''}) set from the next row's previous close — ${closeFix.days[yesterday] || 0} of them yesterday's (${yesterday}); largest ${big.sym} ${big.date} ${big.from} → ${big.to}`); }
   else console.log('official closes: nothing to set');
+  for (const x of closeFix.fixes.filter(x => x.confirmed)) console.log(`official closes: ${x.sym} ${x.date} ${x.from} → ${x.to} — more than 5% apart, set because the figure was read on NSE's archive (config.json → closes.confirmed)`);
   for (const d of closeFix.gapDays) console.warn(`official closes: ${d} left as saved — the session after it is not in the history, so the next row's previous close is another day's`);
   for (const x of closeFix.far) console.warn(`official closes: ${x.sym} ${x.date} left as saved — the bar (${x.bar}) is ${((x.bar / x.prev - 1) * 100).toFixed(1)}% from NSE's previous close (${x.prev}); check it from home`);
   const result = E.analyzeLatest(histFiles, snaps, config.risk, custom, adjustments);
