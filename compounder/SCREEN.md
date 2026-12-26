@@ -1,6 +1,8 @@
 # Compounder screen — the definition, before any data
 
-> **Status: shelved, 5 Nov 2026.** Both backtest attempts the rule below allows failed on the comparison that counts (top decile over bottom decile in 57% and 50% of 44 cohorts, against a 70% bar). The write-up is `reports/compounder-shelved-2026-11-05.md`: what was tested, why it failed, what would reopen it. The store and the weekly report keep running; the output is a research list, not a signal.
+> **Status: closed for good, 26 Dec 2026.** The third hypothesis — the only reopening the shelving allowed — was tested on a survivor-complete store and failed (the section near the end of this file; `reports/compounder-backtest-us-h3-2026-12-26.md`). By the decision rule written on 23 Nov there is no fourth hypothesis on this store. What follows is the record.
+>
+> **Shelved, 5 Nov 2026.** Both backtest attempts the rule below allows failed on the comparison that counts (top decile over bottom decile in 57% and 50% of 44 cohorts, against a 70% bar). The write-up is `reports/compounder-shelved-2026-11-05.md`: what was tested, why it failed, what would reopen it. The store and the weekly report keep running; the output is a research list, not a signal.
 
 This file and `screen.json` are step 1 of the compounder project: write the screen down before touching data, so the backtest tests a hypothesis rather than fits one. Every threshold in `screen.json` is an opinion. The backtest (step 6) is what turns it into a finding or throws it out, and the pass criteria for that backtest are written in `screen.json` now, so the result cannot move the goalposts later.
 
@@ -79,6 +81,32 @@ The first backtest failed on the comparison that counts (top decile over bottom 
 **What a result will and will not mean.** The store holds today's survivors, and survivorship inflates the bottom decile more than the top (junk that is still listed is junk that recovered), so this test is biased *against* top-beats-bottom. A pass on this store is therefore strong evidence. A fail is ambiguous — the rule still shelves the screen on a second fail, and it should, but the write-up must say the test was tilted, and the EDGAR full-index survivor count (open decision 4) is what would settle it.
 
 **Result, 5 Nov 2026 — FAIL, and the screen is shelved** (`reports/compounder-backtest-us-v0.3-2026-11-05.md`). Top decile beat bottom decile in 50% of 44 cohorts, below v0.2's 57%; mean excess +4.9%, median +7.2%; best ±20% shift 57%. The quality list grew to 35 names a cohort and all of it sits in the top decile, as the construction intends. What v0.3 did change is the shape, not the separation: the top decile's returns vary half as much across cohorts as the bottom decile's (21% against 38%), its rolling drawdown is 23% against the index's 34%, and it wins the down and flat years (2018, 2021, 2022) and loses every cohort of 2020. A defensive factor on a test built for a return spread, on a store tilted against it. The reasons and the conditions for reopening are in `reports/compounder-shelved-2026-11-05.md`.
+
+## The third hypothesis — tested 26 Dec 2026: FAIL, and the screen is closed for good
+
+The claim, the benchmark, the three conditions, the rows and the decision rule are `reports/compounder-hypothesis-3-2026-11-23.md`, final before any price of a departed company was loaded. The run is `reports/compounder-backtest-us-h3-2026-12-26.md` (and `.json`): screen v0.3, 44 quarterly cohorts from 2 Jan 2015 to 1 Oct 2025, each held twelve months, 1,146 companies a cohort on average in the $300M–$10,000M band and 115 in the top decile, 25 basis points a side, on Sharadar's survivor-complete prices. What had a price was settled before the run and is recorded in `reports/compounder-listing-ties-2026-12-26.md`; nothing was changed after it.
+
+| condition | row 1 — the convention as written | row 2 — every delisting that is not an acquisition a total loss |
+|---|---|---|
+| 1. The top decile's largest fall is no more than 80% of the benchmark's | 27.99% against 34.98%: ratio **0.8001 — no** | 27.99% against 35.01%: ratio 0.7995 — yes |
+| 2. It falls less in three of every four falls of the benchmark of 15% or more | 4 of 4 | 4 of 4 |
+| 3. Sharpe above the benchmark's, return no more than a point a year below | 0.60 against 0.54; +9.9% a year against +9.3% | 0.60 against 0.54; +9.9% against +9.3% |
+| all three | **no** | yes |
+
+**Why it is a fail and not a near miss.** Row 1 misses the first bar by one part in ten thousand, and a pass needs both rows. But the third row was written for exactly this: of the ten ±20% shifts of a threshold, four do not pass on row 1 and two do not pass on either row (cash conversion tightened: ratio 0.803; debt loosened: 0.822, and three episodes of four). The drawdown ratio lies between 0.79 and 0.82 whichever way a threshold is nudged. The screen sits on the bar; it does not clear it.
+
+**What it measured, which is not nothing.** The top decile fell less than the benchmark in all four falls (−8.8% against −15.6%; −27.4% against −35.0%; −18.2% against −24.7%; −19.8% against −20.1%), returned 0.6 of a point a year more, and had the higher Sharpe on both rows. The hypothesis file's own words apply: a result that misses a bar but moves the right way is a measurement, not a pass.
+
+**Beside the rows.**
+- *Without the prices the two sources dispute* (24 companies; 140 of the benchmark's 50,406 company-cohorts and 12 of the top decile's 5,062): row 1 0.8002, row 2 0.7996. The verdict does not lean on them.
+- *The control* — the top decile on gross profit over assets alone — is worse than the benchmark on every count (ratio 1.16, two falls of four, Sharpe 0.39, 2.9 points a year behind). Whatever the screen has, it is not profitability by itself.
+- *One episode*: the largest single advantage is 36% of all the advantage there is; the last fall (2024–25) was won by 0.2 of a point.
+- *Survivors only* fails too (0.804) and earns about 1.1 points a year more on both sides: the departed companies cost the top decile and the benchmark alike. 28.9% of the benchmark's company-cohorts are filers that have since left.
+- *Who left* (`reports/compounder-h3-attrition-2026-12-26.md`): 5.5% of the benchmark's holdings left inside their year against 2.7% of the top decile's; 94% of those were acquisitions, at +27.7% on average; the 147 that failed or moved over the counter lost 78–89%. Three of the top decile's 5,062 holdings went bankrupt.
+
+**What the store could not price.** On a cohort date 9–15% of the active filers have no usable price (12% on average): about 200 a cohort because their share had already left its exchange, which the test leaves out by rule, and about 100 with no series or none on that day — over-the-counter and never-listed filers for the most part, read by name on 26 Dec and not by any field of a file. 40 filers are priced through a tie to the series filed under another SEC number (512 of the benchmark's company-cohorts) and 28 by a vetted name match (188).
+
+**By the decision rule:** the screen is closed for good. No fourth hypothesis on this store. The EDGAR and price stores keep running only while they cost nothing. The India compounder is not started on the strength of this one. The weekly report remains what it has been since 5 Nov: a research list, not a signal.
 
 ## Decisions still open
 
