@@ -16,7 +16,9 @@
  *                      dollar turnover in $ millions (close × volume, both split-adjusted, so the product is what traded); u is closeunadj,
  *                      the price a holder saw that day — market cap on a date is u × the cover-page shares filed by then. The index is the
  *                      Russell 2000 copied by date from the Yahoo store (it stays on Yahoo). The symbol is Sharadar's ticker.
- *   filers.json        SEC filer → its price series: {cik: [{ticker, how: 'cik' | 'name' | 'name-loose', first, last, category}]}. `how: name`
+ *   filers.json        SEC filer → its price series: {cik: [{ticker, how: 'cik' | 'tie' | 'name' | 'name-loose', first, last, category, until?}]}. `how: tie`
+ *                      is a filer priced through the series Sharadar files under another SEC number — the same listed company
+ *                      before it re-registered — as <data>/listing-ties.json lists it (26 Dec 2026). `how: name`
  *                      is a filer Sharadar does not know by CIK whose EDGAR name is in exactly one series' name history while it was
  *                      filing — the companies that reorganised under a new registrant number. Those are for reading before use:
  *                      name-matches.json lists them.
@@ -141,23 +143,36 @@ export function knownFilers({ universe, departed }) {
   for (const c of (universe && universe.companies) || []) { if (!(c.domestic && !c.financial)) continue; out.set(c.cik, { name: c.name || '', where: 'store' }); }
   return out;
 }
-/** Tickers rows → the price series kept, and a count of everything left out, by reason. */
-export function selectSeries(rows, { filers, from = '2013-01-01' }) {
-  const series = new Map(); const stat = { rows: rows.length, priceRows: 0, kept: 0, keptDelisted: 0, out: { notCommon: 0, secondaryClass: 0, noCik: 0, filerNotKnown: 0, endedBefore: 0, noPriceDates: 0 }, categories: {}, exchanges: {} };
+/** The categories kept (26 Dec 2026, owner): common stock, the one share class a company is known by — domestic, and the two categories
+ *  Sharadar files foreign-domiciled companies under, whose shares trade on a US exchange like any other. A depositary receipt that stands
+ *  for a number of shares other than one is left out by SEC number (listing-ties.json): its price times the shares outstanding is not
+ *  its market value. */
+export const isCommon = cat => /^(domestic|canadian|adr) common stock/i.test(cat || '') && !/secondary/i.test(cat || '');
+export const isForeign = cat => /^(canadian|adr) /i.test(cat || '');
+/** listing-ties.json → what the load reads from it: the ties, the SEC numbers a tie reaches, the depositary receipts (→ the date its ratio stopped being one, or null: left out). */
+export function listingOf(file) {
+  const ties = ((file && file.ties) || []).filter(t => t && t.cik != null && t.to != null).map(t => ({ cik: Number(t.cik), to: [].concat(t.to).map(Number), until: t.until || null }));
+  return { ties, also: new Set(ties.flatMap(t => t.to)), depositary: new Map(((file && file.depositary) || []).filter(d => d && d.cik != null).map(d => [Number(d.cik), d.ratioFrom || null])) };
+}
+/** Tickers rows → the price series kept, and a count of everything left out, by reason. `also`: SEC numbers a tie reaches — their series
+ *  are kept though the repository does not know the filer. `depositary`: SEC number → the date its ratio stopped being one, or null. */
+export function selectSeries(rows, { filers, from = '2013-01-01', also = null, depositary = null }) {
+  const series = new Map(); const stat = { rows: rows.length, priceRows: 0, kept: 0, keptDelisted: 0, foreign: 0, forTies: 0, out: { notCommon: 0, secondaryClass: 0, noCik: 0, filerNotKnown: 0, endedBefore: 0, noPriceDates: 0, depositary: 0 }, categories: {}, exchanges: {} };
   const candidates = [];   // every domestic common series, kept or not: the pool a filer can be matched to by name
   for (const r of rows) {
     if (!isPriceTable(r.table)) continue; stat.priceRows++;
     const cat = (r.category || '').trim(); stat.categories[cat] = (stat.categories[cat] || 0) + 1;
-    if (!/^domestic common stock/i.test(cat)) { stat.out.notCommon++; continue; }
+    if (!/^(domestic|canadian|adr) common stock/i.test(cat)) { stat.out.notCommon++; continue; }
     if (/secondary/i.test(cat)) { stat.out.secondaryClass++; continue; }
     const first = (r.firstpricedate || '').slice(0, 10), last = (r.lastpricedate || '').slice(0, 10);
     if (!first || !last) { stat.out.noPriceDates++; continue; }
     if (last < from) { stat.out.endedBefore++; continue; }
     const s = { ticker: (r.ticker || '').trim(), cik: cikOf(r.secfilings), name: r.name || '', category: cat, exchange: (r.exchange || '').trim(), delisted: /^y/i.test(r.isdelisted || ''), first, last, related: (r.relatedtickers || '').trim() };
-    candidates.push(s);
+    if (!isForeign(cat)) candidates.push(s);   // the pool for a match by name stays domestic: a tie reaches a foreign series by SEC number, never by name
     if (s.cik == null) { stat.out.noCik++; continue; }
-    if (!filers.has(s.cik)) { stat.out.filerNotKnown++; continue; }
-    series.set(s.ticker, s); stat.kept++; if (s.delisted) stat.keptDelisted++; stat.exchanges[s.exchange || '(none)'] = (stat.exchanges[s.exchange || '(none)'] || 0) + 1;
+    if (depositary && depositary.has(s.cik) && !depositary.get(s.cik)) { stat.out.depositary++; continue; }
+    const known = filers.has(s.cik); if (!known && !(also && also.has(s.cik))) { stat.out.filerNotKnown++; continue; }
+    series.set(s.ticker, s); stat.kept++; if (!known) stat.forTies++; if (isForeign(cat)) stat.foreign++; if (s.delisted) stat.keptDelisted++; stat.exchanges[s.exchange || '(none)'] = (stat.exchanges[s.exchange || '(none)'] || 0) + 1;
   }
   return { series, candidates, stat };
 }
@@ -190,10 +205,15 @@ export async function readActions(file, want) {
 }
 /** The filer → series map. By CIK first; then, for a departed filer Sharadar does not know by CIK, by its EDGAR name in exactly one
  *  series' name history (tickers.name, the names on its action rows, namechangefrom / namechangeto) while it was filing. */
-export function mapFilers({ series, candidates, names, filers, filings, dates }) {
-  const out = new Map(); const stat = { byCik: 0, byName: 0, byNameLoose: 0, nameAmbiguous: 0, tried: 0 }; const nameMatches = [];
-  for (const s of series.values()) { if (!out.has(s.cik)) out.set(s.cik, []); out.get(s.cik).push({ ticker: s.ticker, how: 'cik', first: s.first, last: s.last, category: s.category }); }
+export function mapFilers({ series, candidates, names, filers, filings, dates, ties = null, depositary = null }) {
+  const out = new Map(); const stat = { byCik: 0, byTie: 0, tieNoSeries: 0, tieUnknownFiler: 0, byName: 0, byNameLoose: 0, nameAmbiguous: 0, tried: 0 }; const nameMatches = [];
+  const ofCik = new Map(); for (const s of series.values()) { if (!ofCik.has(s.cik)) ofCik.set(s.cik, []); ofCik.get(s.cik).push(s); }
+  for (const s of series.values()) { if (!filers.has(s.cik)) continue;   // kept for a tie only: the repository does not know this filer
+    const until = depositary && depositary.get(s.cik); if (!out.has(s.cik)) out.set(s.cik, []); out.get(s.cik).push(Object.assign({ ticker: s.ticker, how: 'cik', first: s.first, last: s.last, category: s.category }, until ? { until } : {})); }
   stat.byCik = out.size;
+  // ties (26 Dec 2026): a filer priced through the series Sharadar files under another SEC number — before the name search, so a tied filer is never also matched by name
+  for (const t of ties || []) { if (!filers.has(t.cik)) { stat.tieUnknownFiler++; continue; } const list = t.to.flatMap(c => ofCik.get(c) || []); if (!list.length) { stat.tieNoSeries++; continue; }
+    if (!out.has(t.cik)) out.set(t.cik, []); for (const s of list) out.get(t.cik).push(Object.assign({ ticker: s.ticker, how: 'tie', first: s.first, last: s.last, category: s.category }, t.until ? { until: t.until } : {})); stat.byTie++; }
   const index = [new Map(), new Map()];   // exact, loose: normalised name → Set of candidate tickers
   const cand = new Map(candidates.map(s => [s.ticker, s]));
   const put = (name, ticker) => { for (const k of [0, 1]) { const n = normName(name, k === 1); if (!n) continue; if (!index[k].has(n)) index[k].set(n, new Set()); index[k].get(n).add(ticker); } };
@@ -291,18 +311,20 @@ export function buildYear(year, text, indexYear) {
 /* ---------- the whole load ---------- */
 const nf = x => Number(x).toLocaleString('en-US'); const pc = (a, b) => (b ? (a / b * 100).toFixed(1) + '%' : '—');
 /** Reads the two small tables and works out everything that needs no price: the series kept, the filer map, the closing events. */
-export async function plan({ tickersFile, actionsFile, universe, survivors, from = '2013-01-01', dates = cohortDates() }) {
+export async function plan({ tickersFile, actionsFile, universe, survivors, listing = null, from = '2013-01-01', dates = cohortDates() }) {
   const tickerRows = await readTable(tickersFile); const needT = ['table', 'ticker', 'isdelisted', 'category', 'exchange', 'firstpricedate', 'lastpricedate', 'secfilings']; const haveT = tickerRows.length ? Object.keys(tickerRows[0]) : [];
   const missT = needT.filter(k => !haveT.includes(k)); if (missT.length) throw new Error(`this does not look like Sharadar's tickers table: no column ${missT.join(', ')} (columns found: ${haveT.slice(0, 14).join(', ')})`);
-  const filers = knownFilers({ universe, departed: survivors.departed }); const sel = selectSeries(tickerRows, { filers, from });
-  const A = await readActions(actionsFile, new Set(sel.candidates.map(s => s.ticker)));
-  const F = mapFilers({ series: sel.series, candidates: sel.candidates, names: A.names, filers, filings: survivors.filings, dates });
+  const filers = knownFilers({ universe, departed: survivors.departed }); const LT = listingOf(listing); const sel = selectSeries(tickerRows, { filers, from, also: LT.also, depositary: LT.depositary });
+  const A = await readActions(actionsFile, new Set([...sel.candidates.map(s => s.ticker), ...sel.series.keys()]));
+  const F = mapFilers({ series: sel.series, candidates: sel.candidates, names: A.names, filers, filings: survivors.filings, dates, ties: LT.ties, depositary: LT.depositary });
+  // a foreign series kept whose depositary ratio changed inside the window: to be read against the list, never left out by this alone
+  const ratioChanged = [...sel.series.values()].filter(s => isForeign(s.category) && (A.by.get(s.ticker) || []).some(a => a.action === 'adrratiosplit' && a.date >= from)).map(s => s.ticker);
   const fileEnd = tickerRows.reduce((m, r) => (isPriceTable(r.table) && (r.lastpricedate || '') > m ? r.lastpricedate.slice(0, 10) : m), '');
   const departures = {}; const count = { ended: 0, byKind: {}, byListed: {}, noCode: 0, movedOtcThenPriced: 0, withTerms: 0, acquired: 0 };
   for (const s of sel.series.values()) { const d = closingEvents(s, A.by.get(s.ticker), { fileEnd }); departures[s.ticker] = d; if (!d.ended) continue; count.ended++;
     const final = d.events[d.events.length - 1]; if (final) { count.byKind[final.kind] = (count.byKind[final.kind] || 0) + 1; if (final.kind !== 'acquired') count.byListed[final.listed] = (count.byListed[final.listed] || 0) + 1; if (!final.codes.length) count.noCode++; if (final.kind === 'acquired') { count.acquired++; if (final.terms && (final.terms.cash != null || final.terms.stock || final.terms.electCash != null)) count.withTerms++; } }
     if (d.events.some(e => e.kind !== 'acquired' && daysApart(e.date, s.last) > 30 && e.date < s.last)) count.movedOtcThenPriced++; }
-  return { tickerRows: tickerRows.length, actionRows: A.rows, filers, sel, actions: A, F, fileEnd, departures, count, from };
+  return { tickerRows: tickerRows.length, actionRows: A.rows, filers, sel, actions: A, F, fileEnd, departures, count, from, listing: { ties: LT.ties.length, depositary: LT.depositary.size, ratioChanged } };
 }
 export function reportLines(P, X, meta) {
   const S = P.sel.stat, F = P.F.stat, K = P.count; const L = []; const departedKnown = [...P.F.map.keys()].filter(c => (P.filers.get(c) || {}).where === 'departed').length, storeKnown = P.F.map.size - departedKnown;
@@ -312,10 +334,10 @@ export function reportLines(P, X, meta) {
     '## The series kept', '',
     '| | series |', '|---|---|',
     `| price series in the Tickers table | ${nf(S.priceRows)} |`,
-    `| not domestic common stock | ${nf(S.out.notCommon)} |`, `| a secondary share class | ${nf(S.out.secondaryClass)} |`, `| last price before ${P.from} | ${nf(S.out.endedBefore)} |`, `| no price dates | ${nf(S.out.noPriceDates)} |`, `| no CIK in the row | ${nf(S.out.noCik)} |`, `| a filer the repository does not know (a financial, or never an annual filer in the window) | ${nf(S.out.filerNotKnown)} |`,
+    `| not common stock (preferred, units, warrants, funds and the rest) | ${nf(S.out.notCommon)} |`, `| a secondary share class | ${nf(S.out.secondaryClass)} |`, `| a depositary receipt whose ratio is not one, by SEC number (\`listing-ties.json\`) | ${nf(S.out.depositary)} |`, `| last price before ${P.from} | ${nf(S.out.endedBefore)} |`, `| no price dates | ${nf(S.out.noPriceDates)} |`, `| no CIK in the row | ${nf(S.out.noCik)} |`, `| a filer the repository does not know (a financial, or never an annual filer in the window) | ${nf(S.out.filerNotKnown)} |`,
     `| **kept** | **${nf(P.sel.series.size)}** (${nf([...P.sel.series.values()].filter(s => s.delisted).length)} delisted) |`, '',
     '## Filers tied to a series', '',
-    `${nf(storeKnown)} store companies and ${nf(departedKnown)} departed filers have a price series: ${nf(F.byCik)} by CIK, ${nf(F.byName)} by an exact name in one series' name history and ${nf(F.byNameLoose)} by a name that differs only by HOLDING(S) or GROUP (${nf(F.tried)} departed filers without a CIK match were tried; ${nf(F.nameAmbiguous)} had more than one candidate and were left out). The name matches are listed in \`name-matches.json\` beside the store, to be read before they are used.`, '',
+    `${nf(storeKnown)} store companies and ${nf(departedKnown)} departed filers have a price series: ${nf(F.byCik)} by CIK, ${nf(F.byName)} by an exact name in one series' name history and ${nf(F.byNameLoose)} by a name that differs only by HOLDING(S) or GROUP; ${nf(F.byTie || 0)} more are priced through the series Sharadar files under another SEC number — the same listed company before it re-registered — by the ${nf((P.listing || {}).ties || 0)} ties of \`compounder/data/us/listing-ties.json\` (${nf(F.tieNoSeries || 0)} ties found no series, ${nf(F.tieUnknownFiler || 0)} name a filer the repository does not know). Of the series kept, ${nf(S.foreign || 0)} are in the two categories Sharadar files foreign-domiciled companies under (Canadian, ADR), kept since 26 Dec 2026; ${nf(((P.listing || {}).ratioChanged || []).length)} of those carry a change of depositary ratio inside the window and are to be read against the list. (${nf(F.tried)} departed filers without a CIK match were tried; ${nf(F.nameAmbiguous)} had more than one candidate and were left out). The name matches are listed in \`name-matches.json\` beside the store, to be read before they are used.`, '',
     '## How the series that ended, ended', '',
     `${nf(K.ended)} of the kept series have stopped. By the last event of each:`, '',
     '| what happened | series | share |', '|---|---|---|',
@@ -341,13 +363,16 @@ if (isMain) {
   const stop = m => { console.error(m); process.exit(2); };
   if (!tickersFile || !actionsFile) stop(`Put Sharadar's bulk downloads (tickers, actions, stocks — the .zip as downloaded) in ${path.relative(ROOT, dir) || dir}, or pass --dir / --tickers / --actions / --stocks. Missing: ${[!tickersFile && 'tickers', !actionsFile && 'actions'].filter(Boolean).join(', ')}.`);
   const universe = JSON.parse(await fsp.readFile(path.join(ROOT, 'compounder', 'data', 'us', 'universe.json'), 'utf8')); const survivors = JSON.parse(await fsp.readFile(path.join(ROOT, 'compounder', 'data', 'us', 'survivors.json'), 'utf8'));
-  const from = arg('from', '2013-01-01'); let P; try { P = await plan({ tickersFile, actionsFile, universe, survivors, from }); } catch (e) { stop(e.message); }
+  const from = arg('from', '2013-01-01'); const listing = JSON.parse(await fsp.readFile(path.join(ROOT, 'compounder', 'data', 'us', 'listing-ties.json'), 'utf8').catch(() => 'null'));
+  let P; try { P = await plan({ tickersFile, actionsFile, universe, survivors, listing, from }); } catch (e) { stop(e.message); }
   const top = (o, n = 40) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k || '(blank)'} ${nf(v)}`).join(', ');
   console.log(`tickers: ${nf(P.tickerRows)} rows, ${nf(P.sel.stat.priceRows)} price series; kept ${nf(P.sel.series.size)} (${nf([...P.sel.series.values()].filter(s => s.delisted).length)} delisted); last price day ${P.fileEnd}`);
   console.log(`categories of the price series: ${top(P.sel.stat.categories)}`);
   console.log(`exchanges of the series kept: ${top(P.sel.stat.exchanges)}`);
   console.log(`actions: ${nf(P.actionRows)} rows; codes: ${top(P.actions.codes)}`);
   console.log(P.actions.unknownCodes.length ? `CODES NOT IN THE DOCUMENTATION OF 10 DEC 2026: ${P.actions.unknownCodes.join(', ')} — read them against addendum 3 before the load is used` : 'every action code is one the documentation lists');
+  console.log(`foreign-domiciled series kept (Canadian, ADR): ${nf(P.sel.stat.foreign)}; depositary receipts left out by the list: ${nf(P.sel.stat.out.depositary)}; ties: ${nf(P.F.stat.byTie)} of ${nf(P.listing.ties)} found their series (${nf(P.F.stat.tieNoSeries)} found none, ${nf(P.F.stat.tieUnknownFiler)} name an unknown filer)`);
+  if (P.listing.ratioChanged.length) console.log(`foreign series kept with a change of depositary ratio since ${from} — read each against listing-ties.json: ${P.listing.ratioChanged.join(', ')}`);
   console.log(`filers with a series: ${nf(P.F.map.size)} (${nf(P.F.stat.byCik)} by CIK, ${nf(P.F.stat.byName)} by name, ${nf(P.F.stat.byNameLoose)} by a looser name; ${nf(P.F.stat.nameAmbiguous)} ambiguous, left out)`);
   console.log(`series that ended: ${nf(P.count.ended)} — ${Object.entries(P.count.byKind).map(([k, v]) => `${k} ${nf(v)}`).join(', ')}; no code at the end: ${nf(P.count.noCode)}`);
   if (flag('check')) { if (stocksFile) { let headLine = null; for await (const lines of csvLineChunks(stocksFile)) { headLine = lines[0]; break; } console.log(`stocks: first line — ${headLine}`); } else console.log('stocks: no file found (not needed for --check)'); console.log('\n--check: nothing written.'); process.exit(0); }
