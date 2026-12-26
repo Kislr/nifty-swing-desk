@@ -1,0 +1,649 @@
+{
+ "stamp": "2026-12-26",
+ "madeUp": false,
+ "minCell": 5,
+ "years": [
+  {
+   "year": "2015",
+   "cohorts": 4,
+   "bench": {
+    "holdings": 4600,
+    "left": 257,
+    "byKind": {
+     "acquired": 228,
+     "failed": 2,
+     "forcause": 0,
+     "voluntary": 4,
+     "otc": 23,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 257
+    }
+   },
+   "top": {
+    "holdings": 461,
+    "left": 18,
+    "byKind": {
+     "acquired": 18,
+     "failed": 0,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 18
+    }
+   }
+  },
+  {
+   "year": "2016",
+   "cohorts": 4,
+   "bench": {
+    "holdings": 4476,
+    "left": 303,
+    "byKind": {
+     "acquired": 297,
+     "failed": 1,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 5,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 303
+    }
+   },
+   "top": {
+    "holdings": 449,
+    "left": 17,
+    "byKind": {
+     "acquired": 17,
+     "failed": 0,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 17
+    }
+   }
+  },
+  {
+   "year": "2017",
+   "cohorts": 4,
+   "bench": {
+    "holdings": 4508,
+    "left": 252,
+    "byKind": {
+     "acquired": 244,
+     "failed": 0,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 8,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 252
+    }
+   },
+   "top": {
+    "holdings": 453,
+    "left": 22,
+    "byKind": {
+     "acquired": 22,
+     "failed": 0,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 22
+    }
+   }
+  },
+  {
+   "year": "2018",
+   "cohorts": 4,
+   "bench": {
+    "holdings": 4619,
+    "left": 280,
+    "byKind": {
+     "acquired": 258,
+     "failed": 8,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 14,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 280
+    }
+   },
+   "top": {
+    "holdings": 464,
+    "left": 15,
+    "byKind": {
+     "acquired": 15,
+     "failed": 0,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 15
+    }
+   }
+  },
+  {
+   "year": "2019",
+   "cohorts": 4,
+   "bench": {
+    "holdings": 4584,
+    "left": 263,
+    "byKind": {
+     "acquired": 242,
+     "failed": 5,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 16,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 263
+    }
+   },
+   "top": {
+    "holdings": 460,
+    "left": 8,
+    "byKind": {
+     "acquired": 8,
+     "failed": 0,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 8
+    }
+   }
+  },
+  {
+   "year": "2020",
+   "cohorts": 4,
+   "bench": {
+    "holdings": 4429,
+    "left": 204,
+    "byKind": {
+     "acquired": 186,
+     "failed": 7,
+     "forcause": 1,
+     "voluntary": 0,
+     "otc": 10,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 204
+    }
+   },
+   "top": {
+    "holdings": 445,
+    "left": 3,
+    "byKind": {
+     "acquired": 3,
+     "failed": 0,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 3
+    }
+   }
+  },
+  {
+   "year": "2021",
+   "cohorts": 4,
+   "bench": {
+    "holdings": 4725,
+    "left": 252,
+    "byKind": {
+     "acquired": 251,
+     "failed": 1,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 252
+    }
+   },
+   "top": {
+    "holdings": 474,
+    "left": 10,
+    "byKind": {
+     "acquired": 10,
+     "failed": 0,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 10
+    }
+   }
+  },
+  {
+   "year": "2022",
+   "cohorts": 4,
+   "bench": {
+    "holdings": 4533,
+    "left": 229,
+    "byKind": {
+     "acquired": 212,
+     "failed": 17,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 229
+    }
+   },
+   "top": {
+    "holdings": 456,
+    "left": 8,
+    "byKind": {
+     "acquired": 8,
+     "failed": 0,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 8
+    }
+   }
+  },
+  {
+   "year": "2023",
+   "cohorts": 4,
+   "bench": {
+    "holdings": 4489,
+    "left": 210,
+    "byKind": {
+     "acquired": 194,
+     "failed": 15,
+     "forcause": 1,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 210
+    }
+   },
+   "top": {
+    "holdings": 450,
+    "left": 15,
+    "byKind": {
+     "acquired": 12,
+     "failed": 3,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 15
+    }
+   }
+  },
+  {
+   "year": "2024",
+   "cohorts": 4,
+   "bench": {
+    "holdings": 4636,
+    "left": 239,
+    "byKind": {
+     "acquired": 225,
+     "failed": 12,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 2
+    },
+    "byWhy": {
+     "event": 239
+    }
+   },
+   "top": {
+    "holdings": 466,
+    "left": 12,
+    "byKind": {
+     "acquired": 12,
+     "failed": 0,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 12
+    }
+   }
+  },
+  {
+   "year": "2025",
+   "cohorts": 4,
+   "bench": {
+    "holdings": 4807,
+    "left": 300,
+    "byKind": {
+     "acquired": 291,
+     "failed": 3,
+     "forcause": 0,
+     "voluntary": 4,
+     "otc": 0,
+     "unknown": 2
+    },
+    "byWhy": {
+     "event": 300
+    }
+   },
+   "top": {
+    "holdings": 484,
+    "left": 8,
+    "byKind": {
+     "acquired": 8,
+     "failed": 0,
+     "forcause": 0,
+     "voluntary": 0,
+     "otc": 0,
+     "unknown": 0
+    },
+    "byWhy": {
+     "event": 8
+    }
+   }
+  }
+ ],
+ "kinds": {
+  "bench": {
+   "holdings": 50406,
+   "rows": [
+    {
+     "kind": "acquired",
+     "n": 2628,
+     "share": 0.05213665039876205,
+     "meanGross": 0.2766866818873665,
+     "medianGross": 0.11845000000000006,
+     "meanNet": 0.2766866818873665,
+     "medianDays": 179
+    },
+    {
+     "kind": "failed",
+     "n": 71,
+     "share": 0.0014085624727215014,
+     "meanGross": -0.8885338028169015,
+     "medianGross": -0.9592,
+     "meanNet": -0.9439750704225354,
+     "medianDays": 247
+    },
+    {
+     "kind": "forcause",
+     "n": 2,
+     "share": 0.00003967781613300004,
+     "meanGross": null,
+     "medianGross": null,
+     "meanNet": null,
+     "medianDays": null
+    },
+    {
+     "kind": "voluntary",
+     "n": 8,
+     "share": 0.00015871126453200017,
+     "meanGross": 0.0636375,
+     "medianGross": 0.06255,
+     "meanNet": -0.38011625000000004,
+     "medianDays": 175.5
+    },
+    {
+     "kind": "otc",
+     "n": 76,
+     "share": 0.0015077570130540014,
+     "meanGross": -0.78355,
+     "medianGross": -0.8811,
+     "meanNet": -0.885070855263158,
+     "medianDays": 243
+    },
+    {
+     "kind": "unknown",
+     "n": 4,
+     "share": 0.00007935563226600008,
+     "meanGross": null,
+     "medianGross": null,
+     "meanNet": null,
+     "medianDays": null
+    }
+   ],
+   "all": {
+    "n": 2789,
+    "share": 0.05533071459746856,
+    "meanGross": 0.2165035138042308,
+    "meanNet": 0.21048698099677307,
+    "medianDays": 182
+   }
+  },
+  "top": {
+   "holdings": 5062,
+   "rows": [
+    {
+     "kind": "acquired",
+     "n": 133,
+     "share": 0.02627419992097985,
+     "meanGross": 0.22034962406015032,
+     "medianGross": 0.1653,
+     "meanNet": 0.22034962406015032,
+     "medianDays": 185
+    },
+    {
+     "kind": "failed",
+     "n": 3,
+     "share": 0.0005926511260371395,
+     "meanGross": null,
+     "medianGross": null,
+     "meanNet": null,
+     "medianDays": null
+    },
+    {
+     "kind": "forcause",
+     "n": 0,
+     "share": 0,
+     "meanGross": null,
+     "medianGross": null,
+     "meanNet": null,
+     "medianDays": null
+    },
+    {
+     "kind": "voluntary",
+     "n": 0,
+     "share": 0,
+     "meanGross": null,
+     "medianGross": null,
+     "meanNet": null,
+     "medianDays": null
+    },
+    {
+     "kind": "otc",
+     "n": 0,
+     "share": 0,
+     "meanGross": null,
+     "medianGross": null,
+     "meanNet": null,
+     "medianDays": null
+    },
+    {
+     "kind": "unknown",
+     "n": 0,
+     "share": 0,
+     "meanGross": null,
+     "medianGross": null,
+     "meanNet": null,
+     "medianDays": null
+    }
+   ],
+   "all": {
+    "n": 136,
+    "share": 0.026866851047016988,
+    "meanGross": 0.194860294117647,
+    "meanNet": 0.19407371323529407,
+    "medianDays": 185.5
+   }
+  }
+ },
+ "gap": [
+  {
+   "year": "2015",
+   "cohorts": 4,
+   "holdingsFull": 4600,
+   "holdingsSurvivors": 2484,
+   "bench": -0.02575495574419756,
+   "benchSurvivors": 0.0058407040592168835,
+   "benchGap": 0.031595659803414444,
+   "top": 0.008958820162110914,
+   "topSurvivors": 0.02428518952700262,
+   "topGap": 0.015326369364891707
+  },
+  {
+   "year": "2016",
+   "cohorts": 4,
+   "holdingsFull": 4476,
+   "holdingsSurvivors": 2563,
+   "bench": 0.20814097081473443,
+   "benchSurvivors": 0.2267461671209383,
+   "benchGap": 0.018605196306203886,
+   "top": 0.15089014979960907,
+   "topSurvivors": 0.1694725753491897,
+   "topGap": 0.018582425549580617
+  },
+  {
+   "year": "2017",
+   "cohorts": 4,
+   "holdingsFull": 4508,
+   "holdingsSurvivors": 2702,
+   "bench": 0.1473829489498769,
+   "benchSurvivors": 0.1801870799219651,
+   "benchGap": 0.032804130972088175,
+   "top": 0.2080624242674568,
+   "topSurvivors": 0.23556595882681042,
+   "topGap": 0.027503534559353615
+  },
+  {
+   "year": "2018",
+   "cohorts": 4,
+   "holdingsFull": 4619,
+   "holdingsSurvivors": 2875,
+   "bench": -0.05071128261420943,
+   "benchSurvivors": -0.016067265957623644,
+   "benchGap": 0.034644016656585785,
+   "top": -0.00964628422069111,
+   "topSurvivors": 0.012173412171205239,
+   "topGap": 0.021819696391896348
+  },
+  {
+   "year": "2019",
+   "cohorts": 4,
+   "holdingsFull": 4584,
+   "holdingsSurvivors": 3078,
+   "bench": 0.0014630269248576688,
+   "benchSurvivors": 0.015884525936062682,
+   "benchGap": 0.014421499011205013,
+   "top": 0.04460278856256858,
+   "topSurvivors": 0.0747982918693636,
+   "topGap": 0.03019550330679502
+  },
+  {
+   "year": "2020",
+   "cohorts": 4,
+   "holdingsFull": 4429,
+   "holdingsSurvivors": 3193,
+   "bench": 0.73411096307817,
+   "benchSurvivors": 0.7396897402365535,
+   "benchGap": 0.005578777158383508,
+   "top": 0.5874637597232946,
+   "topSurvivors": 0.5703467245971447,
+   "topGap": -0.017117035126149815
+  },
+  {
+   "year": "2021",
+   "cohorts": 4,
+   "holdingsFull": 4725,
+   "holdingsSurvivors": 3435,
+   "bench": -0.04889023764446823,
+   "benchSurvivors": -0.05160291439989953,
+   "benchGap": -0.002712676755431298,
+   "top": -0.0065258653780672915,
+   "topSurvivors": 0.003799736446817137,
+   "topGap": 0.010325601824884428
+  },
+  {
+   "year": "2022",
+   "cohorts": 4,
+   "holdingsFull": 4533,
+   "holdingsSurvivors": 3530,
+   "bench": -0.010374731422638811,
+   "benchSurvivors": -0.004376939012892073,
+   "benchGap": 0.005997792409746738,
+   "top": 0.038510133448716566,
+   "topSurvivors": 0.04299328305014638,
+   "topGap": 0.0044831496014298144
+  },
+  {
+   "year": "2023",
+   "cohorts": 4,
+   "holdingsFull": 4489,
+   "holdingsSurvivors": 3692,
+   "bench": 0.13922221942293567,
+   "benchSurvivors": 0.1418311637792205,
+   "benchGap": 0.002608944356284837,
+   "top": 0.1767467683665423,
+   "topSurvivors": 0.18895476798035776,
+   "topGap": 0.012207999613815468
+  },
+  {
+   "year": "2024",
+   "cohorts": 4,
+   "holdingsFull": 4636,
+   "holdingsSurvivors": 3982,
+   "bench": 0.024444101526526874,
+   "benchSurvivors": 0.020092189305861513,
+   "benchGap": -0.00435191222066536,
+   "top": -0.010537544823041228,
+   "topSurvivors": -0.009919203205076915,
+   "topGap": 0.0006183416179643131
+  },
+  {
+   "year": "2025",
+   "cohorts": 4,
+   "holdingsFull": 4807,
+   "holdingsSurvivors": 4376,
+   "bench": 0.25398019889480256,
+   "benchSurvivors": 0.23906350401794335,
+   "benchGap": -0.014916694876859204,
+   "top": 0.14905392351176766,
+   "topSurvivors": 0.14302508724178564,
+   "topGap": -0.006028836269982019
+  }
+ ]
+}
