@@ -1,0 +1,311 @@
+{
+ "asOf": "2026-12-26",
+ "note": "Read by scripts/compounder-sharadar-us.mjs. SEC filer numbers and the names EDGAR gives them, nothing of Sharadar's. `ties`: a filer the screen knows (cik) whose shares Sharadar files under another SEC number (to) - the same listed company before it re-registered, or a merger that kept the listing. The loader prices the filer through those series (how: tie); the backtest uses a tie as it stands, up to `until` where there is one, and where the successor is itself in a cohort the series is the successor's alone. Each was checked on 26 Dec 2026 against Sharadar's Tickers table read on the owner's computer: the SEC number the series is filed under, and that its prices run back before the re-registration. `depositary`: a foreign-domiciled filer left out because price times shares outstanding is not its market value - throughout, or from `ratioFrom`. The owner's to change; the load must be run again after any change.",
+ "ties": [
+  {
+   "cik": 48039,
+   "name": "HollyFrontier Corp",
+   "to": 1915657,
+   "toName": "HF Sinclair Corp",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 73020,
+   "name": "NORTHWEST NATURAL GAS CO",
+   "to": 1733998,
+   "toName": "Northwest Natural Holding Co",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 73088,
+   "name": "NORTHWESTERN CORP",
+   "to": 1993004,
+   "toName": "NorthWestern Energy Group, Inc.",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 353569,
+   "name": "QUIDEL CORP /DE/",
+   "to": 1906324,
+   "toName": "QuidelOrtho Corp",
+   "why": "the listed company itself, before the merger that put its shares under a new registrant"
+  },
+  {
+   "cik": 356213,
+   "name": "Gold Merger Sub, LLC",
+   "to": 1656239,
+   "toName": "Pinnacle Entertainment, Inc.",
+   "why": "the listed company before its property was sold and its operations spun off under the same ticker"
+  },
+  {
+   "cik": 706688,
+   "name": "AARON'S INC",
+   "to": 1808834,
+   "toName": "PROG Holdings, Inc.",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 811532,
+   "name": "CEDAR FAIR L P",
+   "to": 1999001,
+   "toName": "Six Flags Entertainment Corporation/NEW",
+   "why": "the listed company itself, before the merger that put its shares under a new registrant"
+  },
+  {
+   "cik": 884713,
+   "name": "Primo Water Corp /CN/",
+   "to": 2042694,
+   "toName": "Primo Brands Corp",
+   "why": "the listed company itself, before the merger that put its shares under a new registrant"
+  },
+  {
+   "cik": 895051,
+   "name": "CASI Pharmaceuticals, Inc (DE)",
+   "to": 1962738,
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 912752,
+   "name": "Sinclair Broadcast Group, LLC",
+   "to": 1971213,
+   "toName": "Sinclair, Inc.",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1005201,
+   "name": "Assertio Therapeutics, Inc",
+   "to": 1808665,
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1057058,
+   "name": "Waste Connections US, Inc.",
+   "to": 1318220,
+   "toName": "Waste Connections, Inc.",
+   "why": "the listed company itself, before the merger that put its shares under a new registrant"
+  },
+  {
+   "cik": 1104188,
+   "name": "SOHU COM INC",
+   "to": 1734107,
+   "toName": "Sohu.com Ltd",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1105472,
+   "name": "Sonus, Inc.",
+   "to": 1708055,
+   "toName": "Ribbon Communications Inc.",
+   "why": "the listed company itself, before the merger that put its shares under a new registrant"
+  },
+  {
+   "cik": 1141107,
+   "name": "ARRIS GROUP INC",
+   "to": 1645494,
+   "toName": "ARRIS International plc",
+   "why": "the listed company itself, before the merger that put its shares under a new registrant"
+  },
+  {
+   "cik": 1144519,
+   "name": "BUNGELTD",
+   "to": 1996862,
+   "toName": "Bunge Global SA",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1157806,
+   "name": "ENCANA CORP",
+   "to": 1792580,
+   "toName": "Ovintiv Inc.",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1261694,
+   "name": "TESSERA TECHNOLOGIES INC",
+   "to": 1803696,
+   "toName": "Adeia Inc.",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1286131,
+   "name": "STONEMOR PARTNERS LP",
+   "to": 1753886,
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1316517,
+   "name": "Kandi Technologies Group, Inc.",
+   "to": 1720250,
+   "toName": "Kandi Technologies Group, Inc.",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1340122,
+   "name": "Calumet Specialty Products Partners, L.P.",
+   "to": 2013745,
+   "toName": "Calumet, Inc. /DE",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1351541,
+   "name": "Delek US Energy, Inc.",
+   "to": 1694426,
+   "toName": "Delek US Holdings, Inc.",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1403752,
+   "name": "Zymeworks BC Inc.",
+   "to": 1937653,
+   "toName": "Zymeworks Inc.",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1438231,
+   "name": "Old Digimarc CORP",
+   "to": 2119322,
+   "toName": "Digimarc Corp",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1458891,
+   "name": "Noble Corp",
+   "to": [
+    1169055,
+    1895262
+   ],
+   "toName": [
+    "Noble Finance Co",
+    "Noble Corp plc"
+   ],
+   "until": "2022-09-30",
+   "why": "the listed parent to February 2021 (Sharadar files that series under its co-registrant) and again from the reorganisation to the end of September 2022, after which the shares are those of the new parent"
+  },
+  {
+   "cik": 1472595,
+   "name": "R1 RCM Holdco Inc.",
+   "to": 1910851,
+   "toName": "R1 RCM Inc. /DE",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1491778,
+   "name": "Angie's List, Inc.",
+   "to": 1705110,
+   "toName": "Angi Inc.",
+   "why": "the listed company itself, before the merger that put its shares under a new registrant"
+  },
+  {
+   "cik": 1549922,
+   "name": "Summit Midstream Partners, LP",
+   "to": 2024218,
+   "toName": "Summit Midstream Corp",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1566895,
+   "name": "nCino OpCo, Inc.",
+   "to": 1902733,
+   "toName": "nCino, Inc.",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1602065,
+   "name": "VNOM Sub, Inc.",
+   "to": 2074176,
+   "toName": "Viper Energy, Inc.",
+   "why": "the listed company itself, before the merger that put its shares under a new registrant"
+  },
+  {
+   "cik": 1619739,
+   "name": "Hess Midstream Operations LP",
+   "to": 1789832,
+   "toName": "Hess Midstream LP",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1636023,
+   "name": "WRKCo Inc.",
+   "to": 1732845,
+   "toName": "WestRock Co",
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1703785,
+   "name": "STR Sub Inc.",
+   "to": 1949543,
+   "toName": "Sitio Royalties Corp.",
+   "why": "the listed company itself, before the merger that put its shares under a new registrant"
+  },
+  {
+   "cik": 1735858,
+   "name": "Far Point Acquisition Corp",
+   "to": 1799983,
+   "why": "a blank-cheque company before its merger: its shares became the merged company's"
+  },
+  {
+   "cik": 1744895,
+   "name": "Churchill Capital Corp",
+   "to": 1764046,
+   "toName": "CLARIVATE PLC",
+   "why": "a blank-cheque company before its merger: its shares became the merged company's"
+  },
+  {
+   "cik": 1820191,
+   "name": "AEA-Bridges Impact Corp.",
+   "to": 1898795,
+   "toName": "LiveWire Group, Inc.",
+   "why": "a blank-cheque company before its merger: its shares became the merged company's"
+  },
+  {
+   "cik": 1840904,
+   "name": "Atai Beckley N.V.",
+   "to": 2081043,
+   "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
+  },
+  {
+   "cik": 1865200,
+   "name": "Angel Studios, Inc.",
+   "to": 1671941,
+   "why": "the listed company: Sharadar files its series under the SEC number of the business it merged with"
+  }
+ ],
+ "depositary": [
+  {
+   "cik": 897448,
+   "name": "AMARIN CORP PLC\\UK",
+   "ratioFrom": "2025-04-11",
+   "why": "its US listing is a depositary share that stands for a number of ordinary shares other than one from this date"
+  },
+  {
+   "cik": 1191070,
+   "name": "Neuphoria Therapeutics Inc.",
+   "why": "its US listing is a depositary share that stands for a number of ordinary shares other than one in the window"
+  },
+  {
+   "cik": 1479615,
+   "name": "Silence Therapeutics plc",
+   "why": "its US listing is a depositary share that stands for a number of ordinary shares other than one in the window"
+  },
+  {
+   "cik": 1541157,
+   "name": "Akari Therapeutics Plc",
+   "why": "its US listing is a depositary share that stands for a number of ordinary shares other than one in the window"
+  },
+  {
+   "cik": 1613780,
+   "name": "DBV Technologies S.A.",
+   "why": "its US listing is a depositary share that stands for a number of ordinary shares other than one in the window"
+  },
+  {
+   "cik": 1671502,
+   "name": "Quoin Pharmaceuticals Ltd.",
+   "why": "its US listing is a depositary share that stands for a number of ordinary shares other than one in the window"
+  },
+  {
+   "cik": 1704292,
+   "name": "Zai Lab Ltd",
+   "why": "its US listing is a depositary share that stands for a number of ordinary shares other than one in the window"
+  }
+ ]
+}
