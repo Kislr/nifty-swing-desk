@@ -8,66 +8,46 @@
    "cohorts": 24186
   },
   "priced": {
-   "filers": 1531,
-   "cohorts": 22728
+   "filers": 1578,
+   "cohorts": 23534
   },
   "byCause": {
    "no trace in Sharadar; left a Form 25 (a listed security was delisted)": {
-    "filers": 32,
-    "cohorts": 445
-   },
-   "in Sharadar by SEC number: its prices end before 2013": {
-    "filers": 3,
-    "cohorts": 44
+    "filers": 5,
+    "cohorts": 19
    },
    "no trace in Sharadar; no Form 25": {
-    "filers": 91,
-    "cohorts": 707
+    "filers": 85,
+    "cohorts": 567
    },
-   "read on the vetted list and left out: a different company with a similar name": {
-    "filers": 3,
-    "cohorts": 73
-   },
-   "in Sharadar by SEC number, in a category the test leaves out: Canadian Common Stock": {
-    "filers": 1,
-    "cohorts": 4
+   "in Sharadar by SEC number: its prices end before 2013": {
+    "filers": 2,
+    "cohorts": 6
    },
    "read on the vetted list and left out: subsidiary of a listed parent": {
     "filers": 2,
     "cohorts": 43
    },
    "one Sharadar series of the same name, another SEC number": {
-    "filers": 3,
-    "cohorts": 31
-   },
-   "in Sharadar by SEC number, in a category the test leaves out: ADR Common Stock": {
-    "filers": 6,
-    "cohorts": 69
-   },
-   "several Sharadar series of the same name": {
     "filers": 1,
-    "cohorts": 30
+    "cohorts": 5
+   },
+   "read on the vetted list and left out: a different company with a similar name": {
+    "filers": 1,
+    "cohorts": 5
    },
    "read on the vetted list and left out: merged into a listed shell later": {
     "filers": 1,
     "cohorts": 7
-   },
-   "in Sharadar by SEC number, in a category the test leaves out: ADR Common Stock Primary Class": {
-    "filers": 1,
-    "cohorts": 5
    }
   }
  },
  "store": {
   "total": 3152,
-  "priced": 3099,
+  "priced": 3125,
   "byCause": {
    "no trace in Sharadar": {
     "filers": 14,
-    "cohorts": 0
-   },
-   "in Sharadar by SEC number, in a category the test leaves out: Canadian Common Stock": {
-    "filers": 7,
     "cohorts": 0
    },
    "in Sharadar by SEC number, in a category the test leaves out: Domestic Preferred Stock": {
@@ -78,50 +58,34 @@
     "filers": 1,
     "cohorts": 0
    },
-   "in Sharadar by SEC number, in a category the test leaves out: ADR Common Stock": {
-    "filers": 19,
-    "cohorts": 0
-   },
-   "in Sharadar by SEC number, in a category the test leaves out: Canadian Common Stock Primary Class": {
-    "filers": 1,
-    "cohorts": 0
-   },
-   "in Sharadar by SEC number, in a category the test leaves out: ADR Common Stock Primary Class": {
-    "filers": 3,
-    "cohorts": 0
-   },
-   "same ticker in Sharadar under another SEC number, a kept category": {
-    "filers": 1,
-    "cohorts": 0
-   },
-   "in Sharadar by SEC number, in a category the test leaves out: ADR Common Stock Secondary Class": {
-    "filers": 1,
+   "left out by rule: a depositary receipt that stands for a number of shares other than one (listing-ties.json)": {
+    "filers": 6,
     "cohorts": 0
    }
   }
  },
  "apart": {
-  "total": 271,
-  "pairsApart": 599,
-  "many": 48,
+  "total": 277,
+  "pairsApart": 625,
+  "many": 49,
   "byCause": {
    "a split or spin-off in Sharadar's actions within a week of the largest difference": {
-    "companies": 64,
-    "pairsApart": 119,
+    "companies": 66,
+    "pairsApart": 121,
     "many": 6,
-    "noPairApart": 12
+    "noPairApart": 13
    },
    "another ticker or share class on the two sides": {
-    "companies": 82,
-    "pairsApart": 136,
-    "many": 10,
+    "companies": 84,
+    "pairsApart": 159,
+    "many": 11,
     "noPairApart": 39
    },
    "a split or spin-off elsewhere in the common window": {
-    "companies": 91,
+    "companies": 92,
     "pairsApart": 246,
     "many": 23,
-    "noPairApart": 38
+    "noPairApart": 39
    },
    "no action of Sharadar's explains it": {
     "companies": 24,
@@ -130,8 +94,8 @@
     "noPairApart": 5
    },
    "a dividend in Sharadar's actions within a week of the largest difference": {
-    "companies": 10,
-    "pairsApart": 19,
+    "companies": 11,
+    "pairsApart": 20,
     "many": 2,
     "noPairApart": 2
    }
