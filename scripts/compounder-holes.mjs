@@ -16,11 +16,11 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readTable, eachRow, normName } from './compounder-sharadar-us.mjs';
+import { readTable, eachRow, normName, isCommon, listingOf } from './compounder-sharadar-us.mjs';
 import { cikOf } from './compounder-sharadar-coverage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const isKept = cat => /^domestic common stock/i.test(cat || '') && !/secondary/i.test(cat || '');
+const isKept = isCommon;   // the loader's own rule, so the two cannot drift apart
 const dayDiff = (a, b) => Math.abs(Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 86400000));
 export const STRUCTURAL = new Set(['split', 'spinoff', 'spinoffdividend', 'spunofffrom', 'adrratiosplit']);
 
@@ -34,7 +34,7 @@ export function indexSeries(rows) {
 }
 const vettedMaps = vetted => { const keep = new Set(((vetted && vetted.keep) || []).map(k => Number(k.cik))); const drop = new Map(((vetted && vetted.drop) || []).map(k => [Number(k.cik), /^subsidiary/i.test(k.why || '') ? 'subsidiary of a listed parent' : /shell/i.test(k.why || '') ? 'merged into a listed shell later' : 'a different company with a similar name']));
   return { keep, drop }; };
-const hasSeries = (entry, keep, cik) => (entry || []).some(e => e.how === 'cik') || ((entry || []).length > 0 && keep.has(Number(cik)));
+const hasSeries = (entry, keep, cik) => (entry || []).some(e => e.how === 'cik' || e.how === 'tie') || ((entry || []).length > 0 && keep.has(Number(cik)));
 const slim = s => ({ ticker: s.ticker, name: s.name, category: s.category, first: s.first, last: s.last });
 /** What Sharadar's own rows say of a filer that has no series in the test. → { cause, candidates } */
 function causeOf({ cik, name, tickers }, S, from) {
@@ -51,22 +51,24 @@ function causeOf({ cik, name, tickers }, S, from) {
 const tally = () => ({ filers: 0, cohorts: 0 }); const add = (m, k, n) => { if (!m[k]) m[k] = tally(); m[k].filers++; m[k].cohorts += n || 0; };
 
 /** Hole 1: the departed filers in the band (universe.json → departed) and why each one without a series has none. */
-export function holeDeparted({ departed, filers, vetted, S, from = '2013-01-01' }) {
-  const { keep, drop } = vettedMaps(vetted); const out = { total: tally(), priced: tally(), byCause: {}, detail: [] };
+export function holeDeparted({ departed, filers, vetted, S, from = '2013-01-01', listing = null }) {
+  const { keep, drop } = vettedMaps(vetted); const dr = listingOf(listing).depositary; const out = { total: tally(), priced: tally(), byCause: {}, detail: [] };
   for (const d of departed || []) { const n = d.cohorts || 0; out.total.filers++; out.total.cohorts += n;
     if (hasSeries(filers[d.cik], keep, d.cik)) { out.priced.filers++; out.priced.cohorts += n; continue; }
     let cause, candidates = [];
-    if (drop.has(d.cik)) cause = 'read on the vetted list and left out: ' + drop.get(d.cik);
+    if (dr.has(d.cik) && !dr.get(d.cik)) cause = DEPOSITARY;
+    else if (drop.has(d.cik)) cause = 'read on the vetted list and left out: ' + drop.get(d.cik);
     else { const c = causeOf({ cik: d.cik, name: d.name, tickers: [] }, S, from); candidates = c.candidates; cause = c.cause || (d.form25 ? 'no trace in Sharadar; left a Form 25 (a listed security was delisted)' : 'no trace in Sharadar; no Form 25'); }
     add(out.byCause, cause, n); out.detail.push({ cik: d.cik, name: d.name, sic: d.sic, cause, cohorts: n, firstCohort: d.firstCohort, lastCohort: d.lastCohort, form25: !!d.form25, lastAnnual: d.lastAnnual, candidates: candidates.slice(0, 6).map(slim) }); }
   return out;
 }
+const DEPOSITARY = 'left out by rule: a depositary receipt that stands for a number of shares other than one (listing-ties.json)';
 /** Hole 2: the store's screenable companies with no series in the Sharadar store, and why. */
-export function holeStore({ companies, filers, vetted, S, from = '2013-01-01' }) {
-  const { keep } = vettedMaps(vetted); const out = { total: 0, priced: 0, byCause: {}, detail: [] };
+export function holeStore({ companies, filers, vetted, S, from = '2013-01-01', listing = null }) {
+  const { keep } = vettedMaps(vetted); const dr = listingOf(listing).depositary; const out = { total: 0, priced: 0, byCause: {}, detail: [] };
   for (const c of companies || []) { if (!(c.domestic && !c.financial)) continue; out.total++;
     if (hasSeries(filers[c.cik], keep, c.cik)) { out.priced++; continue; }
-    const r = causeOf({ cik: c.cik, name: c.name, tickers: [c.ticker, ...(c.tickers || [])].filter(Boolean) }, S, from); const cause = r.cause || 'no trace in Sharadar';
+    const r = causeOf({ cik: c.cik, name: c.name, tickers: [c.ticker, ...(c.tickers || [])].filter(Boolean) }, S, from); const cause = dr.has(c.cik) && !dr.get(c.cik) ? DEPOSITARY : r.cause || 'no trace in Sharadar';
     add(out.byCause, cause, 0); out.detail.push({ cik: c.cik, ticker: c.ticker, name: c.name, exchange: c.exchange, sic: c.sic, cause, candidates: r.candidates.slice(0, 6).map(slim) }); }
   return out;
 }
@@ -117,7 +119,8 @@ export async function main(argv) {
   const want = new Set((cross.rows || []).filter(r => r.cls === 'apart').flatMap(r => r.sharadar || [])); const actions = new Map(); let col = null, seen = 0;
   await eachRow(actionsFile, (f, h) => { if (!col) col = { date: h.indexOf('date'), action: h.indexOf('action'), ticker: h.indexOf('ticker') }; seen++; const t = (f[col.ticker] || '').trim(); if (!want.has(t)) return; const action = (f[col.action] || '').trim().toLowerCase(); if (!STRUCTURAL.has(action) && action !== 'dividend') return; if (!actions.has(t)) actions.set(t, []); actions.get(t).push({ date: (f[col.date] || '').slice(0, 10), action }); });
   console.log(`actions: ${nf(seen)} rows read, kept for ${nf(actions.size)} of the ${nf(want.size)} series of the companies apart`);
-  const H1 = holeDeparted({ departed: universe.departed || [], filers, vetted, S, from }), H2 = holeStore({ companies: universe.companies, filers, vetted, S, from }), H3 = holeApart({ rows: cross.rows, actions, S });
+  const listing = await read(path.join(data, 'listing-ties.json'), null);
+  const H1 = holeDeparted({ departed: universe.departed || [], filers, vetted, S, from, listing }), H2 = holeStore({ companies: universe.companies, filers, vetted, S, from, listing }), H3 = holeApart({ rows: cross.rows, actions, S });
   const stamp = new Date().toISOString().slice(0, 10); const madeUp = !/^Sharadar bulk files/.test(meta.source || ''); const pick = H => { const { detail, ...rest } = H; return rest; };
   await fs.mkdir(OUT, { recursive: true }); const name = `compounder-holes-${stamp}${madeUp ? '-made-up' : ''}`;
   await fs.writeFile(path.join(OUT, name + '.md'), reportLines({ stamp, H1, H2, H3, madeUp }).join('\n') + '\n'); await fs.writeFile(path.join(OUT, name + '.json'), JSON.stringify({ stamp, madeUp, from, departed: pick(H1), store: pick(H2), apart: pick(H3) }, null, 1));
