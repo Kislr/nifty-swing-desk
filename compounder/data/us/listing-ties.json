@@ -1,6 +1,6 @@
 {
  "asOf": "2026-12-26",
- "note": "Read by scripts/compounder-sharadar-us.mjs. SEC filer numbers and the names EDGAR gives them, nothing of Sharadar's. `ties`: a filer the screen knows (cik) whose shares Sharadar files under another SEC number (to) - the same listed company before it re-registered, or a merger that kept the listing. The loader prices the filer through those series (how: tie); the backtest uses a tie as it stands, up to `until` where there is one, and where the successor is itself in a cohort the series is the successor's alone. Each was checked on 26 Dec 2026 against Sharadar's Tickers table read on the owner's computer: the SEC number the series is filed under, and that its prices run back before the re-registration. `depositary`: a foreign-domiciled filer left out because price times shares outstanding is not its market value - throughout, or from `ratioFrom`. The owner's to change; the load must be run again after any change.",
+ "note": "Read by scripts/compounder-sharadar-us.mjs. SEC filer numbers and the names EDGAR gives them, nothing of Sharadar's. `ties`: a filer the screen knows (cik) whose shares Sharadar files under another SEC number (to) - the same listed company before it re-registered, or a merger that kept the listing. The loader prices the filer through those series (how: tie); the backtest uses a tie as it stands, up to `until` where there is one (and through only the series that start on or after `seriesFrom`, where the other SEC number has more than one), and where the successor is itself in a cohort the series is the successor's alone. Each was checked on 26 Dec 2026 against Sharadar's Tickers table read on the owner's computer: the SEC number the series is filed under, and that its prices run back before the re-registration. `depositary`: a foreign-domiciled filer left out because price times shares outstanding is not its market value - throughout, or from `ratioFrom`. The owner's to change; the load must be run again after any change.",
  "ties": [
   {
    "cik": 48039,
@@ -50,6 +50,13 @@
    "to": 1999001,
    "toName": "Six Flags Entertainment Corporation/NEW",
    "why": "the listed company itself, before the merger that put its shares under a new registrant"
+  },
+  {
+   "cik": 813828,
+   "name": "Paramount Global",
+   "to": 2041610,
+   "toName": "Skydance Corp",
+   "why": "the listed company itself, before the merger that put its shares under a new registrant; checked only as far as this: Sharadar files its other share class under that SEC number - the series the tie reaches is to be read in ties.json after the load"
   },
   {
    "cik": 884713,
@@ -224,6 +231,15 @@
    "why": "the listed company itself, before it re-registered under a new holding company or a new domicile"
   },
   {
+   "cik": 1635718,
+   "name": "Gannett Media Corp.",
+   "to": 1579684,
+   "toName": "USA TODAY Co., Inc.",
+   "seriesFrom": "2015-06-01",
+   "until": "2019-11-19",
+   "why": "the listed company from its spin-off in June 2015 to its purchase in November 2019 by the company that took its name and, in Sharadar, its price series: of the two series filed under the buyer's SEC number, the one that starts at the spin-off, up to the last price day of the buyer's own"
+  },
+  {
    "cik": 1636023,
    "name": "WRKCo Inc.",
    "to": 1732845,
@@ -275,12 +291,17 @@
    "cik": 897448,
    "name": "AMARIN CORP PLC\\UK",
    "ratioFrom": "2025-04-11",
-   "why": "its US listing is a depositary share that stands for a number of ordinary shares other than one from this date"
+   "why": "its US listing is a depositary share that stands for a number of ordinary shares other than one from this date (the change of ratio is in Sharadar's actions on that day)"
   },
   {
    "cik": 1191070,
    "name": "Neuphoria Therapeutics Inc.",
    "why": "its US listing is a depositary share that stands for a number of ordinary shares other than one in the window"
+  },
+  {
+   "cik": 1210618,
+   "name": "SPI Energy Co., Ltd.",
+   "why": "its US listing was a depositary share from January 2016 and its ratio changed in September 2017 (Sharadar's actions); when it stopped being one is in no file here, so it is left out throughout; found by the load's own check on 26 Dec 2026"
   },
   {
    "cik": 1479615,
@@ -306,6 +327,12 @@
    "cik": 1704292,
    "name": "Zai Lab Ltd",
    "why": "its US listing is a depositary share that stands for a number of ordinary shares other than one in the window"
+  },
+  {
+   "cik": 1872812,
+   "name": "TC BioPharm (Holdings) plc",
+   "ratioFrom": "2023-12-15",
+   "why": "its US listing is a depositary share that stands for a number of ordinary shares other than one from this date (the first of three changes of ratio in Sharadar's actions); found by the load's own check on 26 Dec 2026"
   }
  ]
 }
