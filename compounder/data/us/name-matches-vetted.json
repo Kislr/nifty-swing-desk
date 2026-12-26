@@ -1,0 +1,370 @@
+{
+ "asOf": "2026-12-26",
+ "note": "The filers the Sharadar loader tied to a price series by name and not by SEC number, read one by one on 26 Dec 2026 before any backtest result existed (reports/compounder-name-matches-vetted-2026-12-26.md). SEC filer numbers and EDGAR names only - nothing of the licensed data. The backtest uses a name match only if its cik is under keep, and only up to `until` where an entry has one; a filer the loader ties by name that is in neither list is left out until it has been read.",
+ "keep": [
+  {
+   "cik": 64670,
+   "name": "MEDTRONIC INC",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 81318,
+   "name": "Yuma Energy, Inc.",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 92416,
+   "name": "SOUTHWEST GAS CORP",
+   "until": "2016-12-31",
+   "why": "the listed company itself until a holding company took the listing over; it went on filing as that company's subsidiary"
+  },
+  {
+   "cik": 108772,
+   "name": "XEROX CORP",
+   "until": "2019-07-31",
+   "why": "the listed company itself until a holding company took the listing over; it went on filing as that company's subsidiary"
+  },
+  {
+   "cik": 742126,
+   "name": "US Ecology Holdings, Inc.",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 785815,
+   "name": "ROCKY MOUNTAIN CHOCOLATE FACTORY INC",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 926761,
+   "name": "CANTERBURY PARK HOLDING CORP",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1000229,
+   "name": "CORE LABORATORIES N V",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1025561,
+   "name": "SharpLink Gaming Ltd.",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1056239,
+   "name": "L 3 COMMUNICATIONS HOLDINGS INC",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1058057,
+   "name": "MARVELL TECHNOLOGY GROUP LTD",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1094019,
+   "name": "NEWTEK BUSINESS SERVICES, INC.",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1100441,
+   "name": "RTI SURGICAL, INC.",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1137861,
+   "name": "WRIGHT MEDICAL GROUP INC",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1209821,
+   "name": "ENLINK MIDSTREAM, INC.",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1277856,
+   "name": "CARDTRONICS PLC",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1289790,
+   "name": "Macquarie Infrastructure Corp",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1293282,
+   "name": "TechTarget Holdings Inc.",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1305014,
+   "name": "ASHLAND LLC",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1334814,
+   "name": "ZILLOW INC",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1358831,
+   "name": "LEGACY RESERVES LP",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1566049,
+   "name": "Arcturus Therapeutics Ltd.",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1578318,
+   "name": "Envision Healthcare Holdings, Inc.",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1624899,
+   "name": "STERIS Ltd",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1690666,
+   "name": "Xperi Corp",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1707258,
+   "name": "Amesite Inc.",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1772757,
+   "name": "DraftKings Holdings Inc.",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  },
+  {
+   "cik": 1844224,
+   "name": "FREYR Battery",
+   "why": "the listed company itself, before it re-registered under a new SEC number"
+  }
+ ],
+ "drop": [
+  {
+   "cik": 4515,
+   "name": "AMERICAN AIRLINES, INC.",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 72909,
+   "name": "NORTHERN STATES POWER CO /WI/",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 319687,
+   "name": "UNITED AIRLINES, INC.",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 353394,
+   "name": "Leidos, Inc.",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 704172,
+   "name": "PHI GROUP INC",
+   "why": "a different company with a similar name, or the other side of a spin-off or acquisition"
+  },
+  {
+   "cik": 706688,
+   "name": "AARON'S INC",
+   "why": "a different company with a similar name, or the other side of a spin-off or acquisition"
+  },
+  {
+   "cik": 722077,
+   "name": "AMC ENTERTAINMENT INC",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 731657,
+   "name": "SPIRE Corp",
+   "why": "a different company with a similar name, or the other side of a spin-off or acquisition"
+  },
+  {
+   "cik": 790528,
+   "name": "RYERSON INC.",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 812233,
+   "name": "OWENS-ILLINOIS GROUP INC",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 884713,
+   "name": "Primo Water Corp /CN/",
+   "why": "a different company with a similar name, or the other side of a spin-off or acquisition"
+  },
+  {
+   "cik": 1030916,
+   "name": "PREMIER HOLDING CORP.",
+   "why": "a different company with a similar name, or the other side of a spin-off or acquisition"
+  },
+  {
+   "cik": 1034563,
+   "name": "ICAHN ENTERPRISES HOLDINGS L.P.",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1035688,
+   "name": "SELECT MEDICAL CORP",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1061937,
+   "name": "HOST HOTELS & RESORTS L.P.",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1068148,
+   "name": "PARK OHIO INDUSTRIES INC/OH",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1123852,
+   "name": "NORTHERN STATES POWER CO",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1300524,
+   "name": "AMERICAN INTERNATIONAL HOLDINGS CORP.",
+   "why": "a different company with a similar name, or the other side of a spin-off or acquisition"
+  },
+  {
+   "cik": 1313536,
+   "name": "SOTHERLY HOTELS LP",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1315718,
+   "name": "Vapor Group, Inc.",
+   "why": "read as a different company with a similar name; not confirmed, and left out"
+  },
+  {
+   "cik": 1344154,
+   "name": "Envision Healthcare Corp",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1345122,
+   "name": "Compass Group Diversified Holdings LLC",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1408057,
+   "name": "iCoreConnect Inc.",
+   "why": "merged into a listed shell company later; the series before the merger is the shell's"
+  },
+  {
+   "cik": 1453684,
+   "name": "Avalon Holding Group, Inc.",
+   "why": "read as a different company with a similar name; not confirmed, and left out"
+  },
+  {
+   "cik": 1465264,
+   "name": "HD SUPPLY, INC.",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1502756,
+   "name": "ZAYO GROUP LLC",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1527190,
+   "name": "National CineMedia, LLC",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1540047,
+   "name": "Nexeo Solutions Holdings, LLC",
+   "why": "merged into a listed shell company later; the series before the merger is the shell's"
+  },
+  {
+   "cik": 1555082,
+   "name": "EP Energy LLC",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1559270,
+   "name": "Starz, LLC",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1561951,
+   "name": "US FOODS, INC.",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1566978,
+   "name": "Alphabet Holding Company, Inc.",
+   "why": "a different company with a similar name, or the other side of a spin-off or acquisition"
+  },
+  {
+   "cik": 1571371,
+   "name": "Summit Materials, LLC",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1586554,
+   "name": "Target Group Inc.",
+   "why": "a different company with a similar name, or the other side of a spin-off or acquisition"
+  },
+  {
+   "cik": 1592782,
+   "name": "Nukkleus Inc.",
+   "why": "merged into a listed shell company later; the series before the merger is the shell's"
+  },
+  {
+   "cik": 1637757,
+   "name": "Clearway Energy LLC",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1645026,
+   "name": "PBF Energy Co LLC",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1647339,
+   "name": "Accenture Holdings plc",
+   "why": "subsidiary or operating partnership that files its own annual report; the listed parent is tied to the same shares by its own SEC number"
+  },
+  {
+   "cik": 1654672,
+   "name": "PINEAPPLE, INC.",
+   "why": "a different company with a similar name, or the other side of a spin-off or acquisition"
+  },
+  {
+   "cik": 1659207,
+   "name": "Fellazo Corp",
+   "why": "read as a different company with a similar name; not confirmed, and left out"
+  },
+  {
+   "cik": 1697834,
+   "name": "Stem Holdings, Inc.",
+   "why": "a different company with a similar name, or the other side of a spin-off or acquisition"
+  },
+  {
+   "cik": 1814974,
+   "name": "BBX Capital, Inc.",
+   "why": "a different company with a similar name, or the other side of a spin-off or acquisition"
+  },
+  {
+   "cik": 1816937,
+   "name": "BOXABL Corp.",
+   "why": "merged into a listed shell company later; the series before the merger is the shell's"
+  },
+  {
+   "cik": 1819663,
+   "name": "Coeptis Therapeutics Inc.",
+   "why": "merged into a listed shell company later; the series before the merger is the shell's"
+  }
+ ]
+}
