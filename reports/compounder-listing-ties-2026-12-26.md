@@ -60,3 +60,27 @@ Unchanged by this pull request. Read from the list: 64 of the 271 have their lar
 ## Next, from home, in this order
 
 Merge and pull; `node scripts/compounder-sharadar-us.mjs` (the load again); `node scripts/compounder-sharadar-crosscheck.mjs`; `node scripts/compounder-holes.mjs`; the session reads the three outputs. Only then the backtest.
+
+## Addendum, the same day — the first real load, and what its check found
+
+The load after the change: 5,986 series kept (5,925 before), 59 of them foreign-domiciled; all 38 ties found their series; 6,023 filers with a series (5,936 before).
+
+**A fault in the first version.** The load was to print any foreign series it kept whose depositary ratio changed inside the window. It printed nothing and could not have: the loader keeps only the closing codes for each series, and the check read that list. Corrected the same day; the line is now printed whether or not there is anything to name.
+
+**What the check then named: five series.** Read against Sharadar's own dates:
+
+| | what the actions table shows | what is done |
+|---|---|---|
+| one already on the list from a date | a change of ratio on that very date | stands |
+| two | a change in 2014 and one in 2015, before either company has an annual report in the repository's files | kept |
+| TC BioPharm (Holdings) plc | three changes from 15 Dec 2023; its only annual report is of April 2024 | **added**, from that date |
+| SPI Energy Co., Ltd. | a depositary share from January 2016, a change in September 2017 | **added**, left out throughout: when it stopped being a depositary share is in no file here, and the date was not supplied from memory |
+
+So the list is 9, not 7, and two of the nine came from the files, not from the session's knowledge. Both additions were later delisted; leaving them out lifts the benchmark a little, which is against the hypothesis, not for it. The load now also counts, for the series the list leaves out, how many show a change of ratio in the actions table at any time — what the files can say for an entry made from knowledge.
+
+**The two filers left open — a second lookup, by ticker and SEC number.**
+
+- Gannett Media Corp. (1635718): Sharadar files two series under the SEC number of the company that bought it in November 2019 and took its name — the buyer's own, which ends on the day of the purchase, and one that starts at Gannett's spin-off in June 2015 and runs to today. The tie takes the second only (`seriesFrom`), up to the last price day of the first (`until`). A holding bought before the purchase and held through it follows that series as Sharadar adjusts it; whether that is the cash and shares a holder received has not been checked.
+- Paramount Global (813828): Sharadar files its other share class under the SEC number of the registrant that took the listing in August 2025, which is a store company with a series of its own. The tie is to that SEC number. Which series it reaches, and how far back its prices run, was not seen in the lookup.
+
+40 ties. Because a tie is by SEC number and the lookups were by name, the load now writes `ties.json` beside the store — each tie and every series it reached — and the session reads all 40 after the load, before the backtest.
