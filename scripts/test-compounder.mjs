@@ -647,6 +647,9 @@ if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.
   function at2(s, d) { return s.find(b => b.d === d).c; }
   assert(second.h[2].stop === '2027-02-10' && second.h[2].a[1] === first.h[2].a[1] && second.h[2].a[2] === first.h[2].last[1] && second.h[2].a[3] === first.h[2].last[1] && second.counts.stopped === 1, 'paper record: a holding the source no longer knows has ended at the last close the record saw; what was stored stands and later dates carry it');
   assert(second.h[3].noFetch === 'http 500' && second.h[3].stop === null && second.counts.carried === 1 && second.h[3].a[3] === first.h[3].last[1], 'paper record: a request that fails is not an end — the holding is carried for the week and says so');
+  const lastDay = PR.markCohort({ cohort, prev: first, grid: g1, dates: dts, fetched: new Map([['T1', ok(up)], ['T2', ok(dn)], ['T3', ok(up)], ['T4', ok([{ d: '2027-02-24', c: 80 }])]]), tickerNow: () => null });
+  assert(lastDay.h[4].stop === '2027-02-24' && lastDay.h[4].noFetch === undefined && lastDay.h[4].a[1] === first.h[4].a[1] && lastDay.h[4].a[2] === first.h[4].last[1] && lastDay.h[4].last[0] === '2027-02-10' && lastDay.counts.stopped === 1 && lastDay.counts.carried === 0,
+    'paper record: when the source answers for a holding with only its last day, the holding has ended on that day, at the last close the record saw — it is not carried as a week without an answer');
   const third = PR.markCohort({ cohort, prev: second, grid: g1, dates: dts, fetched: new Map([['N1', ok(up)], ['T2', ok(dn)], ['T3', ok(up)], ['T4', ok(dn)]]), tickerNow: cik => (cik === 1 ? 'N1' : null) });
   assert(third.h[2].stop === null && third.h[3].noFetch === undefined && third.counts.live === 4, 'paper record: an answer that has a close on the cohort\'s date is the holding\'s series and stands, also after a gap that looked like an end');
 
