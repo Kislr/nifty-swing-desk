@@ -111,7 +111,7 @@ const slimRow = r => (r.decile === 1 ? r : { cik: r.cik, ticker: r.ticker, name:
 export function valueOnGrid(bars, grid, date, dates, stale = STALE_BARS) {
   if (!bars || !bars.length) return { error: 'no bars' };
   let k = -1; for (let j = 0; j < bars.length && bars[j].d <= date; j++) k = j;
-  if (k < 0 || !(bars[k].c > 0) || daysBetween(bars[k].d, date) > 10) return { error: 'no close on the cohort date' };
+  if (k < 0 || !(bars[k].c > 0) || daysBetween(bars[k].d, date) > 10) return { error: 'no close on the cohort date', first: bars[0].d, last: bars[bars.length - 1].d, n: bars.length, at: k >= 0 ? [bars[k].d, bars[k].c] : null };   // the detail is for the log: what the answer did hold
   const base = bars[k].c; const a = []; let j = k;
   for (const g of grid) { while (j + 1 < bars.length && bars[j + 1].d <= g) j++; a.push(r5(bars[j].c / base)); }
   const lastBar = bars[bars.length - 1]; const li = onOrBefore(dates, lastBar.d); const stopped = li >= 0 && dates.length - 1 - li > stale;
@@ -124,15 +124,15 @@ export function carryForward(prev, prevGrid, grid, ended) {
 }
 /** Marks one cohort. `fetched`: Map symbol → { bars, error } ('not found' / 'no data' = the source has no such series any more).
  *  `tickerNow(cik)`: the company's ticker on SEC's list today, so a holding is followed by its SEC number through a change of ticker.
- *  → { grid, h: { cik: { t, a, last, stop, noFetch? } }, counts } */
+ *  → { grid, h: { cik: { t, a, last, stop, noFetch? } }, counts, leftOut: [{ cik, ticker, decile, why, first, last, bars, at }] } — leftOut: never valued, and why */
 export function markCohort({ cohort, prev, grid, dates, fetched, tickerNow }) {
-  const h = {}; const counts = { live: 0, stopped: 0, carried: 0, dropped: 0 }; const gone = e => e === 'not found' || e === 'no data' || e === 'no bars';
+  const h = {}; const counts = { live: 0, stopped: 0, carried: 0, dropped: 0 }; const leftOut = []; const gone = e => e === 'not found' || e === 'no data' || e === 'no bars';
   for (const r of cohort.rows) { const was = prev && prev.h[r.cik]; const sym = (tickerNow && tickerNow(r.cik)) || r.ticker; let f = fetched.get(sym); if ((!f || f.error) && sym !== r.ticker && fetched.get(r.ticker) && !fetched.get(r.ticker).error) f = fetched.get(r.ticker);
     const v = f && !f.error ? valueOnGrid(f.bars, grid, cohort.date, dates) : { error: (f && f.error) || 'not asked' };
     if (!v.error) { h[r.cik] = { t: sym, a: v.a, last: v.last, stop: v.stop }; v.stop ? counts.stopped++ : counts.live++; continue; }   // an answer with a close on the cohort's date is this holding's series, and stands — also after a gap that looked like an end
-    if (!was) { counts.dropped++; continue; }                                   // never valued: at the opening it is left out of the cohort before the file is written
+    if (!was) { counts.dropped++; leftOut.push({ cik: r.cik, ticker: sym, decile: r.decile, why: v.error, first: v.first || null, last: v.last || null, bars: v.n || 0, at: v.at || null }); continue; }                                   // never valued: at the opening it is left out of the cohort before the file is written
     const ended = gone(v.error) || !!was.stop; h[r.cik] = carryForward(was, prev.grid, grid, ended); if (ended) counts.stopped++; else { h[r.cik].noFetch = v.error; counts.carried++; } }
-  return { grid, h, counts };
+  return { grid, h, counts, leftOut };
 }
 
 /* ---------- the record ---------- */
@@ -204,6 +204,13 @@ export async function fetchAll(symbols, { chartFn = chart, range = '2y', log = (
     out.set(s, r.error ? { error: r.error, bars: [] } : { bars: r.bars.map(b => ({ d: b.d, c: b.c })) }); if (++n % 300 === 0) log(`  ${n}/${symbols.length} asked`); }
   return out;
 }
+/** The companies a cohort could not hold, for the log: how many for each reason, then each one with what the source's answer did hold. */
+export function leftOutLines(leftOut, max = 40) {
+  if (!leftOut.length) return []; const by = {}; for (const x of leftOut) by[x.why] = (by[x.why] || 0) + 1;
+  const lines = ['  left out, by reason: ' + Object.entries(by).map(([k, n]) => `${n} ${k}`).join('; ') + ` (${leftOut.filter(x => x.decile === 1).length} of them in the top decile)`];
+  for (const x of leftOut.slice(0, max)) lines.push(`    ${x.ticker} (SEC ${x.cik}, decile ${x.decile}): ${x.why}` + (x.bars ? ` — the answer holds ${x.bars} bars, ${x.first} to ${x.last}` + (x.at ? `; last close on or before the date: ${x.at[0]} at ${x.at[1]}` : '; none on or before the date') : ''));
+  if (leftOut.length > max) lines.push(`    … and ${leftOut.length - max} more`); return lines;
+}
 const fetchStats = fetched => { let ok = 0, gone = 0, failed = 0; for (const f of fetched.values()) { if (!f.error) ok++; else if (f.error === 'not found' || f.error === 'no data') gone++; else failed++; } return { ok, gone, failed, asked: fetched.size }; };
 
 export async function main(argv = []) {
@@ -228,6 +235,7 @@ export async function main(argv = []) {
     console.log(`REHEARSAL — a made-up cohort on ${date}. It is back-dated and holds only companies still listed today: not a record, not a result, and nothing is written.`);
     console.log(`  band ${sel.counts.ranked} (top decile ${sel.counts.top}); asked ${st.asked}: ${st.ok} answered, ${st.gone} unknown to the source, ${st.failed} failed`);
     console.log(`  valued ${M.counts.live + M.counts.stopped} (${M.counts.stopped} series ended), left out ${M.counts.dropped}; grid ${grid.join(' ')}`);
+    for (const l of leftOutLines(M.leftOut)) console.log(l);
     console.log(`  arithmetic check: top ${(c0.ret.main.top * 100).toFixed(2)}%, band ${(c0.ret.main.bench * 100).toFixed(2)}%, Russell 2000 ${c0.ret.index == null ? 'n/a' : (c0.ret.index * 100).toFixed(2) + '%'} from ${date} to ${last}, after the cost of buying`);
     if (st.failed > MAX_FETCH_ERRORS * st.asked) throw new Error(`${st.failed} of ${st.asked} requests failed: above the ${MAX_FETCH_ERRORS * 100}% a real run allows`);
     return { rehearsal: true, sel, st, M, R };
@@ -256,10 +264,10 @@ export async function main(argv = []) {
         const rows = o.cohort.rows.filter(r => M.h[r.cik]); const leftOut = o.cohort.rows.length - rows.length; const top = rows.filter(r => r.decile === 1).length;
         const file = { date: o.date, opened: last, screenVersion: screen.version, edgarStore: factsAsOf, costPerSide: COST, holdDays: HOLD_DAYS,
           note: 'Written once by scripts/compounder-paper.mjs under compounder/PAPER.md and never rewritten. EDGAR filings on or before the date; the close of the date. Deciles are those of the whole band as ranked, before any company was left out for want of a return series.',
-          counts: Object.assign({}, o.sel.counts, { leftOutNoReturnSeries: leftOut, held: rows.length, heldTop: top }), rows };
+          counts: Object.assign({}, o.sel.counts, { leftOutNoReturnSeries: leftOut, held: rows.length, heldTop: top }), leftOut: M.leftOut, rows };
         const fp = path.join(pdir, `cohort-${o.date}.json`); await fs.writeFile(fp, JSON.stringify(file), { flag: 'wx' });   // wx: never over a file that exists
         cohorts.push(file); state.cohorts[o.date] = { grid: M.grid, h: M.h, final: false, marked: last };
-        console.log(`cohort ${o.date}: OPENED — band ${rows.length} (top decile ${top}); ${leftOut} left out, no return series at the source`); }
+        console.log(`cohort ${o.date}: OPENED — band ${rows.length} (top decile ${top}); ${leftOut} left out, no return series at the source`); for (const l of leftOutLines(M.leftOut)) console.log(l); }
       state.asOf = last; await fs.writeFile(path.join(pdir, 'marks.json'), JSON.stringify(state));
     } else console.log('no open cohort and none to open: nothing to ask the price source for');
   }
