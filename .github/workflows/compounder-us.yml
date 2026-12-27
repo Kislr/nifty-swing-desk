@@ -2,8 +2,10 @@ name: Compounder US fundamentals
 
 on:
   schedule:
-    # Quarterly, a few weeks after each 10-K/10-Q wave: 15 Jan / Apr / Jul / Oct at 02:30 UTC (08:00 IST)
-    - cron: '30 2 15 1,4,7,10 *'
+    # Quarterly: 6 Jan / Apr / Jul / Oct at 02:30 UTC (08:00 IST). Moved from the 15th on 27 Dec 2026 (owner's decision, README step A6):
+    # the paper record opens a quarter's cohort only once this job has run on or after the cohort's date (compounder/PAPER.md). The
+    # 6th is after the latest first trading day a quarter can have (the 4th) and after that day's filings are on EDGAR.
+    - cron: '30 2 6 1,4,7,10 *'
   workflow_dispatch:
     inputs:
       limit:
