@@ -28,7 +28,7 @@ Exactly what was tested, and nothing else:
 
 1. The weekly job opens it at its first run after the cohort's date **once the EDGAR store has been refreshed on or after that date**, so every annual report filed by the date is in the store. The store is refreshed on the 6th of January, April, July and October — moved from the 15th on 27 Dec 2026, the owner's decision, before the first entry — so a cohort is normally opened within about ten days of its date. The 6th is after the latest first trading day a quarter can have.
 2. Only reports filed on or before the date are read, and the price is the close of the date. The job has no choice to make.
-3. Each company's return series is asked of the price source at the opening. A company the source has no series for is left out and counted.
+3. Each company's return series is asked of the price source at the opening. A company the source has no series for is left out and counted — in practice one whose shares stopped trading in the days between the date and the opening. Each is named in the log and in the cohort file, with what the source still showed.
 4. The members are written to `compounder/data/us/paper/cohort-DATE.json` once. The file is never rewritten; the code refuses to.
 5. **A cohort not opened within 28 days of its date is recorded as missed and is not filled in later.**
 
@@ -37,12 +37,13 @@ Exactly what was tested, and nothing else:
 - **Public data only:** annual reports from EDGAR, closes from Yahoo. No Sharadar file is used, and none can be: the job runs on GitHub, where they are not.
 - **Returns are total returns.** Each weekly run asks the price source afresh for every holding of an open cohort and takes the ratio of two adjusted closes from one answer. The price store's own older bars are not used for returns: they are not re-adjusted after a split or a dividend.
 - **A holding is followed by its SEC number.** If the company's ticker changes, the new one is asked for.
-- **A holding whose series has ended** — the source no longer knows it, or its last bar is more than ten trading days old — is closed at the last close the record saw, at the next mark:
+- **A holding whose series has ended** — the source no longer knows it, or answers with only its last day or days, or its last bar is more than ten trading days old — is closed at the last close the record saw, at the next mark:
   - in full, if it was acquired;
   - less the test's haircut (30% NYSE, 55% otherwise) for anything else, and for an ending nobody has classified yet;
   - at nothing on the pessimistic row.
   The money earns the benchmark's return from there, as in the test.
 - **Classifying an ending** is done by hand from EDGAR (Form 25, 8-K, Form 15) into `compounder/data/us/paper/departures.json`, by SEC number, with the filing named. Until it is, the page lists the holding as awaiting a reading.
+- **Found by the rehearsal of 27 Dec 2026, before the first entry:** once a share stops trading, the source keeps answering for its symbol but with its last day only. The second form of ending above was added for it; without it such a holding would have been carried week after week as unanswered and never closed.
 - **A week in which more than 2% of the price requests fail writes nothing.** The next run tries again.
 
 ## What is read, and when
