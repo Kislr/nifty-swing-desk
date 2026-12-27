@@ -73,3 +73,16 @@ Given the same day, after the session's opinion on each was asked for and given.
 6. **A month, bought last** — after everything that can be built without the file is built, and after the three known limits of the roadmap are closed, so that the size of what remains to be filled is known before anything is paid for.
 
 Still to be written before the load: the field table (item 2 above), from Sharadar's public documentation.
+
+## Addendum 2 — 27 Dec 2026, later the same day: which share count, decided before anything is bought
+
+**Found on 27 Dec, after addendum 1, while the compounder's page was built:** a market value is the close × the share count of the latest annual report, and after a split dated later than that report the count is stale by the split's ratio. The test of 26 Dec has this arithmetic and its verdict stands (README, known limit C1). The question for this run is which arithmetic it uses. **The owner's decisions, 27 Dec 2026:**
+
+1. **The corrected count decides** — the report's count brought up to the cohort's date by every split on file after the report. The test's own, uncorrected arithmetic is run as well and reported beside it. A fault known before a run is not run on purpose.
+2. **The owner's question: could the test's own arithmetic be the more accurate of the two?** Overall, no: after a split the uncorrected value is wrong by the split's ratio. In single cases, yes — a split dated after the report whose shares the report's count already includes, or a split record that is itself wrong, would make the correction count twice. So the choice is not left to belief:
+   - **Before any return is computed**, for every company-cohort where the two arithmetics give a different market value, each is compared with an independent one — the file's own market-value field if it is dated on or near the cohort's date (settled when the field table is written), otherwise the share count of the first report filed after the cohort's date. Later information is used here to audit a figure, never to choose a holding.
+   - **The arithmetic that is closer in more of those cases decides the run; the other is reported beside it.** The count is written into the report before the returns are.
+   - If no independent value can be had, item 1 stands as it is.
+3. **What a count of a known limit leads to (README, C0):** the verdict of 26 Dec stands whatever is found. If a limit touches more than 1% of the benchmark's holdings, one corrected run of the 2015–2025 test is reported beside that verdict, as the disputed-prices row was. It does not replace it.
+
+Nothing else in this file changes.
