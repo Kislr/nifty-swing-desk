@@ -1,0 +1,4 @@
+{
+  "$comment": "Holdings of the paper record whose price series has ended, classified by hand from EDGAR (compounder/PAPER.md). One entry per company: cik (SEC number), name (EDGAR's), kind (acquired | failed | otc | other), date, source (the filing: form and date). Public facts only.",
+  "departures": []
+}

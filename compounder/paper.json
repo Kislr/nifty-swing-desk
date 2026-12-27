@@ -1,0 +1,5 @@
+{
+  "$comment": "The compounder's paper record (compounder/PAPER.md). start: no cohort is dated before this. stopped: null while the record runs; a date (YYYY-MM-DD) stops it — no cohort on or after that date is opened, and open ones run to their exits.",
+  "start": "2027-01-01",
+  "stopped": null
+}

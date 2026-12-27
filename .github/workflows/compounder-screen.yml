@@ -2,8 +2,14 @@ name: Compounder US screen
 
 on:
   workflow_dispatch:
+    inputs:
+      rehearse:
+        description: 'Rehearse the paper record only: a made-up cohort on a past date, fetched and marked for real, printed in the log. Nothing is written.'
+        type: boolean
+        default: false
   schedule:
-    # Weekly, Monday 03:00 UTC: re-run the screen on the committed store (new 10-Ks arrive via the quarterly fundamentals job)
+    # Weekly, Monday 03:00 UTC: re-run the screen on the committed store (new 10-Ks arrive via the quarterly fundamentals job),
+    # then the paper record (compounder/PAPER.md): today's list, a cohort if one is due, the marks
     - cron: '0 3 * * 1'
 
 permissions:
@@ -16,16 +22,26 @@ concurrency:
 jobs:
   screen:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - run: npm test
+      - name: Rehearse the paper record (writes nothing)
+        if: ${{ inputs.rehearse }}
+        run: node scripts/compounder-paper.mjs --rehearse
       - name: Run the screen
+        if: ${{ !inputs.rehearse }}
         run: node scripts/compounder-screen.mjs
+      # The paper record asks Yahoo for every holding of an open cohort (about 1,200 symbols, four minutes). A run in which the source
+      # fails writes nothing and fails the job, so the alert below goes out; the screen's result above is still committed.
+      - name: Paper record
+        if: ${{ !inputs.rehearse }}
+        run: node scripts/compounder-paper.mjs
       - name: Commit the result
+        if: ${{ !inputs.rehearse && (success() || failure()) }}
         run: |
           git config user.name "swing-desk-bot"
           git config user.email "swing-desk-bot@users.noreply.github.com"
