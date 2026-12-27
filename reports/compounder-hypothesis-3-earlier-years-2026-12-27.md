@@ -60,3 +60,16 @@ The Fundamentals plan at full history is $39 a month or $399 a year (the Bundle 
 4. The 70% reading of the check.
 5. The consequence of a pass, and that the earlier years alone decide.
 6. A month or a year.
+
+## Addendum 1 — 27 Dec 2026: the owner's answers. The file is final, but for the field table
+
+Given the same day, after the session's opinion on each was asked for and given. Three things were said to the owner before he answered and belong on the record: the earlier years are unseen by this screen but not by the research that suggested it, so a pass there counts for less than a pass on new years would; the verdict will rest largely on one fall, 2007–09; and a second fail is the likelier outcome, the first run having sat on the bar.
+
+1. **The rule of 23 Nov is amended** as this file says, and no further.
+2. **The window stands:** 2 Jan 2003 → 1 Oct 2013, 44 cohorts.
+3. **The band and floor — changed from the proposal: the scaled band decides.** On each cohort date the band is $300M–$10,000M and the floor $3M a day, each multiplied by the Russell 2000's close on that date over its close on 2 Jan 2015, the index read from the public source the repository's price store already copies it from. The same dollars in 2003 would mark out relatively much larger companies than the ones the screen is for. The unchanged dollars are run beside the rows and decide nothing. Settled before any file is seen.
+4. **The check of the two stores — one step added.** 70% or more of the top deciles shared on average: the same screen. 50% to 70%: a neighbouring screen — the run is made, and a pass is support for the idea, not for the weekly list. **Below 50%: the run is not made** until the cause is found in the definitions and the field table corrected, before any return is computed, and the correction is written here.
+5. **The decision rule stands, with two changes.** The earlier years alone decide; a fail closes the screen with nothing further bought. **The paper record starts now, not on a pass** (the owner, to gather forward evidence sooner): by a rule file of its own, written before its first entry; it stops if the earlier-years run fails. **And it is not read at twelve months if the benchmark has had no fall of 15% or more by then:** it runs on until one has, since nothing can be read on the claim before that.
+6. **A month, bought last** — after everything that can be built without the file is built, and after the three known limits of the roadmap are closed, so that the size of what remains to be filled is known before anything is paid for.
+
+Still to be written before the load: the field table (item 2 above), from Sharadar's public documentation.
