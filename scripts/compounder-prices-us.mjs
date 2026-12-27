@@ -52,7 +52,7 @@ export function parseChart(json) {
 }
 
 let lastTick = 0; const RPS = Number(process.env.YAHOO_RPS || 6);
-async function chart(symbol, range) {
+export async function chart(symbol, range) {
   const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol(symbol))}?range=${range}&interval=1d&events=div%2Csplit`;
   for (let t = 0; t < 4; t++) {
     const wait = lastTick + 1000 / RPS - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); lastTick = Date.now();
