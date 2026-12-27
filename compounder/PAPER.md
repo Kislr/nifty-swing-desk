@@ -26,7 +26,7 @@ Exactly what was tested, and nothing else:
 
 ## How a cohort is opened
 
-1. The weekly job opens it at its first run after the cohort's date **once the EDGAR store has been refreshed on or after that date**, so every annual report filed by the date is in the store. The store is refreshed on the 15th of January, April, July and October, so a cohort is normally opened about two weeks after its date.
+1. The weekly job opens it at its first run after the cohort's date **once the EDGAR store has been refreshed on or after that date**, so every annual report filed by the date is in the store. The store is refreshed on the 6th of January, April, July and October — moved from the 15th on 27 Dec 2026, the owner's decision, before the first entry — so a cohort is normally opened within about ten days of its date. The 6th is after the latest first trading day a quarter can have.
 2. Only reports filed on or before the date are read, and the price is the close of the date. The job has no choice to make.
 3. Each company's return series is asked of the price source at the opening. A company the source has no series for is left out and counted.
 4. The members are written to `compounder/data/us/paper/cohort-DATE.json` once. The file is never rewritten; the code refuses to.
@@ -64,7 +64,7 @@ Exactly what was tested, and nothing else:
 |---|---|---|
 | prices | Sharadar | Yahoo |
 | who is in the band | every filer of the day, departed ones included | every company on SEC's ticker list when the store is refreshed after the date |
-| a company that leaves in the two weeks between the date and the opening | held | **missing** — it is no longer on the list. A handful a cohort at most; they cannot be counted |
+| a company that leaves in the few days between the date and the store's refresh on the 6th | held | **missing** — it is no longer on the list. A handful a cohort at most; they cannot be counted |
 | a move over the counter | closed at the move, less the haircut | held at the prices the source still gives, until its series ends |
 | the day a close-out's money is parked | the day | the next mark |
 | the last close of an ended series | the last traded | the last the weekly run saw — up to a week earlier |
@@ -72,7 +72,7 @@ Exactly what was tested, and nothing else:
 
 **The last row is a correction, made before the first entry.** On 27 Dec 2026, while the page was built, the first name on the list was a company worth about $120,000M, in the band at $4,846M: it had split 25-for-1 since its annual report. A reverse split errs the other way and puts a very small company in the band. The record corrects it from the price store's own record of splits (a spin-off's price adjustment, which the source files as a split, is left out: no share changes hands in one). The test of 26 Dec has the uncorrected arithmetic; its verdict stands, and how many of its holdings were affected is not known.
 
-The second and third rows lean the record slightly in the screen's favour or against it by an unknown, small amount. Moving the quarterly EDGAR refresh to the first days of the quarter would shrink them; that is the owner's call and is not made here.
+The second and third rows lean the record slightly in the screen's favour or against it by an unknown, small amount. The quarterly EDGAR refresh was moved from the 15th to the 6th for this reason (27 Dec 2026, the owner's decision): the gap is two to five days, not two weeks.
 
 ## What this record is not
 

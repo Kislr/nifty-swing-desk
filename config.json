@@ -114,8 +114,8 @@
       "text": "The twenty-one books, the reading (A21): six months from book 21's first day. The data conditions, the command and the decision rule are in reports/reminders-2027.md and reports/momentum-books-reading-rule-2026-11-23.md. After it, the final audit."
     },
     {
-      "date": "2027-01-18",
-      "text": "US compounder, paper record: the first cohort (first trading day of January) is opened by this Monday's run, the first after the EDGAR refresh of the 15th. Actions → Compounder US screen: the log should say 'cohort … OPENED' with the band and top-decile counts and why any company was left out; compounder/data/us/paper/ should hold a cohort file; compounder.html should show one cohort. 'waiting' means the refresh of the 15th did not run (Actions → Compounder US fundamentals → Run workflow, then this one). Not opened within 28 days of its date = recorded as missed, never filled in (compounder/PAPER.md).",
+      "date": "2027-01-13",
+      "text": "US compounder, paper record: the quarter's cohort (its first trading day) is opened by the first Monday run after the EDGAR refresh of the 6th — so by now. Actions → Compounder US screen: the log should say 'cohort … OPENED' with the band and top-decile counts and why any company was left out; compounder/data/us/paper/ should hold a cohort file; compounder.html should show one cohort. 'waiting' means the refresh of the 6th did not run (Actions → Compounder US fundamentals → Run workflow, then this one). Not opened within 28 days of its date = recorded as missed, never filled in (compounder/PAPER.md).",
       "repeat": "quarterly",
       "days": 4
     }
