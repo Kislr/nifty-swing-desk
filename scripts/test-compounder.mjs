@@ -611,4 +611,103 @@ if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.
   assert(/-made-up\.md$/.test(mn || '') && /MADE-UP FILES, NOT A RESULT/.test(text) && !/\bQ[A-Z]{2,4}\b|Alpha|Samename|"cik"/.test(text) && det.departed && det.departed.length === 6 && det.departed.some(d => d.cik === 203 && d.candidates.length === 1 && d.candidates[0].ticker === 'QSAM') && det.apart[0].pairsApart === 5,
     'holes: the report and its .json say they are made-up and name no ticker, no company and no SEC number; the per-company list, with the candidate series, is written beside the store');
   if (process.env.KEEP) console.log('kept', tmp); else await fsX.rm(tmp, { recursive: true, force: true }); }
+/* ---------- the paper record (27 Dec 2026): made-up companies, made-up prices, a price source that is a function ---------- */
+{ const PR = await import('./compounder-paper.mjs'); const H = await import('./compounder-h3.mjs'); const fsQ = await import('node:fs/promises'); const osQ = await import('node:os'); const pathQ = await import('node:path');
+  const near = (a, b, tol = 1e-6) => a != null && Math.abs(a - b) <= tol; const c = H.COST;
+  const weekdays = (from, to) => { const out = []; const d = new Date(from + 'T00:00:00Z'); while (d.toISOString().slice(0, 10) <= to) { if (d.getUTCDay() % 6) out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); } return out; };
+  const cal = weekdays('2026-12-01', '2028-02-15');
+  assert(PR.START === '2027-01-01' && PR.OPEN_WITHIN === 28 && PR.DECILES === 10 && PR.SLOTS === 4, 'paper record: the first cohort is January 2027, a cohort is opened within 28 days or not at all, ten deciles, four cohorts held');
+  assert(JSON.stringify(PR.cohortDatesIn(cal)) === JSON.stringify(['2027-01-01', '2027-04-01', '2027-07-01', '2027-10-01', '2028-01-03']) && PR.cohortDatesIn(weekdays('2027-04-01', '2027-08-01')).join() === '2027-07-01' && PR.cohortDatesIn(cal, '2027-02-01')[0] === '2027-04-01',
+    'paper record: a cohort date is the first trading day of a quarter, on or after the start — and a calendar\'s own first day is never taken for one');
+  assert(PR.exitOf(cal, '2027-01-01') === '2027-12-31' && PR.exitOf(cal, '2027-04-01') === null && PR.exitOf(weekdays('2026-12-01', '2028-06-01'), '2027-04-01') === '2028-03-31', 'paper record: the exit is the last trading day on or before 365 days after the date, and there is none until the calendar reaches it');
+  const g1 = PR.gridOf(weekdays('2026-12-01', '2027-03-10'), ['2027-01-01']);
+  assert(g1.join() === '2027-01-01,2027-01-29,2027-02-26,2027-03-10' && PR.gridOf(cal, ['2027-01-01', '2027-04-01']).includes('2027-12-31') && PR.gridOf(cal, []).length === 0, 'paper record: holdings are valued on the cohort\'s date, each month\'s last trading day, the exit and the calendar\'s last day');
+
+  // one holding's value from one answer of the source
+  const dts = weekdays('2026-12-01', '2027-03-10'); const series = (f, until) => dts.filter(d => !until || d <= until).map((d, k) => ({ d, c: +(f(k, d)).toFixed(4) }));
+  const flat = series(k => 50 + k * 0.5); const v1 = PR.valueOnGrid(flat, g1, '2027-01-01', dts); const at = d => flat.find(b => b.d === d).c;
+  assert(v1.a[0] === 1 && near(v1.a[1], at('2027-01-29') / at('2027-01-01'), 1e-5) && near(v1.a[3], at('2027-03-10') / at('2027-01-01'), 1e-5) && v1.stop === null && v1.last[0] === '2027-03-10', 'paper record: a holding\'s value is the ratio of two closes of one answer — the grid date\'s over the cohort date\'s');
+  const gap = PR.valueOnGrid(flat.filter(b => b.d !== '2027-01-29' && b.d !== '2027-01-01'), g1, '2027-01-01', dts);
+  assert(near(gap.a[1], at('2027-01-28') / at('2026-12-31'), 1e-5), 'paper record: a date with no bar takes the last close before it — the cohort\'s date too, within ten days');
+  const ended = PR.valueOnGrid(series(k => 50, '2027-02-10'), g1, '2027-01-01', dts), short = PR.valueOnGrid(series(k => 50, '2027-03-01'), g1, '2027-01-01', dts);
+  assert(ended.stop === '2027-02-10' && ended.a[3] === 1 && short.stop === null, 'paper record: a series whose last bar is more than ten trading days old has ended, and later dates carry its last value; a shorter gap is not an end');
+  assert(PR.valueOnGrid(series(k => 50).filter(b => b.d > '2027-01-20'), g1, '2027-01-01', dts).error && PR.valueOnGrid([], g1, '2027-01-01', dts).error, 'paper record: an answer with no close on the cohort\'s date is not a holding\'s series');
+
+  // marking a cohort: followed by SEC number, ended, carried, left out, and a gap that was not an end
+  const cohort = { date: '2027-01-01', rows: [1, 2, 3, 4, 5].map(k => ({ cik: k, ticker: 'T' + k, name: 'Co ' + k, exchange: k === 2 ? 'NYSE' : 'Nasdaq', decile: k === 1 || k === 2 ? 1 : 5 })) };
+  const ok = bars => ({ bars }); const up = series(k => 100 + k), dn = series(k => 100 - k * 0.2);
+  const g0 = PR.gridOf(weekdays('2026-12-01', '2027-02-10'), ['2027-01-01']); const d0 = weekdays('2026-12-01', '2027-02-10');
+  const first = PR.markCohort({ cohort, prev: null, grid: g0, dates: d0, fetched: new Map([['T1', ok(up.filter(b => b.d <= '2027-02-10'))], ['T2', ok(dn.filter(b => b.d <= '2027-02-10'))], ['T3', ok(up.filter(b => b.d <= '2027-02-10'))], ['T4', ok(dn.filter(b => b.d <= '2027-02-10'))], ['T5', { error: 'not found', bars: [] }]]), tickerNow: () => null });
+  assert(first.counts.live === 4 && first.counts.dropped === 1 && !first.h[5] && first.h[1].t === 'T1', 'paper record: at the opening a company the source has no series for is left out; the rest are valued');
+  const second = PR.markCohort({ cohort, prev: first, grid: g1, dates: dts, fetched: new Map([['N1', ok(up)], ['T1', { error: 'not found', bars: [] }], ['T2', { error: 'not found', bars: [] }], ['T3', { error: 'http 500', bars: [] }], ['T4', ok(dn)]]), tickerNow: cik => (cik === 1 ? 'N1' : null) });
+  assert(second.h[1].t === 'N1' && second.h[1].stop === null && near(second.h[1].a[3], at2(up, '2027-03-10') / at2(up, '2027-01-01'), 1e-5), 'paper record: a holding is followed by its SEC number — when the company\'s ticker changes, the new one is asked for');
+  function at2(s, d) { return s.find(b => b.d === d).c; }
+  assert(second.h[2].stop === '2027-02-10' && second.h[2].a[1] === first.h[2].a[1] && second.h[2].a[2] === first.h[2].last[1] && second.h[2].a[3] === first.h[2].last[1] && second.counts.stopped === 1, 'paper record: a holding the source no longer knows has ended at the last close the record saw; what was stored stands and later dates carry it');
+  assert(second.h[3].noFetch === 'http 500' && second.h[3].stop === null && second.counts.carried === 1 && second.h[3].a[3] === first.h[3].last[1], 'paper record: a request that fails is not an end — the holding is carried for the week and says so');
+  const third = PR.markCohort({ cohort, prev: second, grid: g1, dates: dts, fetched: new Map([['N1', ok(up)], ['T2', ok(dn)], ['T3', ok(up)], ['T4', ok(dn)]]), tickerNow: cik => (cik === 1 ? 'N1' : null) });
+  assert(third.h[2].stop === null && third.h[3].noFetch === undefined && third.counts.live === 4, 'paper record: an answer that has a close on the cohort\'s date is the holding\'s series and stands, also after a gap that looked like an end');
+
+  // the record: three holdings, A in the top decile; B's series ends in February
+  const mk3 = (bEnds) => ({ cohorts: [{ date: '2027-01-01', rows: [{ cik: 1, ticker: 'A', name: 'A', exchange: 'NYSE', decile: 1 }, { cik: 2, ticker: 'B', name: 'B', exchange: 'NYSE', decile: 5 }, { cik: 3, ticker: 'C', name: 'C', exchange: 'Nasdaq', decile: 9 }] }],
+    marks: { '2027-01-01': { grid: g1, h: { 1: { a: [1, 1.1, 1.2, 1.3], last: ['2027-03-10', 1.3], stop: null }, 2: bEnds ? { a: [1, 0.8, 0.5, 0.5], last: ['2027-02-10', 0.5], stop: '2027-02-10' } : { a: [1, 0.8, 0.5, 0.4], last: ['2027-03-10', 0.4], stop: null }, 3: { a: [1, 1, 1, 1], last: ['2027-03-10', 1], stop: null } } } } });
+  const ix = d => 2000 + dts.indexOf(d); const R0 = PR.buildRecord(Object.assign(mk3(false), { dates: dts, indexClose: ix }));
+  assert(R0.cohorts.length === 1 && R0.cohorts[0].open && near(R0.cohorts[0].ret.main.top, (1 - c) * 1.3 - 1) && near(R0.cohorts[0].ret.main.bench, (1 - c) * (1.3 + 0.4 + 1) / 3 - 1) && near(R0.cohorts[0].ret.index, ix('2027-03-10') / ix('2027-01-01') - 1, 1e-5),
+    'paper record: an open cohort is worth its holdings\' average after the cost of buying — no cost of selling is charged before the exit');
+  assert(R0.markDates.join() === g1.join() && near(R0.rows.main.curves.top[3], (1 + ((1 - c) * 1.1 - 1) / 4) * (1 + (1.2 / 1.1 - 1) / 4) * (1 + (1.3 / 1.2 - 1) / 4), 1e-5) && R0.months === 3, 'paper record: the rolling portfolio holds a quarter of its capital in each cohort, so with one cohort open three quarters earn nothing, month by month — as in the test');
+  const R1 = PR.buildRecord(Object.assign(mk3(true), { dates: dts, indexClose: ix })), R2 = PR.buildRecord(Object.assign(mk3(true), { dates: dts, indexClose: ix, departures: [{ cik: 2, kind: 'acquired' }] }));
+  // B closes at the February mark at 0.5: unknown → less NYSE's 30% and the cost of selling; the money is parked and earns what the rest of the benchmark earns (A and C: 2.2 → 2.3)
+  const parkedU = 0.5 * 0.7 * (1 - c) * (2.3 / 2.2), parkedA = 0.5 * (1 - c) * (2.3 / 2.2);
+  assert(near(R1.cohorts[0].ret.main.bench, (1 - c) * (1.3 + 1 + parkedU) / 3 - 1, 1e-5) && near(R1.cohorts[0].ret.pessimistic.bench, (1 - c) * (1.3 + 1) / 3 - 1, 1e-5) && R1.cohorts[0].awaiting.length === 1 && R1.cohorts[0].awaiting[0].cik === 2 && R1.cohorts[0].closed.bench.unknown === 1,
+    'paper record: an ended holding nobody has classified is closed at its last close less the exchange\'s haircut, at nothing on the pessimistic row, and is listed as awaiting a reading of EDGAR');
+  assert(near(R2.cohorts[0].ret.main.bench, (1 - c) * (1.3 + 1 + parkedA) / 3 - 1, 1e-5) && near(R2.cohorts[0].ret.pessimistic.bench, R2.cohorts[0].ret.main.bench, 1e-9) && R2.cohorts[0].awaiting.length === 0 && R2.cohorts[0].closed.bench.acquired === 1,
+    'paper record: one entered as acquired is closed at its last close in full on both rows, and the money earns the benchmark\'s return from there');
+  // at the exit the cohort is sold
+  const calX = weekdays('2026-12-01', '2028-01-10'); const gX = PR.gridOf(calX, ['2027-01-01']); const kX = gX.indexOf('2027-12-31'); const hx = v => ({ a: gX.map((d, k) => (k === 0 ? 1 : v)), last: ['2028-01-10', v], stop: null });
+  const RX = PR.buildRecord({ cohorts: [{ date: '2027-01-01', rows: [{ cik: 1, ticker: 'A', name: 'A', exchange: 'NYSE', decile: 1 }, { cik: 3, ticker: 'C', name: 'C', exchange: 'Nasdaq', decile: 9 }] }], marks: { '2027-01-01': { grid: gX.slice(0, kX + 1), h: { 1: hx(1.5), 3: hx(1.1) } } }, dates: calX, indexClose: d => 2000 });
+  assert(kX > 0 && RX.cohorts[0].exit === '2027-12-31' && !RX.cohorts[0].open && near(RX.cohorts[0].ret.main.top, (1 - c) * (1 - c) * 1.5 - 1) && RX.markDates[RX.markDates.length - 1] === '2028-01-10' && near(RX.rows.main.curves.top[RX.markDates.indexOf('2027-12-31')], RX.rows.main.curves.top[RX.rows.main.curves.top.length - 1], 1e-9),
+    'paper record: at its exit a cohort is sold, the cost of selling charged, and it earns nothing after');
+  assert(PR.readingOf(R0).ready === false && /twelve months/.test(PR.readingOf(R0).why) && PR.readingOf(RX).ready === false && /no fall of 15%/.test(PR.readingOf(RX).why) && PR.readingOf({ cohorts: [] }).ready === false,
+    'paper record: it is not read before the first cohort has run twelve months, and not then until the benchmark has had a fall of 15% or more');
+
+  assert(PR.splitFactor({ '2026-04-06': '25:1', '2026-01-10': '2:1', '2027-02-01': '3:1' }, '2026-02-18', '2027-01-04') === 25 && PR.splitFactor({ '2026-05-01': '1:10' }, '2026-02-18', '2027-01-04') === 0.1 && PR.splitFactor(undefined, '2026-02-18', '2027-01-04') === 1 && PR.splitFactor({ '2026-02-18': '2:1' }, '2026-02-18', '2027-01-04') === 1 && PR.splitFactor({ '2026-07-01': '1057:1000', '2026-08-01': '103:100', '2026-09-01': '2000:1000' }, '2026-02-18', '2027-01-04') === 1.03 * 2,
+    'paper record: a share count is brought up to the date by the splits on file after the annual report and on or before the date — none before the report, none after the date, and not a spin-off\'s price adjustment filed as a split');
+  // when a cohort is opened
+  const du = o => PR.due(Object.assign({ dates: weekdays('2026-12-01', '2027-01-18'), have: [], factsAsOf: '2027-01-15', rules: { start: '2027-01-01', stopped: null } }, o));
+  assert(du({})[0].action === 'open' && du({ factsAsOf: '2026-10-25' })[0].action === 'wait' && du({ have: ['2027-01-01'] })[0].action === 'have' && du({ dates: weekdays('2026-12-01', '2027-02-05') })[0].action === 'missed' && du({ rules: { start: '2027-01-01', stopped: '2027-01-01' } })[0].action === 'stopped' && du({ dates: weekdays('2026-12-01', '2026-12-28') }).length === 0,
+    'paper record: a cohort is opened once the EDGAR store has been refreshed on or after its date; after 28 days it is missed, not filled in; none is opened once the record is stopped');
+
+  // the whole job on a made-up store: 24 companies, a price source that is a function
+  const tmp = await fsQ.mkdtemp(pathQ.join(osQ.tmpdir(), 'compounder-paper-')); await fsQ.mkdir(pathQ.join(tmp, 'facts')); await fsQ.mkdir(pathQ.join(tmp, 'prices'));
+  const cos = [], uni = []; const grow = (g, o) => mk([2020, 2021, 2022, 2023, 2024, 2025].map((y, i) => yr(`${y}-12-31`, `${y + 1}-02-15`, Object.assign({ rev: 1000 * Math.pow(g, i), cogs: 500 * Math.pow(g, i), ebit: 200 * Math.pow(g, i), ni: 150 * Math.pow(g, i), ocf: 180 * Math.pow(g, i), sharesOut: 20e6 }, o))));
+  for (let k = 0; k < 24; k++) { const f = k < 12 ? grow(1.11 + 0.005 * k) : grow(1.0, { ebit: 100 - k, debtLT: 900, cash: 50 }); cos.push(Object.assign({}, f, { cik: 500 + k, ticker: 'P' + k, name: 'Paper ' + k })); uni.push({ cik: 500 + k, ticker: 'P' + k, name: 'Paper ' + k, exchange: k % 2 ? 'NYSE' : 'Nasdaq', domestic: true, financial: false, sicDesc: 'Made-up' }); }
+  await fsQ.writeFile(pathQ.join(tmp, 'facts', '00.json'), JSON.stringify(Object.fromEntries(cos.map(x => [x.cik, x]))));
+  const px = (k, i) => +(100 * Math.pow(k < 12 ? 1.0006 : 0.9998, i) * (1 + 0.003 * Math.sin(i * (1 + k % 5)))).toFixed(4);
+  const writeStore = async (to, asOf) => { const ds = weekdays('2026-01-02', to); const files = {};
+    ds.forEach((d, i) => { const y = d.slice(0, 4); const f = files[y] || (files[y] = { year: +y, dates: [], symbols: {}, index: { name: '^RUT', o: [], h: [], l: [], c: [] }, splits: {} }); f.dates.push(d); for (const a of ['o', 'h', 'l', 'c']) f.index[a].push(+(2000 * Math.pow(1.0002, i)).toFixed(2));
+      if (y === '2026') f.splits = { P23: { '2026-06-01': '10:1' }, P22: { '2026-01-15': '10:1' }, P21: { '2026-06-01': '1:1' } };   // P23: ten for one after its report of 15 Feb 2026 — $20,000M, out of the band; P22: before its report, already in its count
+      for (let k = 0; k < 24; k++) { const S = f.symbols['P' + k] || (f.symbols['P' + k] = { o: [], h: [], l: [], c: [], v: [], t: [] }); const p = px(k, i); S.o.push(p); S.h.push(p); S.l.push(p); S.c.push(p); S.v.push(1e6); S.t.push(+p.toFixed(3)); } });
+    for (const f of Object.values(files)) await fsQ.writeFile(pathQ.join(tmp, 'prices', f.year + '.json'), JSON.stringify(f));
+    await fsQ.writeFile(pathQ.join(tmp, 'universe.json'), JSON.stringify({ asOf, companies: uni })); await fsQ.writeFile(pathQ.join(tmp, 'facts.meta.json'), JSON.stringify({ asOf })); return ds; };
+  // the source: adjusted closes that differ from the store's by a constant factor (a dividend since), P3 unknown from the second run on
+  let goneSet = new Set(), asked = 0; let allDs = [];
+  PR.main.chartFn = async (s) => { asked++; if (goneSet.has(s)) return { error: 'not found', bars: [] }; const k = +s.slice(1); return { bars: allDs.map((d, i) => ({ d, c: +(px(k, i) * 0.97).toFixed(4) })) }; };
+  const quiet = async fn => { const l = console.log; console.log = () => {}; try { return await fn(); } finally { console.log = l; } };
+  const rulesFile = pathQ.join(tmp, 'paper.json'); await fsQ.writeFile(rulesFile, JSON.stringify({ start: '2027-01-01', stopped: null })); const args = ['--data', tmp, '--rules', rulesFile];
+  allDs = await writeStore('2027-01-08', '2026-10-25'); const w = await quiet(() => PR.main(args));
+  assert(w.status === 'waiting for the first cohort' && w.waiting.length === 1 && w.waiting[0].date === '2027-01-01' && asked === 0 && w.today.counts.ranked === 23 && w.today.counts.sharesBroughtUpForASplit === 1 && w.today.top.length === 3 && w.today.top.every(r => r.gates === 3) && w.today.top[0].roce >= w.today.top[1].roce,
+    'paper record, the job: before the EDGAR store is refreshed the cohort waits and nothing is asked of the price source; today\'s list is the band\'s top decile, gates first and then the level of ROCE — and a company whose split since its report takes it out of the band is out');
+  allDs = await writeStore('2027-01-15', '2027-01-15'); const o1 = await quiet(() => PR.main(args)); const cf = pathQ.join(tmp, 'paper', 'cohort-2027-01-01.json'); const cText = await fsQ.readFile(cf, 'utf8'); const cj = JSON.parse(cText);
+  assert(o1.status === 'running' && o1.cohorts.length === 1 && cj.rows.length === 23 && !cj.rows.some(r => r.ticker === 'P23') && cj.rows.some(r => r.ticker === 'P22') && cj.counts.heldTop === 3 && cj.screenVersion === '0.3.0' && cj.edgarStore === '2027-01-15' && cj.rows.filter(r => r.decile === 1).every(r => r.roce != null) && cj.rows.find(r => r.decile === 5).roce === undefined && asked === 23,
+    'paper record, the job: once the store is refreshed the cohort is opened as of its date — the whole band, the top decile in full — and each holding is asked for once');
+  const e0 = cj.rows.find(r => r.cik === 500); const m0 = JSON.parse(await fsQ.readFile(pathQ.join(tmp, 'paper', 'marks.json'), 'utf8')).cohorts['2027-01-01'];
+  assert(near(m0.h[500].a[m0.grid.length - 1], px(0, allDs.indexOf('2027-01-15')) / px(0, allDs.indexOf('2027-01-01')), 1e-4) && e0.price === px(0, allDs.indexOf('2027-01-01')), 'paper record, the job: a holding\'s return is the ratio of the source\'s adjusted closes — the same whatever constant the source has scaled them by since');
+  goneSet = new Set(['P3']); allDs = await writeStore('2027-03-10', '2027-01-15'); const o2 = await quiet(() => PR.main(args)); const m2 = JSON.parse(await fsQ.readFile(pathQ.join(tmp, 'paper', 'marks.json'), 'utf8')).cohorts['2027-01-01'];
+  assert((await fsQ.readFile(cf, 'utf8')) === cText && o2.cohorts.length === 1 && o2.markDates.join() === '2027-01-01,2027-01-29,2027-02-26,2027-03-10' && m2.h[503].stop === '2027-01-15' && o2.cohorts[0].awaiting.length === 1 && o2.cohorts[0].awaiting[0].cik === 503 && o2.rows.main.curves.top.length === 4 && o2.reading.ready === false,
+    'paper record, the job: the next run marks the month ends, leaves the cohort file as it was written, and lists a holding the source has lost as ended and awaiting a reading');
+  let threw = null; try { await fsQ.writeFile(cf, 'x', { flag: 'wx' }); } catch (e) { threw = e.code; } assert(threw === 'EEXIST', 'paper record, the job: a cohort file cannot be written twice');
+  PR.main.chartFn = async () => { throw new Error('offline'); }; let failed = null; try { await quiet(() => PR.main(args)); } catch (e) { failed = e.message; } const m3 = await fsQ.readFile(pathQ.join(tmp, 'paper', 'marks.json'), 'utf8');
+  assert(/requests failed/.test(failed || '') && JSON.parse(m3).cohorts['2027-01-01'].h[503].stop === '2027-01-15' && JSON.parse(m3).asOf === '2027-03-10', 'paper record, the job: a run in which the price source fails writes nothing and says so — the marks stand as they were');
+  PR.main.chartFn = async (s) => { const k = +s.slice(1); return { bars: allDs.map((d, i) => ({ d, c: px(k, i) })) }; }; const rh = await quiet(() => PR.main([...args, '--rehearse'])); const filesAfter = (await fsQ.readdir(pathQ.join(tmp, 'paper'))).sort().join();
+  assert(rh.rehearsal === true && rh.sel.date === '2027-01-01' && rh.R.cohorts.length === 1 && filesAfter === 'cohort-2027-01-01.json,marks.json,record.json' && (await fsQ.readFile(pathQ.join(tmp, 'paper', 'marks.json'), 'utf8')) === m3, 'paper record, the job: a rehearsal goes through the whole path and writes nothing');
+  delete PR.main.chartFn; if (process.env.KEEP) console.log('kept', tmp); else await fsQ.rm(tmp, { recursive: true, force: true }); }
 if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.log('all tests of the third hypothesis passed — on made-up numbers; the result is a home run');
