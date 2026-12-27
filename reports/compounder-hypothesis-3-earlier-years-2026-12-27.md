@@ -1,0 +1,62 @@
+# The third hypothesis on the years before 2015 — a draft for the owner, written before any fundamentals file is bought
+
+**Draft of 27 Dec 2026. Nothing here is final and nothing is bought.** The items marked *(owner)* are his to settle; the file becomes final by a dated addendum when he has, and only then is any data paid for. It is the roadmap's third path (README, 26 Dec), which the owner said he would want.
+
+## What this is, and what it changes
+
+The third hypothesis was tested on 44 cohorts of 2015–2025 and failed (`compounder/SCREEN.md`, 26 Dec 2026): the top decile fell less in all four falls and returned a little more, but its largest fall was 0.8001 of the benchmark's against a bar of 0.80 on the row as written, and the result did not hold under the ±20% shifts. The decision rule of 23 Nov then says: closed for good, no fourth hypothesis on this store.
+
+**This file amends that rule, after its result was seen.** That is the owner's to do and is recorded here as exactly that. What it allows is narrow: not a new hypothesis and not a new screen — the **same** screen (v0.3, frozen), the **same** benchmark, the **same** three conditions and bars, the same two rows, the same costs and delisting convention, run **once** on years the screen has never been run on. More runs on 2015–2025 are not allowed by it: a variant kept because it reads better on those years is fitted to them.
+
+Why there is no way round buying data: the SEC's machine-readable statements begin in 2009–2011, the screen needs five fiscal years on file, and so the repository's own store cannot form a cohort before 2015. Statements for earlier years, as first reported and dated by filing, for companies that have since left, are what Sharadar's Fundamentals plan sells (from January 1998). The session knows of no free source with those three properties; it has not surveyed vendors.
+
+## The window *(owner)*
+
+- **Proposed: 44 quarterly cohorts, 2 Jan 2003 → 1 Oct 2013, each held twelve months (last exit 1 Oct 2014).** The first is the first January by which a company whose first statement in the file is fiscal 1997 has five annual reports on file with most of a year to spare; the last is the latest cohort whose year ends before the first holding of the 2015–2025 run begins, so the two samples share no day.
+- It holds the fall of 2007–09 and whatever else the benchmark's curve shows at 15% or more; it holds none of 2000–02. The episodes are not chosen: they are read off the curve, as before.
+- Both dates are fixed here and not moved after the file is loaded, whatever the coverage of the early years turns out to be. Coverage is reported.
+
+## What is identical to the run of 26 Dec
+
+The claim; the benchmark (every screenable company in the band, equal weight); condition 1 (largest fall no more than 80% of the benchmark's), condition 2 (falls less in three of every four falls of 15% or more, counted as the test already counts them), condition 3 (Sharpe above the benchmark's and return no more than a point a year below); row 1 and row 2; row 3 (each enabled threshold ±20%, one at a time); the readings that count against a pass (one episode, one sector, the convention, the control); 25 basis points a side; the delisting convention and its haircuts; a holding's proceeds earning the benchmark's return; twelve-month holds; the top decile.
+
+## What has to differ, and how each is settled
+
+1. **The statements.** Sharadar's annual statements *as first reported*, each visible to the screen from the day its filing reached the SEC and not before. Restated figures are never read. A company is active on a date if an annual report was filed in the previous 456 days, as now.
+2. **The fields.** The screen's inputs are taken from the fields of the same name in Sharadar's list — revenue, gross profit, EBIT, EBITDA, net income, operating cash flow, total assets, current liabilities, debt, cash, diluted shares, shares outstanding — by a table written into this file before the load, one line a field, with every place the two definitions are known to differ.
+3. **The universe.** Every company in the fundamentals file that the load's own rules keep: common stock, the one class a company is known by, domestic or foreign-domiciled, outside SIC 6000–6799, depositary receipts whose ratio is not one left out. Statements and prices are Sharadar's on both sides, tied by its own identifier — no SEC numbers, no name matches, no ties. A screenable company without a price on a cohort date is counted and reported; it is expected to be rare, and if it is more than 2% of the active companies the run is not made until it is explained.
+4. **The band and the floor** *(owner)*. $300M–$10,000M and $3M a day were set for 2015–2025; the same dollars in 2003 mark out relatively larger and more traded companies. **Proposed: unchanged, in the dollars of the day — frozen means frozen — on the rows that decide.** Beside the rows and deciding nothing: the band and floor scaled by the level of the Russell 2000 on the cohort date against its level on 2 Jan 2015.
+
+## A check before any return is computed
+
+On 2015–2025 both stores have statements. Before the earlier years are run, the screen is computed from Sharadar's statements on those 44 cohort dates and compared with the screen from the repository's own store: the share of companies on which each gate agrees, the rank correlation of the ordering, and the overlap of the two top deciles. **No return is computed from Sharadar's statements on 2015–2025** — that would be a second roll on years already used.
+
+*(owner)* **Proposed reading:** if the two top deciles share at least 70% of their members on average, the earlier-years run is a run of the same screen. If they share less, it is still made, and is reported as a run of a neighbouring screen, which a pass cannot carry as far.
+
+## The decision rule *(owner)*
+
+**The earlier years alone decide; the two windows are not pooled into one verdict.** The 2015–2025 result stands as written whatever happens here.
+
+- **Pass** (all three conditions on rows 1 and 2, holding under the ±20% shifts, no reading against it, and the check above at 70% or more): one clear pass on unseen years beside one fail by a hair on the years that suggested the idea. That is support, not proof. **Proposed consequence:** the weekly screen publishes its top decile as a paper list for twelve months, beside the equal-weight band, read by a rule written before it starts. No money on it before that reading. The dashboard is built then, as a research view with both results stated.
+- **Fail:** the screen is closed for good, and this time nothing further is bought or run for it. The India compounder is not started on the strength of it.
+- **Either way:** rows 1 and 2 on all 88 cohorts of 2003–2025 are reported beside the verdict, deciding nothing.
+
+## What it costs, and the licence
+
+The Fundamentals plan at full history is $39 a month or $399 a year (the Bundle $69 or $499), as read on Sharadar's public pages on 26 Dec. One month is enough to download the file and make the run. As the terms were read on 26 Dec — from a summary, to be read in full before paying — copies are deleted within 30 days of cancelling unless a full year has been paid; statistics and reports made from the data may be kept. As with the prices: a bulk download on the owner's computer, no key or connection into the session, the files and the store out of the repository, and reports of counts and portfolio returns only.
+
+## What can be built before the file is bought
+
+1. The field table of item 2, from Sharadar's public documentation.
+2. The loader for the fundamentals bulk file and the adapter that hands the screen its inputs, with checks on made-up files in the documented shape.
+3. The check of the two stores on 2015–2025, and the backtest's switch to the Sharadar universe and the earlier window, each with checks on made-up files.
+4. From the roadmap, whatever the path: the filers with no usable price sorted by a field of a file; one merger's continued series checked against what a holder received; which price store is stale for the 64 reverse splits of 2026.
+
+## Still open — the owner's, to be closed here by dated addendum before anything is paid for
+
+1. That the rule of 23 Nov is amended at all.
+2. The window: 2 Jan 2003 → 1 Oct 2013.
+3. The band and floor: unchanged, with the scaled band beside the rows.
+4. The 70% reading of the check.
+5. The consequence of a pass, and that the earlier years alone decide.
+6. A month or a year.
