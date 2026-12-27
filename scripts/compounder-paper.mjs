@@ -122,7 +122,8 @@ export function carryForward(prev, prevGrid, grid, ended) {
   const at = new Map(prevGrid.map((g, k) => [g, prev.a[k]])); const [ld, lr] = prev.last;
   return { a: grid.map(g => (g <= ld && at.has(g) ? at.get(g) : lr)), last: prev.last, stop: prev.stop || (ended ? ld : null), t: prev.t };
 }
-/** Marks one cohort. `fetched`: Map symbol → { bars, error } ('not found' / 'no data' = the source has no such series any more).
+/** Marks one cohort. `fetched`: Map symbol → { bars, error } ('not found' / 'no data' = the source has no such series any more;
+ *  an answer that holds bars but none on or before the cohort's date says the same: only the symbol's last days are left).
  *  `tickerNow(cik)`: the company's ticker on SEC's list today, so a holding is followed by its SEC number through a change of ticker.
  *  → { grid, h: { cik: { t, a, last, stop, noFetch? } }, counts, leftOut: [{ cik, ticker, decile, why, first, last, bars, at }] } — leftOut: never valued, and why */
 export function markCohort({ cohort, prev, grid, dates, fetched, tickerNow }) {
@@ -131,7 +132,11 @@ export function markCohort({ cohort, prev, grid, dates, fetched, tickerNow }) {
     const v = f && !f.error ? valueOnGrid(f.bars, grid, cohort.date, dates) : { error: (f && f.error) || 'not asked' };
     if (!v.error) { h[r.cik] = { t: sym, a: v.a, last: v.last, stop: v.stop }; v.stop ? counts.stopped++ : counts.live++; continue; }   // an answer with a close on the cohort's date is this holding's series, and stands — also after a gap that looked like an end
     if (!was) { counts.dropped++; leftOut.push({ cik: r.cik, ticker: sym, decile: r.decile, why: v.error, first: v.first || null, last: v.last || null, bars: v.n || 0, at: v.at || null }); continue; }                                   // never valued: at the opening it is left out of the cohort before the file is written
-    const ended = gone(v.error) || !!was.stop; h[r.cik] = carryForward(was, prev.grid, grid, ended); if (ended) counts.stopped++; else { h[r.cik].noFetch = v.error; counts.carried++; } }
+    // Found by the rehearsal of 27 Dec 2026: once a share has stopped trading the source still answers for its symbol, but only with
+    // its last day or days. For a holding already valued that answer is an end, on the day it shows — not a week without an answer.
+    const stub = v.error === 'no close on the cohort date' && v.n > 0; const ended = gone(v.error) || stub || !!was.stop; h[r.cik] = carryForward(was, prev.grid, grid, ended);
+    if (stub && !was.stop && v.last > h[r.cik].last[0]) h[r.cik].stop = v.last;   // its true last day, later than the last close the record saw; the value stays that close
+    if (ended) counts.stopped++; else { h[r.cik].noFetch = v.error; counts.carried++; } }
   return { grid, h, counts, leftOut };
 }
 
