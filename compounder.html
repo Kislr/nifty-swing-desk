@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="US compounder screen: a research view. The screen failed its test on 26 Dec 2026; this page shows the test, the paper record that follows it, and what the frozen screen ranks first today.">
+<meta name="color-scheme" content="light dark">
+<title>US Compounder — research view</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* The desk's own tokens and components (index.html), so the two pages read as one site. This page has its own data and its own
+   script and shares nothing else with the desk: compounder/data/us/paper/record.json and the published test result. */
+:root{
+  --bg:#f3f5f8; --surface:#ffffff; --surface-2:#e9edf3; --line:#d6dce6; --line-soft:#e6eaf1;
+  --fg:#15202b; --fg-2:#4b5868; --fg-3:#7b879a;
+  --accent:#1f5f8b; --accent-soft:#dbe9f4;
+  --up:#1b8a5a; --up-soft:#dcf3e8; --down:#c2403a; --down-soft:#f8e1df; --warn:#b8770a; --warn-soft:#fbeecf;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894;
+  --font-ui:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-num:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --radius:8px; --shadow:0 1px 2px rgba(21,32,43,.06),0 4px 14px rgba(21,32,43,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1621; --surface:#161f2c; --surface-2:#1e2938; --line:#2b3748; --line-soft:#223042;
+    --fg:#e6ebf2; --fg-2:#aab6c6; --fg-3:#7d8a9c;
+    --accent:#5fa8dc; --accent-soft:#1c3a52;
+    --up:#3fc082; --up-soft:#153b2b; --down:#f0746b; --down-soft:#4a2320; --warn:#e3a93a; --warn-soft:#44341a;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.3);
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-ui);font-size:14px;line-height:1.5;margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{margin:0;text-wrap:balance;font-weight:700}
+h1{font-size:20px;letter-spacing:-.01em}
+h2{font-size:15px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-bottom:12px}
+h2 .sub{font-weight:500;color:var(--fg-3);font-size:13px}
+h3{font-size:13px;margin:16px 0 8px}
+p{margin:0 0 10px;max-width:86ch} p:last-child{margin-bottom:0}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums;font-size:12.5px}
+.eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-3);font-weight:600}
+.muted{color:var(--fg-3)} .small{font-size:12px}
+a{color:var(--accent)}
+input{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+input:focus,a:focus-visible,summary:focus-visible,th:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.strip{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:14px 10px;border-bottom:1px solid var(--line-soft)}
+.strip-in{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.strip-in .grow{flex:1 1 auto}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--surface);text-decoration:none;color:var(--fg)}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--fg-3)}
+.pill.down{color:var(--down);border-color:transparent;background:var(--down-soft)} .pill.down .dot{background:var(--down)}
+.pill.warn{color:var(--warn);border-color:transparent;background:var(--warn-soft)} .pill.warn .dot{background:var(--warn)}
+.pill.up{color:var(--up);border-color:transparent;background:var(--up-soft)} .pill.up .dot{background:var(--up)}
+.pill.link{color:var(--accent);background:var(--accent-soft);border-color:transparent}
+.card{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;min-width:0}
+.card.verdict{border-top:3px solid var(--down)}
+.note{font-size:12.5px;color:var(--fg-2);background:var(--surface-2);border-radius:6px;padding:8px 10px;line-height:1.5;max-width:none}
+.note.warn{background:var(--warn-soft);color:var(--fg)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:14px 0}
+.tile{border:1px solid var(--line-soft);border-radius:6px;padding:12px;background:var(--surface)}
+.tile .big{font-family:var(--font-num);font-size:22px;font-weight:600;letter-spacing:-.01em;margin:4px 0 2px}
+.tile .rowline{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--fg-2);padding-top:6px;margin-top:6px;border-top:1px solid var(--line-soft)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:4px;background:var(--surface-2);color:var(--fg-2);letter-spacing:.02em;white-space:nowrap}
+.tag.pass{background:var(--up-soft);color:var(--up)} .tag.fail{background:var(--down-soft);color:var(--down)} .tag.wait{background:var(--warn-soft);color:var(--warn)}
+.tbl-wrap{overflow-x:auto;margin:0 -16px;padding:0 16px}
+.tbl-wrap.tall{max-height:560px;overflow-y:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line-soft);vertical-align:middle;white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg-3);font-weight:600;position:sticky;top:0;background:var(--surface);z-index:1}
+th.sortable{cursor:pointer;user-select:none} th.sortable:hover{color:var(--fg)} th.sorted{color:var(--accent)}
+td.r,th.r{text-align:right}
+td.name{white-space:normal;min-width:180px;max-width:300px}
+tbody tr:hover td{background:var(--surface-2)}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.toolbar input{min-width:240px}
+details.fold>summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:13px;margin-top:12px}
+details.fold>div{margin-top:10px}
+ul.plain{margin:0 0 10px;padding-left:18px;max-width:86ch} ul.plain li{margin-bottom:4px}
+/* chart */
+.chart{position:relative;margin-top:6px}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .grid line{stroke:var(--line-soft);stroke-width:1}
+.chart .axis text{fill:var(--fg-3);font-family:var(--font-num);font-size:11px}
+.chart .endlabel{font-family:var(--font-ui);font-size:12px;font-weight:600;fill:var(--fg)}
+.chart .hair{stroke:var(--fg-3);stroke-width:1;stroke-dasharray:3 3}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--fg-2)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);padding:8px 10px;font-size:12px;min-width:170px;z-index:3}
+.tip .d{color:var(--fg-3);font-size:11px;margin-bottom:4px}
+.tip .r{display:flex;justify-content:space-between;gap:14px;align-items:center}
+.tip .r i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.tip .r b{font-family:var(--font-num);font-weight:600}
+footer{font-size:12px;color:var(--fg-3);line-height:1.5;max-width:90ch}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="strip">
+    <div class="strip-in">
+      <div class="grow">
+        <div class="eyebrow">US · Quality screen · research view</div>
+        <h1>US Compounder</h1>
+      </div>
+      <span id="pillTest" class="pill down"><span class="dot"></span>Test: failed</span>
+      <span id="pillPaper" class="pill"><span class="dot"></span>Paper record —</span>
+      <span id="pillAsOf" class="pill"><span class="dot"></span>Loading…</span>
+      <a class="pill link" href="./">&larr; Nifty Swing Desk</a>
+    </div>
+  </header>
+
+  <section class="card verdict" id="verdictCard">
+    <h2>This screen failed its test <span class="sub" id="verdictSub"></span></h2>
+    <p>The screen looks for US companies with high returns on capital, growing revenue without issuing shares, earnings backed by cash, and little debt. The claim tested was that its top tenth <strong>falls less than the market it is drawn from, without giving up return</strong>. On eleven years of data it cleared two of three bars and missed the other by a hair. A miss is a fail.</p>
+    <p><strong>Nothing on this page is a recommendation to buy or sell.</strong> It is kept as a research view: the test as it came out, a paper record of what the same screen does from here, and the list it ranks first today.</p>
+    <div class="tiles" id="tiles"></div>
+    <div class="note" id="verdictNote"></div>
+  </section>
+
+  <section class="card" id="paperCard">
+    <h2>Paper record <span class="sub" id="paperSub"></span></h2>
+    <div id="paperBody"><p class="muted">Loading…</p></div>
+  </section>
+
+  <section class="card" id="listCard">
+    <h2>What the screen ranks first today <span class="sub" id="listSub"></span></h2>
+    <p class="muted small" id="listNote"></p>
+    <div class="toolbar"><input id="listFilter" type="search" placeholder="Filter by ticker, company or industry" aria-label="Filter the list"><span class="muted small" id="listCount"></span></div>
+    <div class="tbl-wrap tall"><table id="listTable"><thead></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card" id="testCard">
+    <h2>The test, 2015 to 2025 <span class="sub" id="testSub"></span></h2>
+    <div id="testBody"><p class="muted">Loading…</p></div>
+  </section>
+
+  <section class="card">
+    <h2>How to read this page</h2>
+    <ul class="plain">
+      <li><strong>The band</strong> is every US company in the screen's universe worth $300M to $10,000M that trades $3M or more a day. Banks, insurers and other financial companies are left out.</li>
+      <li><strong>The top decile</strong> is the first tenth of the band: companies that pass all three gates come first, ordered by their three-year average return on capital.</li>
+      <li><strong>The benchmark</strong> is the whole band held in equal weights. The Russell 2000 is shown beside it as the thing one could actually buy.</li>
+      <li><strong>Returns</strong> are after 25 basis points of cost on each purchase and sale.</li>
+      <li><strong>The pessimistic row</strong> counts every holding that left its exchange for a reason other than a takeover as a total loss.</li>
+    </ul>
+    <p class="small">The rules and the full write-ups are in the repository:
+      <a href="https://github.com/Kislr/nifty-swing-desk/blob/main/compounder/PAPER.md">the paper record's rules</a> ·
+      <a href="https://github.com/Kislr/nifty-swing-desk/blob/main/compounder/SCREEN.md">the screen</a> ·
+      <a href="https://github.com/Kislr/nifty-swing-desk/blob/main/reports/compounder-backtest-us-h3-2026-12-26.md">the test report</a> ·
+      <a href="https://github.com/Kislr/nifty-swing-desk/blob/main/reports/compounder-hypothesis-3-earlier-years-2026-12-27.md">the earlier-years test, not yet run</a>.</p>
+  </section>
+
+  <footer>This page applies one fixed, published screen to public data: annual reports from SEC EDGAR as first filed, and prices from Yahoo Finance. It is a research aid, not investment advice; nothing here is a recommendation to buy or sell, and the screen it shows failed its own test. Figures are only as current as the dates shown. The test's prices came from a licensed source and are not published here; only portfolio returns and counts are.</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var RECORD = 'compounder/data/us/paper/record.json', TEST = 'reports/compounder-backtest-us-h3-2026-12-26.json';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, attrs, kids) { var e = document.createElement(tag); if (attrs) for (var k in attrs) { if (k === 'class') e.className = attrs[k]; else if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }); return e; }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function fdate(d) { if (!d) return '—'; return +d.slice(8, 10) + ' ' + MON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4); }
+  function pct(x, dp, sign) { if (x == null || !isFinite(x)) return '—'; var v = (x * 100).toFixed(dp == null ? 1 : dp); return (sign && x > 0 ? '+' : '') + v + '%'; }
+  function num(x, dp) { return x == null || !isFinite(x) ? '—' : Number(x).toLocaleString('en-US', { minimumFractionDigits: dp || 0, maximumFractionDigits: dp || 0 }); }
+  function tag(pass, words) { return el('span', { class: 'tag ' + (pass === true ? 'pass' : pass === false ? 'fail' : 'wait'), text: (pass === true ? '✓ ' : pass === false ? '✗ ' : '') + (words || (pass === true ? 'Pass' : pass === false ? 'Fail' : 'Not yet')) }); }
+  function getJson(u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(u + ': ' + r.status); return r.json(); }); }
+
+  /* ---------- a line chart: values indexed to 100, one axis, a legend, labels at the line ends, a crosshair that reads every series ---------- */
+  function lineChart(host, dates, series, opts) {
+    opts = opts || {}; host.textContent = '';
+    var legend = el('div', { class: 'legend' }); series.forEach(function (s) { var i = el('i'); i.style.background = 'var(' + s.color + ')'; legend.appendChild(el('span', null, [i, s.name])); }); host.appendChild(legend);
+    var box = el('div', { class: 'chart' }); host.appendChild(box);
+    var NS = 'http://www.w3.org/2000/svg'; function sv(t, a) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); return e; }
+    function draw() {
+      box.textContent = ''; var W = Math.max(320, box.clientWidth || 900), Hh = Math.round(Math.min(360, Math.max(220, W * 0.36))); var m = { l: 44, r: W < 560 ? 12 : 128, t: 12, b: 26 };
+      var all = []; series.forEach(function (s) { s.values.forEach(function (v) { if (v != null) all.push(v * 100); }); }); var lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
+      var span = hi - lo || 1; var step = [1, 2, 5, 10, 20, 25, 50, 100, 200].filter(function (s) { return span / s <= 6; })[0] || 500; lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; if (hi === lo) hi = lo + step;
+      var n = dates.length; var x = function (i) { return m.l + (n > 1 ? i / (n - 1) : 0.5) * (W - m.l - m.r); }, y = function (v) { return m.t + (1 - (v - lo) / (hi - lo)) * (Hh - m.t - m.b); };
+      var svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + Hh, role: 'img', 'aria-label': opts.label || 'Line chart' }); var g = sv('g', { class: 'grid' }), ax = sv('g', { class: 'axis' });
+      for (var v = lo; v <= hi + 1e-9; v += step) { g.appendChild(sv('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) })); var t = sv('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }); t.textContent = v; ax.appendChild(t); }
+      var lastYear = null, lastX = -99; dates.forEach(function (d, i) { var yr = d.slice(0, 4); var lab = n > 30 ? (yr !== lastYear && i > 0 ? yr : null) : (i === 0 || i === n - 1 || d.slice(5, 7) !== dates[i - 1].slice(5, 7) ? MON[+d.slice(5, 7) - 1] + ' ' + d.slice(2, 4) : null); lastYear = yr;
+        if (lab && x(i) - lastX > 46) { var t = sv('text', { x: x(i), y: Hh - 6, 'text-anchor': 'middle' }); t.textContent = lab; ax.appendChild(t); lastX = x(i); } });
+      svg.appendChild(g); svg.appendChild(ax);
+      var ends = []; series.forEach(function (s) { var dstr = '', pen = false; s.values.forEach(function (v, i) { if (v == null) { pen = false; return; } dstr += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v * 100).toFixed(1); pen = true; });
+        var p = sv('path', { d: dstr, fill: 'none', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }); p.style.stroke = 'var(' + s.color + ')'; svg.appendChild(p);
+        var li = s.values.length - 1; while (li > 0 && s.values[li] == null) li--; if (s.values[li] != null) ends.push({ s: s, y: y(s.values[li] * 100), v: s.values[li] }); });
+      if (m.r > 60) { ends.sort(function (a, b) { return a.y - b.y; }); for (var k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 15) ends[k].y = ends[k - 1].y + 15;
+        ends.forEach(function (e) { var mk = sv('rect', { x: W - m.r + 8, y: e.y - 1.5, width: 10, height: 3, rx: 1.5 }); mk.style.fill = 'var(' + e.s.color + ')'; svg.appendChild(mk); var t = sv('text', { class: 'endlabel', x: W - m.r + 22, y: e.y + 4 }); t.textContent = (e.s.short || e.s.name) + ' ' + (e.v * 100).toFixed(hi - lo < 20 ? 1 : 0); svg.appendChild(t); }); }
+      var hair = sv('line', { class: 'hair', y1: m.t, y2: Hh - m.b, x1: 0, x2: 0, visibility: 'hidden' }); svg.appendChild(hair);
+      var dots = series.map(function (s) { var c = sv('circle', { r: 4, visibility: 'hidden', 'stroke-width': 2 }); c.style.fill = 'var(' + s.color + ')'; c.style.stroke = 'var(--surface)'; svg.appendChild(c); return c; });
+      var hit = sv('rect', { x: m.l, y: m.t, width: Math.max(1, W - m.l - m.r), height: Hh - m.t - m.b, fill: 'transparent', tabindex: 0, 'aria-label': 'Move across the chart to read each date' }); svg.appendChild(hit); box.appendChild(svg);
+      var tip = el('div', { class: 'tip', hidden: '' }); box.appendChild(tip); var cur = n - 1;
+      function show(i) { cur = Math.max(0, Math.min(n - 1, i)); var px = x(cur) / W * box.clientWidth; hair.setAttribute('x1', x(cur)); hair.setAttribute('x2', x(cur)); hair.setAttribute('visibility', 'visible');
+        tip.textContent = ''; tip.appendChild(el('div', { class: 'd', text: fdate(dates[cur]) }));
+        series.forEach(function (s, k) { var v = s.values[cur]; if (v == null) { dots[k].setAttribute('visibility', 'hidden'); return; } dots[k].setAttribute('cx', x(cur)); dots[k].setAttribute('cy', y(v * 100)); dots[k].setAttribute('visibility', 'visible');
+          var i2 = el('i'); i2.style.background = 'var(' + s.color + ')'; tip.appendChild(el('div', { class: 'r' }, [el('span', null, [i2, s.name]), el('b', { text: (v * 100).toFixed(1) })])); });
+        tip.hidden = false; var tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(box.clientWidth - tw, px + (px + tw + 16 > box.clientWidth ? -tw - 12 : 12))) + 'px'; tip.style.top = '8px'; }
+      function hide() { hair.setAttribute('visibility', 'hidden'); dots.forEach(function (c) { c.setAttribute('visibility', 'hidden'); }); tip.hidden = true; }
+      hit.addEventListener('pointermove', function (ev) { var r = svg.getBoundingClientRect(); var fx = (ev.clientX - r.left) / r.width * W; show(Math.round((fx - m.l) / Math.max(1, W - m.l - m.r) * (n - 1))); });
+      hit.addEventListener('pointerleave', hide); hit.addEventListener('blur', hide); hit.addEventListener('focus', function () { show(cur); });
+      hit.addEventListener('keydown', function (ev) { if (ev.key === 'ArrowLeft') { show(cur - 1); ev.preventDefault(); } else if (ev.key === 'ArrowRight') { show(cur + 1); ev.preventDefault(); } });
+    }
+    draw(); var to = null; window.addEventListener('resize', function () { clearTimeout(to); to = setTimeout(draw, 120); });
+    // the same numbers as a table
+    var det = el('details', { class: 'fold' }, [el('summary', { text: 'Show these numbers as a table' })]); var wrap = el('div', { class: 'tbl-wrap tall' }); var tb = el('table'); var hr = el('tr', null, [el('th', { text: 'Month end' })]); series.forEach(function (s) { hr.appendChild(el('th', { class: 'r', text: s.name })); });
+    tb.appendChild(el('thead', null, [hr])); var body = el('tbody'); dates.forEach(function (d, i) { var tr = el('tr', null, [el('td', { class: 'num', text: fdate(d) })]); series.forEach(function (s) { tr.appendChild(el('td', { class: 'r num', text: s.values[i] == null ? '—' : (s.values[i] * 100).toFixed(1) })); }); body.appendChild(tr); });
+    tb.appendChild(body); wrap.appendChild(tb); det.appendChild(el('div', null, [wrap])); host.appendChild(det);
+  }
+
+  /* ---------- the test ---------- */
+  function renderTest(T) {
+    var r1 = T.row1.tests.top, r2 = T.row2.tests.top, st = T.row1.stats;
+    $('verdictSub').textContent = fdate(T.stamp) + ' · screen v' + T.screenVersion + ', frozen';
+    $('pillTest').lastChild.textContent = 'Test: failed ' + fdate(T.stamp);
+    var tiles = $('tiles'); tiles.textContent = '';
+    function tile(title, big, lines, pass) { var t = el('div', { class: 'tile' }, [el('div', { class: 'eyebrow', text: title }), el('div', { class: 'big', text: big })]); t.appendChild(pass); lines.forEach(function (l) { t.appendChild(el('div', { class: 'rowline' }, [el('span', { text: l[0] }), el('span', { class: 'num', text: l[1] })])); }); return t; }
+    tiles.appendChild(tile('1 · Largest fall', pct(r1.c1.top) + ' against ' + pct(r1.c1.bench), [['Ratio — the bar is 0.800 or less', r1.c1.ratio.toFixed(4)], ['Pessimistic row', r2.c1.ratio.toFixed(4) + (r2.c1.pass ? ' ✓' : ' ✗')]], tag(r1.c1.pass, r1.c1.pass ? 'Pass' : 'Fail — by ' + ((r1.c1.ratio - 0.8) * 100).toFixed(2) + ' of a point')));
+    tiles.appendChild(tile('2 · Falls of 15% or more', r1.c2.won + ' of ' + r1.c2.episodes.length + ' smaller', [['Needed', r1.c2.need + ' of ' + r1.c2.episodes.length], ['Pessimistic row', r2.c2.won + ' of ' + r2.c2.episodes.length + (r2.c2.pass ? ' ✓' : ' ✗')]], tag(r1.c2.pass)));
+    tiles.appendChild(tile('3 · Not just less risk', 'Sharpe ' + r1.c3.sharpeTop.toFixed(2) + ' against ' + r1.c3.sharpeBench.toFixed(2), [['Return a year', pct(r1.c3.cagrTop, 2) + ' against ' + pct(r1.c3.cagrBench, 2)], ['Pessimistic row', (r2.c3.pass ? 'Pass ✓' : 'Fail ✗')]], tag(r1.c3.pass)));
+    var rob = (T.robustness || []), robFail = rob.filter(function (x) { return !(x.main.pass && x.pessimistic.pass); }).length;
+    $('verdictNote').textContent = 'All three bars had to be cleared on both rows. The verdict row missed the first; the pessimistic row cleared all three. Of ' + rob.length + ' single shifts of a threshold by a fifth, ' + robFail + ' failed on at least one row. The rule written before the run was that a miss is a fail, so the screen is closed: it is not used to pick stocks.';
+    $('testSub').textContent = T.row1.cohorts.length + ' quarterly cohorts · ' + T.row1.months + ' months · every company of the day, the since-departed included';
+    var body = $('testBody'); body.textContent = '';
+    body.appendChild(el('p', { text: 'Growth of 100 in the rolling portfolio: four cohorts, a quarter of capital each, held twelve months. In the first year the two portfolios are only part invested; the Russell 2000 line is the index itself.' }));
+    var ch = el('div'); body.appendChild(ch);
+    lineChart(ch, T.row1.markDates, [{ name: 'Top decile', short: 'Top decile', color: '--s1', values: T.row1.curves.top }, { name: 'Equal-weight band (the benchmark)', short: 'Band', color: '--s2', values: T.row1.curves.bench }, { name: 'Russell 2000', short: 'Russell', color: '--s3', values: T.row1.curves.index }], { label: 'Growth of 100, top decile against the band and the Russell 2000, 2015 to 2026' });
+    body.appendChild(el('h3', { text: 'The whole window' }));
+    var t1 = el('table'); t1.appendChild(el('thead', null, [el('tr', null, [el('th', { text: '' }), el('th', { class: 'r', text: 'Return a year' }), el('th', { class: 'r', text: 'Largest fall' }), el('th', { class: 'r', text: 'Sharpe' }), el('th', { class: 'r', text: 'Total' })])]));
+    var tb1 = el('tbody'); [['Top decile', st.top], ['Equal-weight band', st.bench], ['Russell 2000', st.index]].forEach(function (r) { tb1.appendChild(el('tr', null, [el('td', { text: r[0] }), el('td', { class: 'r num', text: pct(r[1].cagr, 2) }), el('td', { class: 'r num', text: pct(-r[1].maxDrawdown) }), el('td', { class: 'r num', text: r[1].sharpe.toFixed(2) }), el('td', { class: 'r num', text: pct(r[1].total, 0, true) })])); });
+    t1.appendChild(tb1); body.appendChild(el('div', { class: 'tbl-wrap' }, [t1]));
+    body.appendChild(el('h3', { text: 'Each fall of the benchmark of 15% or more' }));
+    var t2 = el('table'); t2.appendChild(el('thead', null, [el('tr', null, [el('th', { text: 'From its high' }), el('th', { text: 'To its low' }), el('th', { class: 'r', text: 'Band' }), el('th', { class: 'r', text: 'Top decile' }), el('th', { text: '' })])]));
+    var tb2 = el('tbody'); r1.c2.episodes.forEach(function (e) { tb2.appendChild(el('tr', null, [el('td', { class: 'num', text: fdate(e.from) }), el('td', { class: 'num', text: fdate(e.to) }), el('td', { class: 'r num', text: pct(e.bench) }), el('td', { class: 'r num', text: pct(e.top) }), el('td', null, [tag(e.fellLess, e.fellLess ? 'Fell less' : 'Fell more')])])); });
+    t2.appendChild(tb2); body.appendChild(el('div', { class: 'tbl-wrap' }, [t2]));
+    body.appendChild(el('p', { class: 'small muted', text: 'The last of the four was close to a tie. Three were needed, so this bar would have been cleared without it.' }));
+  }
+
+  /* ---------- the paper record ---------- */
+  function renderPaper(R) {
+    var body = $('paperBody'); body.textContent = ''; var has = R.cohorts && R.cohorts.length;
+    var pill = $('pillPaper'); pill.className = 'pill ' + (R.status === 'stopped' ? 'down' : has ? 'up' : 'warn'); pill.lastChild.textContent = 'Paper record: ' + (R.status === 'stopped' ? 'stopped' : has ? R.cohorts.length + ' cohort' + (has === 1 ? '' : 's') : 'not started');
+    $('pillAsOf').lastChild.textContent = 'Prices to ' + fdate(R.asOf);
+    $('paperSub').textContent = 'the same screen, bought on paper from January 2027 · public data only';
+    body.appendChild(el('p', { text: 'The test used every year there was. The only new evidence is years the screen has not seen, so from January 2027 the same two portfolios are bought on paper each quarter and followed. Entries cannot be back-dated, which is why the record starts before anyone knows whether it is worth having.' }));
+    if (!has) {
+      var w = (R.waiting || [])[0]; var msg = w ? 'The first cohort is dated ' + fdate(w.date) + '. It is opened by the first weekly run after the annual-report store has been refreshed on or after that date (the store is refreshed on the 15th of January, April, July and October).' : 'The first cohort is the first trading day of January 2027. It is opened by the first weekly run after the annual-report store has been refreshed on or after that date, about two weeks later.';
+      body.appendChild(el('div', { class: 'note warn', text: 'No cohort yet. ' + msg }));
+    } else {
+      var rd = R.reading || {}; body.appendChild(el('div', { class: 'note' + (rd.ready ? '' : ' warn') }, [el('strong', { text: rd.ready ? 'This record may now be read. ' : 'Not a reading yet. ' }), rd.why ? (rd.why.charAt(0).toUpperCase() + rd.why.slice(1)).replace(/\d{4}-\d\d-\d\d/g, fdate) + '.' : '', rd.ready ? '' : ' The figures below are running values and change no rule.']));
+      var main = R.rows && R.rows.main;
+      if (main && R.markDates && R.markDates.length > 1) { var ch = el('div'); body.appendChild(el('h3', { text: 'Growth of 100 in the rolling portfolio' })); body.appendChild(ch);
+        lineChart(ch, R.markDates, [{ name: 'Top decile', short: 'Top decile', color: '--s1', values: main.curves.top }, { name: 'Equal-weight band (the benchmark)', short: 'Band', color: '--s2', values: main.curves.bench }, { name: 'Russell 2000', short: 'Russell', color: '--s3', values: R.index }], { label: 'Paper record: growth of 100, top decile against the band and the Russell 2000' });
+        if (R.cohorts.length < 4) body.appendChild(el('p', { class: 'small muted', text: 'Only ' + R.cohorts.length + ' of four quarters of capital ' + (R.cohorts.length === 1 ? 'is' : 'are') + ' invested so far; the rest earns nothing, in the two portfolios alike. The Russell 2000 line is the index itself.' })); }
+      if (rd.ready && main && main.tests) { var t = main.tests, p = R.rows.pessimistic.tests; var tl = el('div', { class: 'tiles' });
+        [['1 · Largest fall', pct(t.c1.top) + ' against ' + pct(t.c1.bench), t.c1.pass, p.c1.pass], ['2 · Falls of 15% or more', t.c2.won + ' of ' + t.c2.episodes.length + ' smaller', t.c2.pass, p.c2.pass], ['3 · Not just less risk', 'Sharpe ' + t.c3.sharpeTop.toFixed(2) + ' against ' + t.c3.sharpeBench.toFixed(2), t.c3.pass, p.c3.pass]].forEach(function (x) {
+          var d = el('div', { class: 'tile' }, [el('div', { class: 'eyebrow', text: x[0] }), el('div', { class: 'big', text: x[1] }), tag(x[2]), el('div', { class: 'rowline' }, [el('span', { text: 'Pessimistic row' }), tag(x[3])])]); tl.appendChild(d); }); body.appendChild(tl); }
+      body.appendChild(el('h3', { text: 'Cohorts' }));
+      var tb = el('table'); tb.appendChild(el('thead', null, [el('tr', null, [el('th', { text: 'Bought' }), el('th', { text: 'Sold' }), el('th', { class: 'r', text: 'Top decile' }), el('th', { class: 'r', text: 'Band' }), el('th', { class: 'r', text: 'Top decile, so far' }), el('th', { class: 'r', text: 'Band, so far' }), el('th', { class: 'r', text: 'Russell 2000' }), el('th', { class: 'r', text: 'Series ended' })])]));
+      var b = el('tbody'); R.cohorts.forEach(function (c) { var ended = Object.keys(c.closed && c.closed.bench || {}).reduce(function (a, k) { return a + c.closed.bench[k]; }, 0);
+        b.appendChild(el('tr', null, [el('td', { class: 'num', text: fdate(c.date) }), el('td', { class: 'num', text: c.exit ? fdate(c.exit) : 'held' }), el('td', { class: 'r num', text: num(c.n.top) }), el('td', { class: 'r num', text: num(c.n.bench) }), el('td', { class: 'r num', text: pct(c.ret.main.top, 1, true) }), el('td', { class: 'r num', text: pct(c.ret.main.bench, 1, true) }), el('td', { class: 'r num', text: pct(c.ret.index, 1, true) }), el('td', { class: 'r num', text: ended + (c.awaiting && c.awaiting.length ? ' (' + c.awaiting.length + ' to classify)' : '') })])); });
+      tb.appendChild(b); body.appendChild(el('div', { class: 'tbl-wrap' }, [tb]));
+      var aw = []; R.cohorts.forEach(function (c) { (c.awaiting || []).forEach(function (a) { aw.push(a.name + ' (' + a.ticker + ', last close ' + fdate(a.lastClose) + ')'); }); });
+      if (aw.length) body.appendChild(el('p', { class: 'small muted', text: 'Series ended and not yet classified from EDGAR — valued less the haircut until they are: ' + aw.join('; ') + '.' }));
+    }
+    if (R.missed && R.missed.length) body.appendChild(el('p', { class: 'small muted', text: 'Missed, and not filled in later: ' + R.missed.map(function (m) { return fdate(m.date); }).join(', ') + '.' }));
+    body.appendChild(el('p', { class: 'small muted', text: 'Nothing is read before the first cohort has run twelve months, and not then until the benchmark has fallen 15% or more. The record stops if the earlier-years test fails.' }));
+  }
+
+  /* ---------- today's list ---------- */
+  var listRows = [], sortKey = 'rank', sortDir = 1;
+  var COLS = [['rank', '#', 'r'], ['ticker', 'Ticker', ''], ['name', 'Company', ''], ['sicDesc', 'Industry', ''], ['roce', 'ROCE, 3-yr avg', 'r'], ['growth', 'Revenue growth a year', 'r'], ['dilution', 'Shares, 5 yrs', 'r'], ['cashConversion', 'Cash ÷ earnings', 'r'], ['leverage', 'Net debt ÷ EBITDA', 'r'], ['cap', 'Value, $M', 'r'], ['gates', 'Gates', 'r'], ['latest', 'Latest year', '']];
+  function cell(r, k) {
+    if (k === 'ticker') return el('a', { href: 'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=' + encodeURIComponent(r.cik) + '&type=10-K&dateb=&owner=include&count=10', target: '_blank', rel: 'noopener', title: 'Annual reports on SEC EDGAR', text: r.ticker || '—' });
+    if (k === 'roce' || k === 'growth') return r[k] == null ? '—' : r[k].toFixed(1) + '%';
+    if (k === 'dilution') return r[k] == null ? '—' : (r[k] > 0 ? '+' : '') + r[k] + '%';
+    if (k === 'cashConversion') return r[k] == null ? '—' : r[k].toFixed(2);
+    if (k === 'leverage') return r[k] == null ? '—' : r[k] === 0 ? 'net cash' : r[k].toFixed(2);
+    if (k === 'cap') return num(r.cap); if (k === 'gates') return r.gates + ' of 3'; if (k === 'latest') return r.latest ? r.latest.slice(0, 7) : '—';
+    return r[k] == null ? '—' : String(r[k]);
+  }
+  function drawList() {
+    var q = $('listFilter').value.trim().toLowerCase(); var rows = listRows.filter(function (r) { return !q || [r.ticker, r.name, r.sicDesc].join(' ').toLowerCase().indexOf(q) >= 0; });
+    rows.sort(function (a, b) { var x = a[sortKey], y = b[sortKey]; if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * sortDir; });
+    var head = $('listTable').tHead; head.textContent = ''; var tr = el('tr'); COLS.forEach(function (c) { var th = el('th', { class: 'sortable ' + c[2] + (c[0] === sortKey ? ' sorted' : ''), tabindex: 0, 'aria-sort': c[0] === sortKey ? (sortDir > 0 ? 'ascending' : 'descending') : 'none', text: c[1] + (c[0] === sortKey ? (sortDir > 0 ? ' ▲' : ' ▼') : '') });
+      var go = function () { if (sortKey === c[0]) sortDir = -sortDir; else { sortKey = c[0]; sortDir = c[2] === 'r' && c[0] !== 'rank' && c[0] !== 'leverage' ? -1 : 1; } drawList(); }; th.addEventListener('click', go); th.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); tr.appendChild(th); }); head.appendChild(tr);
+    var tb = $('listTable').tBodies[0]; tb.textContent = ''; rows.forEach(function (r) { var row = el('tr'); COLS.forEach(function (c) { var v = cell(r, c[0]); row.appendChild(el('td', { class: (c[2] ? 'r ' : '') + (c[0] === 'name' ? 'name' : c[0] === 'sicDesc' ? 'name muted' : 'num') }, [v])); }); tb.appendChild(row); });
+    $('listCount').textContent = rows.length + ' of ' + listRows.length;
+  }
+  function renderList(R) {
+    var t = R.today || {}; listRows = t.top || [];
+    $('listSub').textContent = (t.counts ? num(t.counts.top) + ' of ' + num(t.counts.ranked) + ' in the band · ' : '') + 'close of ' + fdate(t.date) + ' · annual reports to ' + fdate(R.edgarStore);
+    $('listNote').textContent = 'The top decile of the band under the frozen screen. This is not a cohort of the paper record, which buys only on the first trading day of a quarter — and it is not a list to buy from: the screen that makes it failed its test. Each ticker opens the company\'s annual reports on SEC EDGAR.';
+    drawList();
+  }
+  $('listFilter').addEventListener('input', drawList);
+
+  getJson(TEST).then(renderTest).catch(function (e) { $('testBody').textContent = 'The test result could not be loaded (' + e.message + ').'; $('tiles').textContent = ''; });
+  getJson(RECORD).then(function (R) { renderPaper(R); renderList(R); }).catch(function (e) { var none = /: 404$/.test(e.message); $('paperBody').textContent = none ? 'The weekly job has not written the record yet. It runs on Mondays; the first cohort is the first trading day of January 2027.' : 'The paper record could not be loaded (' + e.message + ').';
+    $('listNote').textContent = none ? 'The weekly job has not written the list yet. It runs on Mondays.' : 'The list could not be loaded.'; $('pillAsOf').lastChild.textContent = 'No data yet'; });
+})();
+</script>
+</body>
+</html>
