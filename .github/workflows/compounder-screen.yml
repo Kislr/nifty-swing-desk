@@ -39,6 +39,9 @@ jobs:
       # fails writes nothing and fails the job, so the alert below goes out; the screen's result above is still committed.
       - name: Paper record
         if: ${{ !inputs.rehearse }}
+        env:
+          # one request to SEC's ticker list, so a held company whose ticker passes to its buyer is seen within the week (README, A9)
+          EDGAR_USER_AGENT: ${{ vars.EDGAR_USER_AGENT }}
         run: node scripts/compounder-paper.mjs
       - name: Commit the result
         if: ${{ !inputs.rehearse && (success() || failure()) }}

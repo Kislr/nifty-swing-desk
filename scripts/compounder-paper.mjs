@@ -117,6 +117,19 @@ export function valueOnGrid(bars, grid, date, dates, stale = STALE_BARS) {
   const lastBar = bars[bars.length - 1]; const li = onOrBefore(dates, lastBar.d); const stopped = li >= 0 && dates.length - 1 - li > stale;
   return { a, last: [lastBar.d, r5(lastBar.c / base)], stop: stopped ? lastBar.d : null };
 }
+/** The ratio a fresh answer gives between the cohort's date and a later day — only if it has a bar on exactly that day. Splits and
+ *  dividends since restate every earlier close by the same factor, so for one and the same share this ratio does not change from week to week. */
+export function ratioOn(bars, date, at) { let k = -1, j = -1; for (let i = 0; i < bars.length; i++) { if (bars[i].d <= date) k = i; if (bars[i].d === at) j = i; } return k >= 0 && j >= 0 && bars[k].c > 0 ? bars[j].c / bars[k].c : null; }
+export const MISMATCH = 0.02;   // a fresh answer more than 2% from what the record holds for a day already marked is not trusted that week
+/** SEC's list of tickers as it stands today (one request): → { tickersOf: Map SEC number → [tickers], ownerOf: Map ticker → SEC number }.
+ *  The store's own list is a quarter old at worst; a purchase of a held company shows here within days. */
+export async function secTickers(fetchFn = fetch) {
+  const res = await fetchFn('https://www.sec.gov/files/company_tickers_exchange.json', { headers: { 'User-Agent': process.env.EDGAR_USER_AGENT || 'nifty-swing-desk research (https://github.com/Kislr/nifty-swing-desk)', 'Accept-Encoding': 'gzip, deflate' } });
+  if (!res.ok) throw new Error(`SEC's ticker list: http ${res.status}`); const j = await res.json(); const f = j.fields || []; const ci = f.indexOf('cik'), ti = f.indexOf('ticker'); if (ci < 0 || ti < 0 || !Array.isArray(j.data) || j.data.length < 1000) throw new Error('SEC\'s ticker list: not the shape expected');
+  return tickerMaps(j.data.map(r => ({ cik: Number(r[ci]), tickers: [r[ti]] })));
+}
+/** [{ cik, tickers }] → the two maps; a ticker belongs to the first SEC number that lists it. */
+export function tickerMaps(list) { const tickersOf = new Map(), ownerOf = new Map(); for (const c of list) for (const t of c.tickers || []) { if (!t) continue; if (!tickersOf.has(c.cik)) tickersOf.set(c.cik, []); if (!tickersOf.get(c.cik).includes(t)) tickersOf.get(c.cik).push(t); if (!ownerOf.has(t)) ownerOf.set(t, c.cik); } return { tickersOf, ownerOf }; }
 /** A holding the source no longer answers for, from what was stored: its values stand up to the last close seen, which every later date carries. */
 export function carryForward(prev, prevGrid, grid, ended) {
   const at = new Map(prevGrid.map((g, k) => [g, prev.a[k]])); const [ld, lr] = prev.last;
@@ -124,12 +137,25 @@ export function carryForward(prev, prevGrid, grid, ended) {
 }
 /** Marks one cohort. `fetched`: Map symbol → { bars, error } ('not found' / 'no data' = the source has no such series any more;
  *  an answer that holds bars but none on or before the cohort's date says the same: only the symbol's last days are left).
- *  `tickerNow(cik)`: the company's ticker on SEC's list today, so a holding is followed by its SEC number through a change of ticker.
+ *  `tickerNow(cik, prefer)`: the company's ticker on SEC's list today, so a holding is followed by its SEC number through a change of ticker.
+ *  `ownerOf(ticker)`: the SEC number that ticker belongs to today. Two guards for a ticker that changes hands (README, A9; 28 Dec 2026 —
+ *  the merger case showed a bought company's ticker and price series carrying on as its buyer's):
+ *    - a holding whose SEC number has no ticker today, while the ticker it was followed under belongs to another filer, has ended:
+ *      it is closed at the last close the record saw, and the answer under that ticker is not read — unless a person has entered it
+ *      as the same company under a new SEC number (`renumbered`), from when it is followed again and its values stand as answered;
+ *    - an answer that no longer gives, for the last day already marked, the ratio the record holds for it (more than 2% apart) is
+ *      another series or a changed one: it is not used that week, the holding keeps its last value, and the log names it.
  *  → { grid, h: { cik: { t, a, last, stop, noFetch? } }, counts, leftOut: [{ cik, ticker, decile, why, first, last, bars, at }] } — leftOut: never valued, and why */
-export function markCohort({ cohort, prev, grid, dates, fetched, tickerNow }) {
-  const h = {}; const counts = { live: 0, stopped: 0, carried: 0, dropped: 0 }; const leftOut = []; const gone = e => e === 'not found' || e === 'no data' || e === 'no bars';
-  for (const r of cohort.rows) { const was = prev && prev.h[r.cik]; const sym = (tickerNow && tickerNow(r.cik)) || r.ticker; let f = fetched.get(sym); if ((!f || f.error) && sym !== r.ticker && fetched.get(r.ticker) && !fetched.get(r.ticker).error) f = fetched.get(r.ticker);
+export function markCohort({ cohort, prev, grid, dates, fetched, tickerNow, ownerOf }) {
+  const h = {}; const counts = { live: 0, stopped: 0, carried: 0, dropped: 0, passed: 0, mismatch: 0 }; const notes = []; const leftOut = []; const gone = e => e === 'not found' || e === 'no data' || e === 'no bars';
+  for (const r of cohort.rows) { const was = prev && prev.h[r.cik]; const used = (was && was.t) || r.ticker; const now = tickerNow ? tickerNow(r.cik, used) : null; const sym = now || r.ticker;
+    const taken = !now && ownerOf ? [used, r.ticker].find(t => { const o = ownerOf(t); return o != null && Number(o) !== Number(r.cik); }) : null;
+    if (taken) { if (!was) { counts.dropped++; leftOut.push({ cik: r.cik, ticker: r.ticker, decile: r.decile, why: 'its ticker belongs to another filer on SEC\'s list', first: null, last: null, bars: 0, at: null }); continue; }
+      h[r.cik] = carryForward(was, prev.grid, grid, true); counts.stopped++; if (!was.stop) { counts.passed++; notes.push(`${r.ticker} (SEC ${r.cik}): no ticker on SEC's list today and ${taken} belongs to SEC ${ownerOf(taken)} — ended at its last close seen, ${was.last[0]}`); } continue; }
+    let f = fetched.get(sym); if ((!f || f.error) && sym !== r.ticker && fetched.get(r.ticker) && !fetched.get(r.ticker).error) f = fetched.get(r.ticker);
     const v = f && !f.error ? valueOnGrid(f.bars, grid, cohort.date, dates) : { error: (f && f.error) || 'not asked' };
+    if (!v.error && was && !was.stop && was.last) { const fresh = ratioOn(f.bars, cohort.date, was.last[0]);   // the same share gives the same ratio for a day already marked
+      if (fresh != null && Math.abs(fresh / was.last[1] - 1) > MISMATCH) { h[r.cik] = carryForward(was, prev.grid, grid, false); h[r.cik].noFetch = `the answer under ${sym} no longer matches the record: ${((fresh / was.last[1] - 1) * 100).toFixed(1)}% apart on ${was.last[0]}`; counts.carried++; counts.mismatch++; notes.push(`${r.ticker} (SEC ${r.cik}): ${h[r.cik].noFetch} — not used this week`); continue; } }
     if (!v.error) { h[r.cik] = { t: sym, a: v.a, last: v.last, stop: v.stop }; v.stop ? counts.stopped++ : counts.live++; continue; }   // an answer with a close on the cohort's date is this holding's series, and stands — also after a gap that looked like an end
     if (!was) { counts.dropped++; leftOut.push({ cik: r.cik, ticker: sym, decile: r.decile, why: v.error, first: v.first || null, last: v.last || null, bars: v.n || 0, at: v.at || null }); continue; }                                   // never valued: at the opening it is left out of the cohort before the file is written
     // Found by the rehearsal of 27 Dec 2026: once a share has stopped trading the source still answers for its symbol, but only with
@@ -137,7 +163,7 @@ export function markCohort({ cohort, prev, grid, dates, fetched, tickerNow }) {
     const stub = v.error === 'no close on the cohort date' && v.n > 0; const ended = gone(v.error) || stub || !!was.stop; h[r.cik] = carryForward(was, prev.grid, grid, ended);
     if (stub && !was.stop && v.last > h[r.cik].last[0]) h[r.cik].stop = v.last;   // its true last day, later than the last close the record saw; the value stays that close
     if (ended) counts.stopped++; else { h[r.cik].noFetch = v.error; counts.carried++; } }
-  return { grid, h, counts, leftOut };
+  return { grid, h, counts, leftOut, notes };
 }
 
 /* ---------- the record ---------- */
@@ -228,8 +254,15 @@ export async function main(argv = []) {
   // two years back from the first cohort: a report can be 456 days old, and a split since it has to be on file
   const bars = await loadBars(dir, Math.min(+(rules.start || START).slice(0, 4), new Date().getUTCFullYear()) - 2); const dates = bars.dates; const last = dates[dates.length - 1];
   const indexClose = d => { const i = onOrBefore(dates, d); for (let j = i; j >= 0 && j >= i - STALE_BARS; j--) if (bars.index && bars.index.c[j] != null) return bars.index.c[j]; return null; };
-  const tickerOf = new Map(universe.companies.filter(c => c.ticker).map(c => [c.cik, c.ticker])); const tickerNow = cik => tickerOf.get(cik) || null;
-  const symbolsOf = cohort => [...new Set(cohort.rows.flatMap(r => [tickerNow(r.cik), r.ticker]).filter(Boolean))];
+  // SEC's list as of today where it can be read (one request; README, A9), else the store's own, which is a quarter old at worst
+  let maps = tickerMaps(universe.companies.map(c => ({ cik: c.cik, tickers: [c.ticker, ...(c.tickers || [])] }))); let listOf = `the store's list of ${universe.asOf}`;
+  const secFn = main.secFn || (main.chartFn ? null : secTickers);   // a run with a stand-in price source (the checks) does not go to SEC either, unless it brings a stand-in for that too
+  if (!noFetch && !rehearse && secFn) { try { maps = await secFn(); listOf = "SEC's list of today"; } catch (e) { console.log(`SEC's ticker list was not read (${e.message || e}): following holdings by the store's list of ${universe.asOf}`); } }
+  // a company that carries on under a new SEC number (a re-registration, a new holding company) is the same share: entered by hand in
+  // departures.json as { cik, kind: 'renumbered', to: <the new SEC number> }, it is followed under the new number and not ended
+  const renumbered = new Map((((await readJson(path.join(pdir, 'departures.json'), { departures: [] })).departures) || []).filter(d => d && d.kind === 'renumbered' && d.to != null).map(d => [Number(d.cik), Number(d.to)]));
+  const tickerNow = (cik, prefer) => { const l = maps.tickersOf.get(Number(cik)) || (renumbered.has(Number(cik)) ? maps.tickersOf.get(renumbered.get(Number(cik))) : null); return !l ? null : prefer && l.includes(prefer) ? prefer : l[0]; }; const ownerOf = t => (maps.ownerOf.has(t) ? maps.ownerOf.get(t) : null);
+  const symbolsOf = cohort => [...new Set(cohort.rows.flatMap(r => [tickerNow(r.cik, r.ticker), r.ticker]).filter(Boolean))];
   console.log(`paper record: screen v${screen.version}; EDGAR store of ${factsAsOf}; prices to ${last}`);
 
   if (rehearse) {   // the whole path once, for real, on a date that is not a cohort of the record — to see the machinery work before the first entry depends on it
@@ -263,9 +296,9 @@ export async function main(argv = []) {
       const fetched = await fetchAll(symbols, { chartFn, log: console.log }); const st = fetchStats(fetched);
       console.log(`  ${st.ok} answered, ${st.gone} unknown to the source, ${st.failed} failed`);
       if (st.failed > MAX_FETCH_ERRORS * st.asked) throw new Error(`${st.failed} of ${st.asked} requests failed — more than ${MAX_FETCH_ERRORS * 100}%. Nothing is written; the next run tries again.`);
-      for (const c of openOld) { const g = grid.filter(d => d >= c.date && (!exitOf(dates, c.date) || d <= exitOf(dates, c.date))); const M = markCohort({ cohort: c, prev: state.cohorts[c.date], grid: g, dates, fetched, tickerNow });
-        state.cohorts[c.date] = { grid: M.grid, h: M.h, final: !!exitOf(dates, c.date), marked: last }; console.log(`cohort ${c.date}: ${M.counts.live} live, ${M.counts.stopped} ended, ${M.counts.carried} carried (no answer this week)${state.cohorts[c.date].final ? ' — at its exit, final' : ''}`); }
-      for (const o of opening) { const g = grid.filter(d => d >= o.date); const M = markCohort({ cohort: o.cohort, prev: null, grid: g, dates, fetched, tickerNow });
+      for (const c of openOld) { const g = grid.filter(d => d >= c.date && (!exitOf(dates, c.date) || d <= exitOf(dates, c.date))); const M = markCohort({ cohort: c, prev: state.cohorts[c.date], grid: g, dates, fetched, tickerNow, ownerOf });
+        state.cohorts[c.date] = { grid: M.grid, h: M.h, final: !!exitOf(dates, c.date), marked: last }; console.log(`cohort ${c.date}: ${M.counts.live} live, ${M.counts.stopped} ended, ${M.counts.carried} carried (no answer this week)${state.cohorts[c.date].final ? ' — at its exit, final' : ''}; followed by ${listOf}`); for (const n of M.notes) console.log('    ' + n); }
+      for (const o of opening) { const g = grid.filter(d => d >= o.date); const M = markCohort({ cohort: o.cohort, prev: null, grid: g, dates, fetched, tickerNow, ownerOf });
         const rows = o.cohort.rows.filter(r => M.h[r.cik]); const leftOut = o.cohort.rows.length - rows.length; const top = rows.filter(r => r.decile === 1).length;
         const file = { date: o.date, opened: last, screenVersion: screen.version, edgarStore: factsAsOf, costPerSide: COST, holdDays: HOLD_DAYS,
           note: 'Written once by scripts/compounder-paper.mjs under compounder/PAPER.md and never rewritten. EDGAR filings on or before the date; the close of the date. Deciles are those of the whole band as ranked, before any company was left out for want of a return series.',
