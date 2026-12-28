@@ -128,6 +128,10 @@ export async function secTickers(fetchFn = fetch) {
   if (!res.ok) throw new Error(`SEC's ticker list: http ${res.status}`); const j = await res.json(); const f = j.fields || []; const ci = f.indexOf('cik'), ti = f.indexOf('ticker'); if (ci < 0 || ti < 0 || !Array.isArray(j.data) || j.data.length < 1000) throw new Error('SEC\'s ticker list: not the shape expected');
   return tickerMaps(j.data.map(r => ({ cik: Number(r[ci]), tickers: [r[ti]] })));
 }
+/** The companies whose ticker SEC's list gives to another filer today: → [{ cik, ticker, name, to }]. A ticker the list does not hold at
+ *  all says nothing and is left alone. Used by the weekly screen (README, C4e — 29 Dec 2026: a company bought on 2 Nov 2026 whose symbol
+ *  and price series went on as its buyer's): such a company is no longer the listed one, and is not screened through another's prices. */
+export function passedTickers(companies, ownerOf) { const out = []; for (const c of companies || []) { if (!c.ticker) continue; const o = ownerOf.get(c.ticker); if (o != null && Number(o) !== Number(c.cik)) out.push({ cik: c.cik, ticker: c.ticker, name: c.name || '', to: Number(o) }); } return out; }
 /** [{ cik, tickers }] → the two maps; a ticker belongs to the first SEC number that lists it. */
 export function tickerMaps(list) { const tickersOf = new Map(), ownerOf = new Map(); for (const c of list) for (const t of c.tickers || []) { if (!t) continue; if (!tickersOf.has(c.cik)) tickersOf.set(c.cik, []); if (!tickersOf.get(c.cik).includes(t)) tickersOf.get(c.cik).push(t); if (!ownerOf.has(t)) ownerOf.set(t, c.cik); } return { tickersOf, ownerOf }; }
 /** A holding the source no longer answers for, from what was stored: its values stand up to the last close seen, which every later date carries. */
