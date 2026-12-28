@@ -686,7 +686,47 @@
   "corrected": 238,
   "own": 32,
   "tie": 0,
-  "noNext": 15
+  "noNext": 15,
+  "by": {
+   "size": {
+    "10% to two for one": {
+     "corrected": 91,
+     "own": 2
+    },
+    "two for one or more": {
+     "corrected": 130,
+     "own": 28
+    },
+    "under 10%": {
+     "corrected": 17,
+     "own": 2
+    }
+   },
+   "gap": {
+    "later": {
+     "corrected": 192,
+     "own": 26
+    },
+    "11 to 45 days": {
+     "corrected": 34,
+     "own": 4
+    },
+    "within 10 days of the report": {
+     "corrected": 12,
+     "own": 2
+    }
+   },
+   "kind": {
+    "the cover-page count": {
+     "corrected": 204,
+     "own": 29
+    },
+    "the year's average diluted count": {
+     "corrected": 34,
+     "own": 3
+    }
+   }
+  }
  },
  "convention": {
   "tally": {

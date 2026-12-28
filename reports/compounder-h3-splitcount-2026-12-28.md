@@ -29,6 +29,25 @@ For every split of a series in the store, the unadjusted close of the day before
 
 One judgment per company and report: the report's own count, and that count times the splits on file up to the next annual report, each against the count that next report gives. **The corrected count is the closer in 238, the report's own in 32**; 15 have no later report to judge by.
 
+The same cases, sorted three ways — to see what the ones the correction gets wrong have in common:
+
+| size of the split | corrected closer | the report's own closer |
+|---|---:|---:|
+| under 10% | 17 | 2 |
+| 10% to two for one | 91 | 2 |
+| two for one or more | 130 | 28 |
+
+| how soon after the report | corrected closer | the report's own closer |
+|---|---:|---:|
+| within 10 days of the report | 12 | 2 |
+| 11 to 45 days | 34 | 4 |
+| later | 192 | 26 |
+
+| the count the report gave | corrected closer | the report's own closer |
+|---|---:|---:|
+| the cover-page count | 204 | 29 |
+| the year's average diluted count | 34 | 3 |
+
 ## Cohort by cohort
 
 | cohort | benchmark | stale | leave | enter | top decile | stale | out / in |
