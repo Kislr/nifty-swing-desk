@@ -853,6 +853,13 @@ if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.
     assert(rd.window === 'large' && ent[0].factor === 0.033333 && ent[0].exDate === cal[241] && rd.trail && rd.trail.moves[0].date === cal[241] && rd.trail.sample.length === 55 && rd.trail.sample[54][0] === cal[319] && quiet.trail === null
       && /\*\*BBB\*\* — its largest one-day moves of stored ÷ fresh inside the window: /.test(md),
       'store check, a change of level: the entry it calls for takes the recorded ratio; a symbol far apart carries its largest one-day moves and every fifth day\'s two closes into the report, for reading — a symbol that agrees carries none'); }
+  // two different series under one symbol (README, C4d — SUPN, 29 Dec 2026): the closes on file and the source's differ by a factor that changes every few weeks, and agree from day 280 on
+  { const fac = [1.9, 1.6, 2.1, 1.7, 2.2, 1.5, 1.8, 2.0, 1.4, 1.75, 2.05, 1.55, 1.95, 1.65]; const base = i => 28 + 0.01 * i; const stU = i => (i < 280 ? +(base(i) * fac[Math.floor(i / 20)]).toFixed(4) : base(i));
+    const u = SK.readSymbol({ d: cal, c: cal.map((d, i) => stU(i)) }, { bars: cal.map((d, i) => ({ d, c: base(i) })), splits: {} }, {}, cal[cal.length - 274]);
+    const rep = { stamp: '2026-12-29', large: [{ symbol: 'UNL', agreeFrom: u.agreeFrom, big: u.big }, { symbol: 'ONE', big: [{ date: '2026-11-16', size: Math.log(35.1), split: { ratio: '1:35', date: '2026-11-30' } }] }] };
+    const got = PX.adjustmentsFromCheck(rep), mdU = SK.reportLines(Object.assign({}, R, { large: [{ symbol: 'UNL', agreeFrom: u.agreeFrom, big: u.big, stored: u.stored, fresh: u.fresh }] })).join('\n');
+    assert(PX.UNLIKE === 6 && u.big.length === 14 && u.agreeFrom === cal[280] && got.length === 1 && got[0].sym === 'ONE' && got[0].factor === 0.028571 && /\*\*Not one series restated but two different ones:\*\* UNL \(14 split-sized steps; the two agree from \d{4}-\d\d-\d\d\)/.test(mdU) && !/Not one series restated/.test(md),
+      'store check, two different series: a symbol with more than six split-sized steps is not a restated history — the report says so and from which day the two agree, and no correction is entered for it, while the other symbols of the same report are entered'); }
   delete SK.main.chartFn; await fsK.rm(tmp, { recursive: true, force: true }); }
 // ---- the departed filers with no series, by a field of a file (README, known limit C2) ----
 { const HF = await import('./compounder-holes-fields.mjs'); const fsF = await import('node:fs/promises'); const osF = await import('node:os'); const pathF = await import('node:path');

@@ -76,7 +76,8 @@ export function carryAdjustments(adj, sym, first, hasOlder) {
   if (keep.length) adj.symbols[sym] = keep; else delete adj.symbols[sym]; return later.length;
 }
 /** The entries a store check's report calls for: every split-sized step it found, as stored ÷ fresh before the step. */
-export function adjustmentsFromCheck(report) { const out = []; for (const x of (report && report.large) || []) for (const b of x.big || []) out.push({ sym: x.symbol, exDate: b.date, factor: b.split ? recordedFactor(+Math.exp(-b.size).toFixed(6), b.split.ratio) : +Math.exp(-b.size).toFixed(6), seen: report.stamp, source: `store check of ${report.stamp}` + (b.split ? `: split ${b.split.ratio} on ${b.split.date}` : ': no split on record'), apply: true }); return out; }
+export const UNLIKE = 6;   // more split-sized steps than this in one symbol: the store and the source hold two different series, not one restated — no factor repairs that (README, C4d: SUPN)
+export function adjustmentsFromCheck(report) { const out = []; for (const x of (report && report.large) || []) { if ((x.big || []).length > UNLIKE) continue; for (const b of x.big || []) out.push({ sym: x.symbol, exDate: b.date, factor: b.split ? recordedFactor(+Math.exp(-b.size).toFixed(6), b.split.ratio) : +Math.exp(-b.size).toFixed(6), seen: report.stamp, source: `store check of ${report.stamp}` + (b.split ? `: split ${b.split.ratio} on ${b.split.date}` : ': no split on record'), apply: true }); } return out; }
 
 /** Parse one Yahoo chart result into {bars:[{d,o,h,l,c,v,t}], splits:{date:'n:d'}}; adjusted via adjclose/close. */
 export function parseChart(json) {

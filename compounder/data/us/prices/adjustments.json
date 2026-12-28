@@ -306,6 +306,15 @@
     "source": "store check of 2026-12-28: split 1:25 on 2026-11-24"
    }
   ],
+  "JOB": [
+   {
+    "apply": true,
+    "exDate": "2026-10-27",
+    "factor": 0.033333,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:30 on 2026-11-10"
+   }
+  ],
   "JSPR": [
    {
     "apply": true,
@@ -331,6 +340,15 @@
     "factor": 0.1,
     "seen": "2026-12-28",
     "source": "store check of 2026-12-28: split 1:10 on 2026-12-21"
+   }
+  ],
+  "LAB": [
+   {
+    "apply": true,
+    "exDate": "2026-11-16",
+    "factor": 0.028571,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:35 on 2026-11-30"
    }
   ],
   "LSTA": [
@@ -652,6 +670,15 @@
     "factor": 0.2,
     "seen": "2026-12-28",
     "source": "store check of 2026-12-28: split 1:5 on 2026-11-23"
+   }
+  ],
+  "TOVX": [
+   {
+    "apply": true,
+    "exDate": "2026-11-18",
+    "factor": 0.033333,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:30 on 2026-12-02"
    }
   ],
   "TPVG": [
