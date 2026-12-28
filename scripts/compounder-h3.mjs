@@ -5,6 +5,7 @@
  *   node scripts/compounder-backtest-us.mjs --h3 --no-robustness    # without the ±20% threshold re-runs
  *   options: --store <the loader's store>  --data <universe.json and facts/>  --out reports  --screen <file>  --from 2015-01-01
  *            --to 2025-10-31  --deciles 10  --cost 0.0025  --no-name-matches  --made-up  --vetted <file>
+ *            --close-at-end   a series' end date closes a holding there (README, D0c; for the earlier-years run — the test of 26 Dec 2026 was made without it)
  * Ties (26 Dec 2026, owner): a filer the loader tied to the series Sharadar files under another SEC number (how: 'tie', from
  * <data>/listing-ties.json) is used as it stands, up to the entry's `until` where it has one; where two filers not tied by CIK share a
  * series on a date, the one whose annual report is the newer stands. Beside the rows, deciding nothing: rows 1 and 2 without the series
@@ -70,14 +71,18 @@ const daysBetween = (a, b) => (Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T0
  *  carries the last one forward — up to kc, the offset at which the holding is closed (−1: held to the exit).
  *  A holding is closed (a) at the first closing event dated after the purchase and on or before the exit: at the last close on or
  *  before the event's day — for a move over the counter, the last close before it — or (b) when the series stops more than `stale`
- *  bars before the exit with no such event: at its last close, by the next event if there is one, else as "reason not given". */
-export function holdingPath({ close, last, s, e, dates, dep, stale = STALE_BARS }) {
+ *  bars before the exit with no such event: at its last close, by the next event if there is one, else as "reason not given".
+ *  `until` (README, D0c — agreed 28 Dec 2026, after the merger case; null unless the run asks for it, and the test of 26 Dec 2026 did
+ *  not): the series is this company's only up to that date. A holding still open then is closed there at its last traded price,
+ *  like any other acquisition, unless a closing event comes first — it does not follow the series into another company's prices. */
+export function holdingPath({ close, last, s, e, dates, dep, stale = STALE_BARS, until = null }) {
   let p0 = NaN; for (let j = s; j >= 0 && j >= s - stale; j--) { const c = close(j); if (c > 0) { p0 = c; break; } }
   if (!(p0 > 0)) return null;
-  const events = ((dep && dep.events) || []).slice().sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)); const ev = events.find(x => x.date > dates[s]); let kcBar = -1, kind = null, haircut = 0, why = null;
+  const events = ((dep && dep.events) || []).slice().sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)); let ev = events.find(x => x.date > dates[s]); let kcBar = -1, kind = null, haircut = 0, why = null;
+  const ends = until && until < dates[e] && !(ev && ev.date <= until); if (ends) ev = { date: until, kind: 'acquired', haircut: 0 };
   if (ev && ev.date <= dates[e]) {
     let b = e; while (b > s && (ev.kind === 'otc' ? dates[b] >= ev.date : dates[b] > ev.date)) b--;
-    kcBar = Math.max(s, Math.min(b, last)); kind = ev.kind; haircut = ev.haircut; why = 'event';
+    kcBar = Math.max(s, Math.min(b, last)); kind = ev.kind; haircut = ev.haircut; why = ends ? 'series end date' : 'event';
   } else if (last < e - stale) { kcBar = Math.max(s, last); kind = ev ? ev.kind : 'unknown'; haircut = ev ? ev.haircut : haircutOf(dep && dep.listed); why = ev ? 'stopped before its event' : 'stopped, no event'; }
   const end = kcBar >= 0 ? kcBar : e; const a = new Float64Array(end - s + 1); let cur = p0;
   for (let i = s; i <= end; i++) { const c = close(i); if (c > 0) cur = c; a[i - s] = cur / p0; }
@@ -233,7 +238,10 @@ export async function run(o) {
   }
   /* a holding's path, by cohort and series: the same whatever portfolio holds it */
   const pathCache = new Map();
-  const pathOf = (t, s, e) => { const key = s + ':' + t; let p = pathCache.get(key); if (p === undefined) { const S = P.sym.get(t); p = holdingPath({ close: i => P.close(t, i), last: S.last, s, e, dates, dep: departures[t] }); pathCache.set(key, p); } return p; };
+  // o.closeAtEnd (README, D0c): an entry's end date closes a holding there. A depositary receipt's end date is not one of these — the share
+  // goes on being the same share, only price × shares stops being its market value — so it is the end dates of ties and vetted names.
+  const endOf = (cik, t) => (o.closeAtEnd && howOf.get(cik + '|' + t) !== 'cik' ? untilOf.get(cik + '|' + t) || null : null);
+  const pathOf = (t, s, e, cik) => { const until = endOf(cik, t); const key = s + ':' + t + (until ? ':' + until : ''); let p = pathCache.get(key); if (p === undefined) { const S = P.sym.get(t); p = holdingPath({ close: i => P.close(t, i), last: S.last, s, e, dates, dep: departures[t], until }); pathCache.set(key, p); } return p; };
   const gpa = (cik, date) => { const co = facts[cik]; if (!co) return null; const ys = C.visibleYears(co, date); const y = ys[ys.length - 1]; if (!y) return null; const v = k => (y[k] && typeof y[k].v === 'number' ? y[k].v : null);
     const assets = v('assets'), rev = v('rev'); const gp = v('gp') != null ? v('gp') : rev != null && v('cogs') != null ? rev - v('cogs') : null; return gp != null && assets > 0 ? gp / assets : null; };
 
@@ -275,7 +283,7 @@ export async function run(o) {
   function runRow({ scr = screen, pessimistic = false, survivorsOnly = false, keys = ['top'], keepCohorts = false, without = null }) {
     const cohorts = cohortDates.map(d => cohortRows(d, scr, survivorsOnly)); const legs = Object.fromEntries(['bench', ...keys].map(k => [k, []])); const perCohort = [];
     cohorts.forEach((c, ci) => { const len = c.e - c.i + 1; const next = cohorts[ci + 4]; const e = next ? Math.min(c.e, next.i) : c.e;
-      const paths = k => c.ranked.filter(PICK[k]).filter(r => !without || !without.has(r.series)).map(r => pathOf(r.series, c.i, c.e)).filter(Boolean);
+      const paths = k => c.ranked.filter(PICK[k]).filter(r => !without || !without.has(r.series)).map(r => pathOf(r.series, c.i, c.e, r.cik)).filter(Boolean);
       const bench = legPath(paths('bench'), len, { cost, pessimistic }); legs.bench.push({ s: c.i, e, leg: bench });
       const row = { date: c.date, exit: dates[c.e], counts: c.counts, ret: {}, n: {}, closed: {} };
       for (const k of ['bench', ...keys]) { const leg = k === 'bench' ? bench : legPath(paths(k), len, { bench: bench.T, cost, pessimistic }); if (k !== 'bench') legs[k].push({ s: c.i, e, leg });
@@ -319,15 +327,16 @@ export async function run(o) {
   const mixTop = mix('top'), mixBench = mix('bench');
   const closedAgg = key => { const out = { n: 0 }; for (const c of row1.cohorts) { out.n += c.n[key]; for (const [k, v] of Object.entries(c.closed[key] || {})) out[k] = (out[k] || 0) + v; } return out; };
   const whyAgg = {}; for (const p of pathCache.values()) if (p && p.kc >= 0) whyAgg[p.why] = (whyAgg[p.why] || 0) + 1;
+  const closedAtEnd = { bench: 0, top: 0 }; for (const c of row1.cohorts) for (const r of c.rows) { const p = pathOf(r.series, pos.get(c.date), exitOf(c.date), r.cik); if (p && p.kc >= 0 && p.why === 'series end date') { closedAtEnd.bench++; if (PICK.top(r)) closedAtEnd.top++; } }   // company-cohorts on row 1 (README, D0c)
 
   const stamp = o.stamp || new Date().toISOString().slice(0, 10);
-  const result = { stamp, madeUp, screenVersion: screen.version, names, ties, disputed, params: { from: o.from, to: o.to, deciles: D, cost, holdDays: HOLD_DAYS, nameMatches: o.nameMatches, robustness: o.robustness, bars: { ddRatio: DD_RATIO, episodeFall: EPISODE_FALL, episodeShare: EPISODE_SHARE, returnSlack: RETURN_SLACK } },
+  const result = { stamp, madeUp, screenVersion: screen.version, names, ties, disputed, params: { from: o.from, to: o.to, deciles: D, cost, holdDays: HOLD_DAYS, nameMatches: o.nameMatches, robustness: o.robustness, closeAtEnd: !!o.closeAtEnd, bars: { ddRatio: DD_RATIO, episodeFall: EPISODE_FALL, episodeShare: EPISODE_SHARE, returnSlack: RETURN_SLACK } },
     store: { from: dates[0], to: dates[N - 1], series: P.sym.size, fileEnd: depFile.fileEnd || null, loaded: meta.asOf || null }, verdict, robust,
     row1: strip(row1), row2: strip(row2), survivors: { main: strip(surv1), pessimistic: strip(surv2) }, robustness: robustness.map(r => ({ threshold: r.threshold, base: r.base, value: r.value, main: slim(r.main), pessimistic: slim(r.pessimistic) })),
-    sectorMix: { top: mixTop, bench: mixBench }, closed: { bench: closedAgg('bench'), top: closedAgg('top') }, closedHow: whyAgg, seconds: Math.round((Date.now() - t0) / 1000) };
+    sectorMix: { top: mixTop, bench: mixBench }, closed: { bench: closedAgg('bench'), top: closedAgg('top') }, closedHow: whyAgg, closedAtEnd, seconds: Math.round((Date.now() - t0) / 1000) };
   const detail = { stamp, note: 'Members and close-outs by cohort — names Sharadar tickers beside figures derived from its prices: this file stays beside the store and out of the repository.',
     cohorts: row1.cohorts.map(c => ({ date: c.date, exit: c.exit, top: c.rows.filter(PICK.top).map(r => r.series), control: c.rows.filter(PICK.control).map(r => r.series), quality: c.rows.filter(PICK.quality).map(r => r.series), bottom: c.rows.filter(PICK.bottom).map(r => r.series), benchmark: c.rows.map(r => r.series), band: c.rows.length,
-      closed: c.rows.map(r => ({ r, p: pathOf(r.series, pos.get(c.date), exitOf(c.date)) })).filter(x => x.p && x.p.kc >= 0).map(x => ({ series: x.r.series, cik: x.r.cik, decile: x.r.decile, kind: x.p.kind, haircut: x.p.haircut, on: dates[pos.get(c.date) + x.p.kc], at: +x.p.a[x.p.kc].toFixed(4), why: x.p.why })) })) };
+      closed: c.rows.map(r => ({ r, p: pathOf(r.series, pos.get(c.date), exitOf(c.date), r.cik) })).filter(x => x.p && x.p.kc >= 0).map(x => ({ series: x.r.series, cik: x.r.cik, decile: x.r.decile, kind: x.p.kind, haircut: x.p.haircut, on: dates[pos.get(c.date) + x.p.kc], at: +x.p.a[x.p.kc].toFixed(4), why: x.p.why })) })) };
   return { result, detail, lines: reportLines(result, { M, screen, universe, departed: departed.length }) };
 }
 const slim = t => ({ pass: t.pass, c1: t.c1, c2: { won: t.c2.won, need: t.c2.need, n: t.c2.episodes.length, pass: t.c2.pass }, c3: t.c3 });
@@ -394,7 +403,7 @@ export function reportLines(R, ctx) {
     `3. **An episode** runs from a high of the benchmark's monthly curve to its lowest mark before that high is regained, and counts when that fall is ${f(EPISODE_FALL, 0)} or more; a fall still open when the window ends counts with its lowest mark so far. "Falls less" compares the two curves between those two marks. A window with no such fall would leave condition 2 not testable, and that is not a pass.`,
     `4. **The rolling portfolio** is a quarter of capital in each of the last four cohorts, brought back to a quarter each at every month end at no cost, as in the reports of 5 Nov; a quarter not yet bought earns nothing, so the first three quarters and the last year are part cash. A cohort is sold no later than the day the same quarter's next cohort is bought. Annual return is the curve's total over the calendar years it spans; Sharpe is the mean of the monthly returns over their standard deviation, times √12, no risk-free rate — \`momentum.js\`'s measure on monthly marks.`,
     `5. **Which series a filer is priced through**: the first of its series — tied by CIK before tied by name, the oldest first — with a close in the ${STALE_BARS} sessions to the date, still trading on or after it, and with no closing event dated on or before it. A share that has already moved over the counter is not bought. A filer tied by name is used only if its SEC number is on the vetted list (\`compounder/data/us/name-matches-vetted.json\`; read 26 Dec 2026, before any result), up to the entry's end date where it has one, and not on a date its series is priced for a filer tied by CIK.`,
-    `6. **When a holding is closed**: at the first closing event dated after the purchase and on or before the exit — at the last close on or before the event's day, or for a move over the counter the last close before it; and when a series stops more than ${STALE_BARS} sessions before the exit with no such event, at its last close, by its next event if it has one and otherwise as "reason not given" at the haircut of the exchange it was last listed on.`,
+    `6. **When a holding is closed**: at the first closing event dated after the purchase and on or before the exit — at the last close on or before the event's day, or for a move over the counter the last close before it; and when a series stops more than ${STALE_BARS} sessions before the exit with no such event, at its last close, by its next event if it has one and otherwise as "reason not given" at the haircut of the exchange it was last listed on.${R.params.closeAtEnd ? ` **And at a series' end date** (README, D0c; agreed 28 Dec 2026, before this run): where a filer is priced through a series only up to a date — a tie or a vetted name with an end date — a holding still open on that date is closed there at its last traded price, like any other acquisition, unless a closing event comes first; it does not follow the series past it. ${R.closedAtEnd.bench} of the benchmark's company-cohorts and ${R.closedAtEnd.top} of the top decile's were closed this way.` : ''}`,
     `7. **The control** ranks the same benchmark on gross profit ÷ total assets from the latest 10-K filed by the date (revenue less cost of revenue where no gross-profit line is tagged); a company without either cannot be in its top decile, which is the top ${D === 10 ? 'tenth' : '1/' + D} of the whole benchmark by count.`,
     `8. **Survivors only** takes the departed filers out of the universe and keeps the price source, so the two rows differ in the universe alone. How the two price sources differ for the companies both have is the cross-check's question (\`scripts/compounder-sharadar-crosscheck.mjs\`).`, '',
     `Reproduce: \`node scripts/compounder-backtest-us.mjs --h3\` (${R.seconds} s here). The monthly curves and every cohort's counts and returns are in the .json beside this file; each cohort's members and close-outs are in \`backtest-detail.json\` beside the store, which stays out of the repository.`, '');
@@ -406,7 +415,7 @@ export async function main(argv) {
   const arg = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; }; const flag = k => argv.includes('--' + k);
   const data = arg('data', path.join(ROOT, 'compounder', 'data', 'us')); const storeDir = arg('store', path.join(data, 'sharadar', 'store'));
   const o = { data, store: storeDir, screen: arg('screen', path.join(ROOT, 'compounder', 'screen-v0.3.json')), from: arg('from', '2015-01-01'), to: arg('to', '2025-10-31'), deciles: Number(arg('deciles', 10)), cost: Number(arg('cost', COST)),
-    robustness: !flag('no-robustness'), nameMatches: !flag('no-name-matches'), madeUp: flag('made-up'), vetted: arg('vetted', null) };
+    robustness: !flag('no-robustness'), nameMatches: !flag('no-name-matches'), madeUp: flag('made-up'), vetted: arg('vetted', null), closeAtEnd: flag('close-at-end') };
   let out; try { out = await run(o); } catch (e) { console.error(e.message); process.exit(2); }
   const OUT = arg('out', path.join(ROOT, 'reports')); await fs.mkdir(OUT, { recursive: true }); const name = `compounder-backtest-us-h3-${out.result.stamp}${out.result.madeUp ? '-made-up' : ''}`;
   await fs.writeFile(path.join(OUT, name + '.md'), out.lines.join('\n') + '\n'); await fs.writeFile(path.join(OUT, name + '.json'), JSON.stringify(out.result, null, 1));
