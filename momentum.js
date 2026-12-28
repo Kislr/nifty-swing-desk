@@ -398,5 +398,62 @@
     return L.join('\n');
   }
 
-  return { DEFAULTS, READING, gateAt, rankAt, selectAt, simulate, stats, digest, smaAt, smaOver, volFlags, paperBook, paperDigest, paperBooks, booksFlips, booksReading, booksLine, seriesDrawdown, BAND, bandAt, t2tReport, booksT2T, t2tLine };
+  /* ---- Momentum health (28 Dec 2026, owner): a colour on a name — intact, slowing or breaking — and a tag, stretched. ----
+   * A DESCRIPTION of what the closes have done, from fixed measures; not a rule. No exit, rank, gate or size reads it. The measures and
+   * their numbers were written down (MOMENTUM-HEALTH.md) before the ten-year test of what followed each colour was run.
+   *   breaking (red), any one of:   closed under its 50-session average AND down over the last 21 sessions;
+   *                                 15% or more below its 252-session closing high (three quarters of the way to the 20% line);
+   *                                 no longer ranked, or ranked within 5 places of the sell line (rank 30).
+   *   slowing (amber):              closed under its 50-session average; or any TWO of — fell 5 or more places in rank over 10 sessions;
+   *                                 no new closing high for 15 sessions (the high of the last 63); flat or down over the last 21 sessions;
+   *                                 closed under its 20-session average; 10% or more below its 252-session closing high;
+   *                                 two or more heavy falls in the last 10 sessions (down 2% or more on 1.5 times its usual turnover).
+   *   intact (green):               none of the above.
+   *   stretched (a tag beside any colour): closed 25% or more above its 50-session average.
+   * o: { rank, rankBefore } — today's rank and the rank `rankBack` sessions ago (null = not ranked then / not known). */
+  const HEALTH = { rankFall: 5, rankBack: 10, nearSell: 5, highWindow: 63, stale: 15, shortAvg: 20, longAvg: 50, half: 10, most: 15, heavyDrop: 0.02, heavyTurn: 1.5, heavyWindow: 10, heavyCount: 2, turnAvg: 50, stretched: 0.25 };
+  function avgOver(c, n, i) { let s = 0, got = 0; for (let k = i - n + 1; k <= i; k++) if (k >= 0 && c[k] != null) { s += c[k]; got++; } return got >= n * 0.8 ? s / got : null; }
+  function healthOf(bars, i, sym, o, params) {
+    const P = Object.assign({}, DEFAULTS, params || {}); const H = HEALTH; o = o || {}; const B = bars.sym[sym]; const c = B && B.c; if (!c || c[i] == null) return null;
+    const a20 = avgOver(c, H.shortAvg, i), a50 = avgOver(c, H.longAvg, i);
+    let hi = null; for (let k = Math.max(0, i - 251); k <= i; k++) if (c[k] != null && (hi == null || c[k] > hi)) hi = c[k];
+    let hk = i; for (let k = Math.max(0, i - H.highWindow + 1); k <= i; k++) if (c[k] != null && c[k] >= c[hk]) hk = k;
+    const offHigh = hi ? (hi - c[i]) / hi * 100 : null; const since = i - hk; const ret1 = i - 21 >= 0 && c[i - 21] != null ? c[i] / c[i - 21] - 1 : null;
+    let heavy = 0; if (B.t) for (let k = i - H.heavyWindow + 1; k <= i; k++) { if (k < 1 || c[k] == null || c[k - 1] == null || B.t[k] == null) continue; const usual = avgOver(B.t, H.turnAvg, k - 1); if (usual && c[k] / c[k - 1] - 1 <= -H.heavyDrop && B.t[k] >= H.heavyTurn * usual) heavy++; }
+    const ranked = o.rank != null; const fell = ranked && o.rankBefore != null ? o.rank - o.rankBefore : null;
+    const red = [];
+    if (a50 != null && c[i] < a50 && ret1 != null && ret1 < 0) red.push('closed under its 50-session average and is down over the last month');
+    if (offHigh != null && offHigh >= H.most) red.push(`${offHigh.toFixed(0)}% below its high — ${offHigh > P.maxOffHigh ? 'past' : 'most of the way to'} the ${P.maxOffHigh}% line, beyond which a name leaves the list`);
+    if ('rank' in o && !ranked) red.push('no longer on the ranked list'); else if (ranked && o.rank > P.holdRank - H.nearSell) red.push(`rank ${o.rank} — ${o.rank > P.holdRank ? 'past' : 'close to'} the sell line at ${P.holdRank}`);
+    const amber = [];
+    if (fell != null && fell >= H.rankFall) amber.push(`down ${fell} places in ${H.rankBack} sessions`);
+    if (since >= H.stale) amber.push(`no new closing high for ${since} sessions`);
+    if (ret1 != null && ret1 <= 0) amber.push('flat or down over the last month');
+    if (a20 != null && c[i] < a20) amber.push('closed under its 20-session average');
+    if (offHigh != null && offHigh >= H.half && offHigh < H.most) amber.push(`${offHigh.toFixed(0)}% below its high`);
+    if (heavy >= H.heavyCount) amber.push(`${heavy} heavy falls in ${H.heavyWindow} sessions`);
+    const under50 = a50 != null && c[i] < a50;
+    const state = red.length ? 'breaking' : (under50 || amber.length + (offHigh != null && offHigh >= H.most ? 1 : 0) >= 2) ? 'slowing' : 'intact';
+    const why = state === 'breaking' ? red.concat(amber) : state === 'slowing' ? (under50 ? ['closed under its 50-session average'] : []).concat(amber) : amber;
+    const stretched = a50 != null && c[i] >= a50 * (1 + H.stretched);
+    return { state, why, stretched, above50: a50 != null ? +((c[i] / a50 - 1) * 100).toFixed(1) : null, offHigh, since, ret1, fell, heavy, a20, a50 };
+  }
+
+  /** Adds to a selection: `health` on every ranked row, `rankBefore` (the ranks `HEALTH.rankBack` sessions ago), and `left` — the names
+   *  that were on the list to hold on one of the last `back` sessions and are not on it today, each with why. A name more than
+   *  `maxOffHigh`% below its high is not ranked at all, so without this it vanishes from the page on the day it matters most. */
+  function withHealth(bars, i, sel, custom, filter, back) {
+    const P = sel.params; back = back == null ? 5 : back; const first = P.lookback + P.skip; const was = {};
+    if (i - HEALTH.rankBack >= first) rankAt(bars, i - HEALTH.rankBack, P, custom, filter).ranked.forEach(r => (was[r.sym] = r.rank));
+    const before = s => was[s] == null ? null : was[s];
+    sel.ranked.forEach(r => { r.health = healthOf(bars, i, r.sym, { rank: r.rank, rankBefore: before(r.sym) }, P); });
+    const on = new Set(sel.picks.map(r => r.sym)); const left = []; const seen = new Set();
+    for (let k = i - 1; k >= Math.max(first, i - back); k--) { const S = selectAt(bars, k, P, custom, filter);
+      for (const r of S.picks) { if (on.has(r.sym) || seen.has(r.sym)) continue; seen.add(r.sym); const u = sel.universe.find(x => x.sym === r.sym); const now = sel.ranked.find(x => x.sym === r.sym); const c = bars.sym[r.sym] ? bars.sym[r.sym].c[i] : null;
+        const why = !u ? (c == null ? 'no price today' : 'no longer in the universe') : !u.eligible ? u.why : now && now.skipped ? `rank ${now.rank}, left out by the sector cap` : now ? `now rank ${now.rank}` : 'not ranked';
+        left.push({ sym: r.sym, sector: r.sector, lastOn: bars.dates[k], rank: now ? now.rank : null, why, ltp: c, health: healthOf(bars, i, r.sym, { rank: now ? now.rank : null, rankBefore: before(r.sym) }, P) }); } }
+    return Object.assign(sel, { left, rankBefore: was });
+  }
+
+  return { DEFAULTS, READING, gateAt, rankAt, selectAt, simulate, stats, HEALTH, healthOf, withHealth, digest, smaAt, smaOver, volFlags, paperBook, paperDigest, paperBooks, booksFlips, booksReading, booksLine, seriesDrawdown, BAND, bandAt, t2tReport, booksT2T, t2tLine };
 });

@@ -99,6 +99,31 @@ const cb = { o: [100, 95], h: [101, 103], l: [94, 94.5], c: [95, 102], v: [1, 1]
   const bigger = cmp.trades.filter(t => t.entry * t.qty > 500000 / 5 + t.entry).length;   // a buy larger than the fixed slot by more than one share: impossible in fixed mode
   assert(slotOk && bigger > 0 && fxL.trades.every(t => t.entry * t.qty <= 500000 / 5 + 1e-6) && cst.final !== M.stats(fxL).final && cst.atWork > 0 && cst.atWork <= 1, `compound: ${bigger} buy(s) larger than the fixed slot and a different end value (fixed ₹${M.stats(fxL).final}, reinvested ₹${cst.final}, synthetic)`); }
 
+// 3d2. momentum health (28 Dec 2026, MOMENTUM-HEALTH.md): the label is a function of the closes and the rank, and nothing reads it
+{ const D = Array.from({ length: 320 }, (_, k) => 'd' + String(k).padStart(3, '0')); const mk = f => ({ c: D.map((_, k) => +f(k).toFixed(2)), t: D.map(() => 10) }); const i = D.length - 1;
+  const hb = { dates: D, sym: { UP: mk(k => 100 + k * 0.3), RUN: mk(k => k < 290 ? 100 + k * 0.1 : (100 + 29) * Math.pow(1.02, k - 289)), DROP: mk(k => k < 300 ? 100 + k * 0.3 : 190 * (1 - (k - 299) * 0.009)), STALL: mk(k => k < 290 ? 100 + k * 0.3 : 187 - (k - 289) * 0.02) } };
+  const up = M.healthOf(hb, i, 'UP', { rank: 3, rankBefore: 3 }), run = M.healthOf(hb, i, 'RUN', { rank: 1, rankBefore: 2 }), drop = M.healthOf(hb, i, 'DROP', { rank: 4, rankBefore: 4 }), stall = M.healthOf(hb, i, 'STALL', { rank: 6, rankBefore: 6 });
+  assert(up.state === 'intact' && !up.why.length && !up.stretched && run.state === 'intact' && run.stretched && run.above50 >= 25, 'momentum health: a steady riser is intact; a name 25% or more above its 50-session average is tagged stretched, which is a tag and not a colour');
+  assert(drop.state === 'breaking' && drop.offHigh >= 15 && /below its high/.test(drop.why.join()) && stall.state === 'slowing' && stall.why.length >= 2 && stall.offHigh < 10, `momentum health: 15% or more below the high is breaking; two of the slowing measures make slowing (${stall.why.join('; ')})`);
+  const gone = M.healthOf(hb, i, 'UP', { rank: null, rankBefore: 3 }), near = M.healthOf(hb, i, 'UP', { rank: 27, rankBefore: 12 }), fell = M.healthOf(hb, i, 'UP', { rank: 9, rankBefore: 3 });
+  assert(gone.state === 'breaking' && /no longer on the ranked list/.test(gone.why.join()) && near.state === 'breaking' && /rank 27/.test(near.why.join()) && fell.state === 'intact' && fell.why.length === 1 && /down 6 places/.test(fell.why[0]),
+    'momentum health: a name off the ranked list, or within 5 places of the sell line, is breaking; a fall of 5 or more places alone is one slowing measure, noted but not enough');
+  hb.sym.UP.t[i - 2] = 20; hb.sym.UP.c[i - 2] = hb.sym.UP.c[i - 3] * 0.975; hb.sym.UP.t[i - 5] = 20; hb.sym.UP.c[i - 5] = hb.sym.UP.c[i - 6] * 0.975;
+  assert(M.healthOf(hb, i, 'UP', { rank: 3, rankBefore: 3 }).heavy === 2, 'momentum health: a heavy fall is a day down 2% or more on at least 1.5 times the usual turnover');
+  // on the synthetic history: every ranked name gets a label, and a name knocked more than 20% off its high today is listed as having left, with why
+  const sel0 = M.withHealth(bars, last, M.selectAt(bars, last, { topN: 5, maxPerSector: 2 }, custom), custom); const victim = sel0.picks[0].sym;
+  const cut = { dates: bars.dates, index: bars.index, sym: Object.assign({}, bars.sym, { [victim]: Object.assign({}, bars.sym[victim], { c: bars.sym[victim].c.map((x, k) => k === last ? x * 0.7 : x) }) }) };
+  const sel1 = M.withHealth(cut, last, M.selectAt(cut, last, { topN: 5, maxPerSector: 2 }, custom), custom); const L = sel1.left.find(x => x.sym === victim);
+  assert(sel0.ranked.every(r => r.health && ['intact', 'slowing', 'breaking'].includes(r.health.state)) && !sel0.left.some(x => sel0.picks.some(p => p.sym === x.sym)) && L && /off its high/.test(L.why) && L.health.state === 'breaking' && L.rank == null && L.lastOn === bars.dates[last - 1] && !sel1.picks.some(p => p.sym === victim),
+    `momentum health: every ranked name carries a label, and a name that fell off the list today is still listed — "${L && L.why}", last on the list the session before`);
+  // the ten-year test's own arithmetic, on the synthetic history: the parts add up and the reading is a function of the numbers
+  const BH = await import('./backtest-momentum-health.mjs'); const K = BH.rankings(bars, { topN: 5, maxPerSector: 2 }, custom, null); const ND = BH.nameDays(bars, K);
+  const sim = M.simulate(bars, { topN: 5, maxPerSector: 2 }, custom, { cache: K.cache }); const TC = BH.tradeColours(bars, K, sim.trades); const X = BH.reading(ND, TC);
+  assert(ND.list.all.n > 0 && ND.list.all.n === BH.STATES.reduce((s, k) => s + ND.list[k].n, 0) && ND.list.all.n === ND.list.stretched.n + ND.list.notStretched.n && ND.zone.all.n >= ND.list.all.n && TC.trades === sim.trades.filter(t => t.reason !== 'end of data').length && typeof X.warning === 'boolean' && X.warning === (X.c1 && X.c2 && X.c3),
+    `momentum health test: every name-day has one colour, the list is inside the top-${K.P.holdRank} zone, every closed trade is read, and the verdict is the three written conditions together (${ND.list.all.n} name-days, ${TC.trades} trades, synthetic — the numbers mean nothing)`);
+  const src = await fs.readFile(path.join(ROOT, 'momentum.js'), 'utf8'); const body = src.slice(src.indexOf('function simulate('), src.indexOf('function stats('));
+  assert(!/healthOf|HEALTH|\.health\b/.test(body) && !/healthOf|\.health\b/.test(src.slice(src.indexOf('function rankAt('), src.indexOf('function simulate('))), 'momentum health: no rule reads the label — the ranking and the simulation do not mention it'); }
+
 // 3e. momentum refinements (13 Nov 2026, reports/momentum-hypotheses-2026-11-13.md): refill at the close, volatility-scaled sizing. Both ON by default since the
 // owner's decision of 13 Nov 2026; the 12 Nov rules are refill: 'rebalance', volScale: false and must still reproduce.
 { const lb = E.buildBars([synth(60, 500)], []); const key = t => [t.sym, t.entryDate, t.exitDate, t.qty].join('|'); const OFF = { refill: 'rebalance', volScale: false };
