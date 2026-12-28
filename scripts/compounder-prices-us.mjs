@@ -135,7 +135,8 @@ export function mergeBars(files, sym, bars, isIndex) {
 }
 
 export async function run({ backfill, limit, symbols, years, adjustFrom, dir, universeFile }) {
-  if (adjustFrom) { const adj = await readAdjustments(dir); const list = adjustmentsFromCheck(JSON.parse(await fs.readFile(adjustFrom, 'utf8'))); let added = 0; for (const e of list) { const { sym, ...rest } = e; if (addAdjustment(adj, sym, rest)) added++; }
+  // --adjust-from <report.json> [--symbols A,B]: with --symbols only those are entered — a step not yet understood is left for reading
+  if (adjustFrom) { const adj = await readAdjustments(dir); const list = adjustmentsFromCheck(JSON.parse(await fs.readFile(adjustFrom, 'utf8'))).filter(e => !symbols || symbols.includes(e.sym)); let added = 0; for (const e of list) { const { sym, ...rest } = e; if (addAdjustment(adj, sym, rest)) added++; }
     await writeAdjustments(adj, dir); console.log(`adjustments: ${added} added from ${path.basename(adjustFrom)} (${list.length - added} already on file); ${Object.keys(adj.symbols).length} symbols carry one`); return { added, symbols: Object.keys(adj.symbols).length }; }
   const universe = JSON.parse(await fs.readFile(universeFile || path.join(ROOT, 'compounder', 'data', 'us', 'universe.json'), 'utf8')); const chartFn = run.chartFn || chart; const today = new Date().toISOString().slice(0, 10);
   let list = universe.companies.filter(c => c.domestic && !c.financial).map(c => c.ticker).filter(Boolean);
