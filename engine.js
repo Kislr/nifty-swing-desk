@@ -185,11 +185,16 @@
    * "avoid", or a momentum trailing-stop exit. data/adjustments.json (written by scripts/corporate-actions.mjs, verified against the
    * history) lists, per symbol, {exDate, factor, apply}; for every bar BEFORE the ex-date, price ÷ factor and volume × factor, with
    * several events compounding. Turnover (₹) is unchanged. The history files stay raw so the daily job can keep appending raw bars;
-   * the adjustment is applied here, at load, by everything that reads bars. Events with apply:false (not verified) are skipped. */
+   * the adjustment is applied here, at load, by everything that reads bars. Events with apply:false (not verified) are skipped.
+   * An entry {exDate, dropBefore: true} (the US compounder's store, README C4e — 29 Dec 2026) says the bars on file before that day are
+   * another company's: the symbol passed to a buyer and the source now answers it with the buyer's history. Those bars are not
+   * corrected by a factor; they are left out — every reader sees the series begin on that day. */
   function applyAdjustments(bars, adj) {
     const table = adj && adj.symbols ? adj.symbols : adj; if (!table || !bars.dates.length) return { events: 0, symbols: 0 };
-    let events = 0, symbols = 0;
+    let events = 0, symbols = 0, cut = 0;
     for (const [s, list] of Object.entries(table)) { const B = bars.sym[s]; if (!B || !Array.isArray(list)) continue;
+      const from = list.filter(e => e && e.apply !== false && e.dropBefore && e.exDate).map(e => e.exDate).sort().pop();
+      if (from) { cut++; for (let i = 0; i < bars.dates.length && bars.dates[i] < from; i++) for (const key of Object.keys(B)) if (Array.isArray(B[key])) B[key][i] = null; }
       // an event whose ex-date is after the last bar is not applied yet: until then every bar, the latest included, is on the old basis
       const last = bars.dates[bars.dates.length - 1];
       const live = list.filter(e => e && e.apply !== false && e.exDate && e.exDate <= last && e.factor > 0 && e.factor !== 1).sort((a, b) => a.exDate < b.exDate ? -1 : 1); if (!live.length) continue;
@@ -198,7 +203,7 @@
       let k = 0, cum = live.reduce((p, e) => p * e.factor, 1);
       for (let i = 0; i < bars.dates.length; i++) { while (k < live.length && live[k].exDate <= bars.dates[i]) { cum /= live[k].factor; k++; } if (cum === 1) break;
         if (B.c[i] == null) continue; for (const key of ['o', 'h', 'l', 'c']) if (B[key][i] != null) B[key][i] = +(B[key][i] / cum).toFixed(4); if (B.v[i] != null) B.v[i] = Math.round(B.v[i] * cum); } }
-    bars.adjusted = { events, symbols };
+    bars.adjusted = cut ? { events, symbols, cut } : { events, symbols };
     return bars.adjusted;
   }
 
