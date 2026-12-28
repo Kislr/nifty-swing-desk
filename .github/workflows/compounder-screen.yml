@@ -34,6 +34,9 @@ jobs:
         run: node scripts/compounder-paper.mjs --rehearse
       - name: Run the screen
         if: ${{ !inputs.rehearse }}
+        env:
+          # one request to SEC's ticker list: a company whose ticker has passed to another filer is taken out before screening (README, C4e)
+          EDGAR_USER_AGENT: ${{ vars.EDGAR_USER_AGENT }}
         run: node scripts/compounder-screen.mjs
       # The paper record asks Yahoo for every holding of an open cohort (about 1,200 symbols, four minutes). A run in which the source
       # fails writes nothing and fails the job, so the alert below goes out; the screen's result above is still committed.

@@ -1,6 +1,6 @@
 {
  "asOf": "2026-12-28",
- "rule": "for every bar before exDate: price ÷ factor, volume × factor (engine.applyAdjustments); the year files stay as written",
+ "rule": "for every bar before exDate: price ÷ factor, volume × factor (engine.applyAdjustments); an entry with dropBefore: the bars before exDate are another company's and are left out; the year files stay as written",
  "symbols": {
   "ACH": [
    {
@@ -652,6 +652,15 @@
     "factor": 0.030303,
     "seen": "2026-12-28",
     "source": "store check of 2026-12-28: split 1:33 on 2026-11-19"
+   }
+  ],
+  "SUPN": [
+   {
+    "exDate": "2026-10-21",
+    "dropBefore": true,
+    "seen": "2026-12-28",
+    "source": "the symbol passed to its buyer: Supernus Pharmaceuticals, Inc. (SEC 1356576) became a subsidiary of Indivior Pharmaceuticals, Inc. on 2 Nov 2026, each share for 1.5401 of the buyer's, and the buyer took the name Supernus, Inc. (EDGAR, Form 8-K of 2 Nov 2026, accession 0001104659-26-121014); the store check of 28 Dec 2026 found the closes on file and the source's to agree from this day only",
+    "apply": true
    }
   ],
   "SXTP": [

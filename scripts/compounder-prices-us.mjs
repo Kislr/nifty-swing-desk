@@ -55,7 +55,7 @@ export function recordedFactor(measured, ratio, R = RESTATE) { const m = /^(\d+(
 export const ADJ_FILE = 'adjustments.json';
 export async function readAdjustments(dir) { try { const a = JSON.parse(await fs.readFile(path.join(dir || DIR, ADJ_FILE), 'utf8')); a.symbols = a.symbols || {}; return a; } catch (e) { if (e.code !== 'ENOENT') throw e; return { symbols: {} }; } }
 export async function writeAdjustments(adj, dir) { const d = dir || DIR; await fs.mkdir(d, { recursive: true }); const symbols = {}; for (const s of Object.keys(adj.symbols).sort()) if (adj.symbols[s].length) symbols[s] = [...adj.symbols[s]].sort((a, b) => (a.exDate < b.exDate ? -1 : a.exDate > b.exDate ? 1 : 0));
-  await fs.writeFile(path.join(d, ADJ_FILE), JSON.stringify({ asOf: new Date().toISOString().slice(0, 10), rule: 'for every bar before exDate: price ÷ factor, volume × factor (engine.applyAdjustments); the year files stay as written', symbols }, null, 1) + '\n'); }
+  await fs.writeFile(path.join(d, ADJ_FILE), JSON.stringify({ asOf: new Date().toISOString().slice(0, 10), rule: 'for every bar before exDate: price ÷ factor, volume × factor (engine.applyAdjustments); an entry with dropBefore: the bars before exDate are another company\'s and are left out; the year files stay as written', symbols }, null, 1) + '\n'); }
 /** Has the source restated what is on file? `stored(date)`: the close on file for that day, or null; `bars`: today's answer.
  *  → null, or { exDate, factor, overlap }: the bars on file before exDate are on a scale `factor` times the source's. */
 export function restated(stored, bars, R = RESTATE) {
@@ -70,10 +70,11 @@ export function addAdjustment(adj, sym, e) { const list = adj.symbols[sym] || (a
 /** A symbol's bars from `first` on have been replaced by fresh ones: its entries dated after `first` no longer apply to them, and
  *  still apply to the bars before — so they move to `first`, as one entry. → the number moved. */
 export function carryAdjustments(adj, sym, first, hasOlder) {
-  const list = adj.symbols[sym]; if (!list) return 0; const later = list.filter(e => e.exDate > first); if (!later.length) return 0;
+  // an entry that leaves bars out (dropBefore) is not a factor: it stays as it is
+  const all = adj.symbols[sym]; if (!all) return 0; const drops = all.filter(e => e.dropBefore), list = all.filter(e => !e.dropBefore); const later = list.filter(e => e.exDate > first); if (!later.length) return 0;
   const keep = list.filter(e => e.exDate <= first); const product = later.filter(e => e.apply !== false).reduce((p, e) => p * e.factor, 1);
   if (hasOlder && Math.abs(product - 1) > 1e-9) { const at = keep.find(e => e.exDate === first); if (at) at.factor = +(at.factor * product).toFixed(6); else keep.push({ exDate: first, factor: +product.toFixed(6), seen: new Date().toISOString().slice(0, 10), source: `carried at a backfill: ${later.length} earlier entr${later.length === 1 ? 'y' : 'ies'}`, apply: true }); }
-  if (keep.length) adj.symbols[sym] = keep; else delete adj.symbols[sym]; return later.length;
+  if (keep.length || drops.length) adj.symbols[sym] = [...keep, ...drops]; else delete adj.symbols[sym]; return later.length;
 }
 /** The entries a store check's report calls for: every split-sized step it found, as stored ÷ fresh before the step. */
 export const UNLIKE = 6;   // more split-sized steps than this in one symbol: the store and the source hold two different series, not one restated — no factor repairs that (README, C4d: SUPN)
@@ -135,7 +136,11 @@ export function mergeBars(files, sym, bars, isIndex) {
   for (const f of Object.values(files)) { const N = f.dates.length; for (const S of Object.values(f.symbols)) for (const a of ['o', 'h', 'l', 'c', 'v', 't']) while (S[a].length < N) S[a].push(null); for (const a of ['o', 'h', 'l', 'c']) while (f.index[a].length < N) f.index[a].push(null); }
 }
 
-export async function run({ backfill, limit, symbols, years, adjustFrom, dir, universeFile }) {
+export async function run({ backfill, limit, symbols, years, adjustFrom, cut, dir, universeFile }) {
+  // --cut SYM --from YYYY-MM-DD --why "…": the bars on file for SYM before that day are another company's — every reader leaves them out (README, C4e)
+  if (cut) { if (!/^\d{4}-\d\d-\d\d$/.test(cut.from || '') || !cut.why) throw new Error('--cut SYM needs --from YYYY-MM-DD and --why "the public source"'); const adj = await readAdjustments(dir); const list = adj.symbols[cut.sym] || (adj.symbols[cut.sym] = []);
+    if (list.some(e => e.dropBefore && e.exDate === cut.from)) { console.log(`adjustments: ${cut.sym} is already cut at ${cut.from}`); return { added: 0 }; }
+    list.push({ exDate: cut.from, dropBefore: true, seen: new Date().toISOString().slice(0, 10), source: cut.why, apply: true }); await writeAdjustments(adj, dir); console.log(`adjustments: ${cut.sym} is read from ${cut.from} on; the bars on file before it are left out by every reader`); return { added: 1 }; }
   // --adjust-from <report.json> [--symbols A,B]: with --symbols only those are entered — a step not yet understood is left for reading
   if (adjustFrom) { const adj = await readAdjustments(dir); const list = adjustmentsFromCheck(JSON.parse(await fs.readFile(adjustFrom, 'utf8'))).filter(e => !symbols || symbols.includes(e.sym)); let added = 0; for (const e of list) { const { sym, ...rest } = e; if (addAdjustment(adj, sym, rest)) added++; }
     await writeAdjustments(adj, dir); console.log(`adjustments: ${added} added from ${path.basename(adjustFrom)} (${list.length - added} already on file); ${Object.keys(adj.symbols).length} symbols carry one`); return { added, symbols: Object.keys(adj.symbols).length }; }
@@ -176,4 +181,4 @@ export async function run({ backfill, limit, symbols, years, adjustFrom, dir, un
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) run({ backfill: flag('backfill'), limit: Number(opt('limit', 0)) || null, symbols: opt('symbols') ? opt('symbols').split(',') : null, years: Number(opt('years', 6)), adjustFrom: opt('adjust-from', null) }).catch(e => { console.error(e); process.exit(1); });
+if (isMain) run({ backfill: flag('backfill'), limit: Number(opt('limit', 0)) || null, symbols: opt('symbols') ? opt('symbols').split(',') : null, years: Number(opt('years', 6)), adjustFrom: opt('adjust-from', null), cut: opt('cut', null) ? { sym: opt('cut'), from: opt('from', null), why: opt('why', null) } : null }).catch(e => { console.error(e); process.exit(1); });
