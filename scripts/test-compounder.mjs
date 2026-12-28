@@ -824,6 +824,22 @@ if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.
   assert(far === 'BBB' && R.figures[0].whole === 'large' && R.figures[0].steps === 1 && /### More than 10 points apart \(1 symbols\)/.test(md) && /\| BBB \| 1 \| split-sized \| /.test(md) && SK.figureLines([]).length === 0
     && /## The choice, as made/.test(made) && !/## The choice \(owner\)/.test(made) && /--adjust-from/.test(made),
     'store check: a symbol whose return or distance from the high is more than ten points apart is named with its steps, so a count is never the last word; with the store corrected at load, the report says what was chosen and how a new step is entered');
+  // the hole at low prices (README, C4d — 29 Dec 2026): closes are held to the cent, so under a few dollars stored ÷ fresh wobbles from day to day with nothing restated.
+  // A share at about 20 cents, a 1-for-30 reverse split at day 250, the bars on file on the old scale up to nine sessions before; the source's restated closes are not on the cent
+  { const cents = x => +x.toFixed(2), four = x => +x.toFixed(4); const tr = i => 0.20 + 0.03 * Math.sin(i / 7) + 0.004 * Math.sin(i * 1.7);
+    const lowS = i => (i < 241 ? cents(tr(i)) : cents(tr(i) * 30)), lowF = i => (i < 241 ? four(tr(i) * 30) : cents(tr(i) * 30)); const Sr = f => ({ d: cal, c: cal.map((d, i) => f(i)) }), Fr = f => new Map(cal.map((d, i) => [d, f(i)]));
+    const now = SK.stepsOf(Sr(lowS), Fr(lowF)), was = SK.stepsOf(Sr(lowS), Fr(lowF), { unit: 0, minPrice: 0.25 }), noise = SK.stepsOf(Sr(i => cents(tr(i))), Fr(i => four(tr(i))));
+    assert(now.common === 320 && now.jumps.length === 1 && now.jumps[0].date === cal[241] && Math.abs(now.jumps[0].size - Math.log(30)) < 0.03 && was.jumps.length === 0 && was.common < 320 && noise.jumps.length === 0,
+      'store check, low prices: a move is judged against what one cent is worth at that price, so the reverse split of a twenty-cent share is one step of its own size — by the rule as it was, it was none, and most of its days were left out; rounding alone is no step');
+    const rd = SK.readSymbol(Sr(lowS), { bars: cal.map((d, i) => ({ d, c: lowF(i) })), splits: { [cal[250]]: '1:30' } }, { [cal[250]]: '1:30' }, cal[cal.length - 274]); const ent = PX.adjustmentsFromCheck({ stamp: '2026-12-29', large: [{ symbol: 'LOW', big: rd.big }] });
+    assert(rd.whole === 'large' && rd.window === 'large' && rd.big[0].split.ratio === '1:30' && rd.jumps.length === 1 && ent.length === 1 && ent[0].factor === 0.033333 && ent[0].exDate === cal[241] && PX.recordedFactor(1 / 45, '1:30') === 1 / 45 && PX.recordedFactor(4.02, '4:1') === 4 && PX.recordedFactor(0.5, null) === 0.5,
+      'store check, low prices: the step is matched to the split on record, and the entry it calls for takes the recorded ratio — a ratio measured on closes held to the cent carries their rounding; a recorded ratio more than 10% from the measured one is not taken');
+    const onFile = d => { const i = cal.indexOf(d); return i >= 0 && i < 241 ? cents(tr(i)) : null; }; const ten = cal.slice(230, 241).map((d, k) => ({ d, c: four(tr(230 + k) * 30) })); const hitL = PX.restated(onFile, ten);
+    assert(hitL && hitL.exDate === cal[230] && Math.abs(hitL.factor * 30 - 1) < 0.03 && PX.recordedFactor(hitL.factor, '1:30') === 0.033333 && PX.restated(onFile, ten, { min: 0.05, within: 0.005, overlap: 3, share: 0.8 }) === null
+      && PX.restated(d => cents(tr(cal.indexOf(d))), cal.slice(230, 241).map((d, k) => ({ d, c: four(tr(230 + k)) }))) === null,
+      'price store, low prices: the daily job sees the same restatement — each day\'s ratio is allowed what one cent is worth at its price; by the rule as it was, it saw none; closes that differ by rounding alone are not a restatement');
+    assert(R.figures[0].jumps.length === 1 && R.figures[0].jumps[0].date === cal[241] && /\*\*BBB\*\* — stored ÷ fresh moves on: \d{4}-\d\d-\d\d \+900%\./.test(md) && R.rules.UNIT === 0.01 && R.rules.MIN_PRICE === 0.01 && /judged against what one cent is worth/.test(md),
+      'store check: a symbol far apart carries the dates and sizes of its steps into the report, and the report states the rounding rule'); }
   delete SK.main.chartFn; await fsK.rm(tmp, { recursive: true, force: true }); }
 // ---- the departed filers with no series, by a field of a file (README, known limit C2) ----
 { const HF = await import('./compounder-holes-fields.mjs'); const fsF = await import('node:fs/promises'); const osF = await import('node:os'); const pathF = await import('node:path');

@@ -98,3 +98,14 @@ Nothing else in this file changes.
 5. **Proposed (owner), to be settled before the load, README D0d:** the merger case had a signature the load can count without any return being computed — two series filed under one SEC number, one stopping on a day the other carries on. At the load, every such pair is listed beside the store and counted in the report; each is read against EDGAR, and where the surviving series was the bought company's, an end date is entered by SEC number, with its public source, before any return is computed. Whether this is done, and whether a count above some size stops the run until it is read, is the owner's.
 
 Nothing else in this file changes.
+
+## Addendum 4 — 29 Dec 2026: the series that carry on past a purchase are looked for (item 5 of addendum 3, agreed)
+
+**The owner's decision, 29 Dec 2026**, after the session's suggestion was asked for and given:
+
+1. **It is done, and before anything is bought.** The count needs only the Tickers table — each series' SEC number and its first and last price day — so it computes no return and needs no fundamentals file. It is run from home on the file already downloaded.
+2. **What is listed and read.** Every pair of series filed under one SEC number in which one stops between 2 Jan 2003 and 1 Oct 2014 — the first purchase and the last exit of this run — while the other carries on past that day. Each pair is read against EDGAR. Where the surviving series was the bought company's, an end date is entered by SEC number, with its public source, before any return is computed; addendum 3 then closes a holding there.
+3. **No number cancels the run.** If the list is longer than about a hundred pairs, the owner and the session talk before it is read.
+4. **What it will not catch.** A bought company whose continued series is filed under an SEC number other than its buyer's own leaves no such pair. No cheap signature for that case is known; the report of the run says so beside its results.
+
+Nothing else in this file changes.
