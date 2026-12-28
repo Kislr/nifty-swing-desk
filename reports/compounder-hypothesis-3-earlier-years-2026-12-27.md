@@ -123,3 +123,9 @@ Nothing else in this file changes.
 **What the count did not catch** stands as addendum 4 says: a bought company whose continued series is filed under an SEC number other than its buyer's own.
 
 Nothing else in this file changes.
+
+## Addendum 6 — 29 Dec 2026: the owner's decision on addendum 5
+
+Asked whether the two mergers should be closed, the session said no and gave its reasons; **the owner agreed: they stay open.** The rule stands as addendum 5 made it exact — an end date is entered where the holders of the surviving series received anything other than one share of the continuing company for each share; not otherwise. No end date is entered for any of the nine pairs. The series that stops in each merger is closed at its last traded price, like any acquisition.
+
+Nothing else in this file changes.
