@@ -109,3 +109,17 @@ Nothing else in this file changes.
 4. **What it will not catch.** A bought company whose continued series is filed under an SEC number other than its buyer's own leaves no such pair. No cheap signature for that case is known; the report of the run says so beside its results.
 
 Nothing else in this file changes.
+
+## Addendum 5 — 29 Dec 2026: the nine pairs read, and what calls for an end date
+
+**The count** (`reports/compounder-series-pairs-2026-12-28.md`, the owner's home run): nine pairs under nine SEC numbers in the window, six of them hand-overs; the merger case the signature was drawn from is found by the same rule. **The reading**, each against EDGAR, is in `compounder/data/us/series-ends.json` with its filings:
+
+1. **Seven are one company's old and new shares after a Chapter 11 plan** — the old stock cancelled or wound down, the new stock issued under the plan. Nobody was bought. The surviving series is the new stock from its first trade; no end date. For six of these the reading is of the filing index only — a plan confirmed and, days later, the report of its taking effect; the seventh was read in the company's own annual report.
+2. **Two are mergers in which the surviving series' holders received one share for one** (the companies now named Alpha Natural Resources and Merck). The series that stops is the other party's, and ends with its conversion like any acquisition. The surviving series is exactly what its holders went on holding.
+3. **So no end date is entered for any of the nine.**
+
+**The rule, made exact — the session's reading, the owner's to overrule.** Addendum 4 said an end date is entered "where the surviving series was the bought company's". Read to the letter, that covers the two mergers of item 2: in law the old Merck and the old Alpha were the companies absorbed. But the fault the merger case showed is a series that does not carry what a holder received — there, cash and 0.5427 of a share. Where a holder received one share for one, the series carries it exactly, and closing the holding would put a convention in place of a true price. So: **an end date is entered where the holders of the surviving series received anything other than one share of the continuing company for each share; not otherwise.** If the owner prefers the letter of addendum 4, the two holdings are closed on 31 Jul 2009 and 3 Nov 2009 at their last traded price; the difference is confined to those two companies in the cohorts open on those days.
+
+**What the count did not catch** stands as addendum 4 says: a bought company whose continued series is filed under an SEC number other than its buyer's own.
+
+Nothing else in this file changes.
