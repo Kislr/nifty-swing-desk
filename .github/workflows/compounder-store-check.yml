@@ -1,0 +1,32 @@
+name: Compounder US store check
+
+# README, known limit C4: counts the symbols whose stored price history is out of step with a fresh answer from the same source
+# (a split or dividend the daily job restated only ten sessions of). It reads; it does not change the store. Run by hand:
+# Actions → Compounder US store check → Run workflow. About 3,150 requests, 15–25 minutes. Commits one report to reports/.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compounder-us
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Compare the store with a fresh answer
+        run: node scripts/compounder-store-check.mjs
+      - name: Commit the report
+        run: |
+          git config user.name "swing-desk-bot"
+          git config user.email "swing-desk-bot@users.noreply.github.com"
+          git add reports
+          if git diff --cached --quiet; then echo "no changes"; else git commit -m "report: compounder US store check $(date -u +%Y-%m-%d)" && git pull --rebase origin main && git push; fi
