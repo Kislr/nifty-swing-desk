@@ -15,6 +15,21 @@
  * made every daily rewrite of the current year a fresh 10 MB blob in git history (gzip defeats git's delta compression — about
  * 2.4 GB of repository growth a year); as text, the day's appended bars pack to ~150 KB. Readers accept both forms; this script
  * writes .json and removes the .json.gz of any year it rewrites, so the switch happens on the next run with nothing to upload.
+ *
+ * Restated history (README, C4b; 28 Dec 2026). An adjusted close is adjusted as of the day it was asked for. After a split the source
+ * restates a symbol's whole history; the daily run rewrites ten sessions of it, and every older bar on file keeps the old scale — a
+ * step that is not in the source (counted on 28 Dec: 74 symbols with a split-sized step inside the screen's window). The repair is
+ * the desk's own, for the same reason it has it: the year files stay as written and the correction is applied at load.
+ *   prices/adjustments.json   {symbols: {T: [{exDate, factor, seen, source, apply}]}} — for every bar BEFORE exDate, price ÷ factor
+ *                             and volume × factor (engine.applyAdjustments; turnover is dollars and does not move).
+ * The daily run writes an entry itself: before it overwrites a symbol's ten sessions it compares them with what is on file, and
+ * where they differ by one steady ratio of 5% or more it records that ratio against the first of the ten. Smaller ratios are
+ * dividends and are left: the stored series then drifts from a total return towards a price return, which is recorded, not repaired.
+ * `--adjust-from <store-check report.json>` writes the entries for steps a check found (the one-off of 28 Dec, and any the daily
+ * run could not see — a run missed for more than ten sessions). A backfill replaces bars with fresh ones, so it moves a symbol's
+ * entries that fall inside the refreshed span to its first refreshed day, where they still hold for the older bars.
+ * A backfill of some symbols only (--symbols, --limit) now merges into the years on file; before 28 Dec it would have written
+ * year files holding those symbols alone.
  * No dependencies; Node 20+.
  */
 import fs from 'node:fs/promises';
@@ -31,6 +46,31 @@ const flag = n => args.includes('--' + n);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
 
 export const yahooSymbol = t => t.replace(/\./g, '-');
+export const RESTATE = { min: 0.05, within: 0.005, overlap: 3, share: 0.8 };   // a steady ratio of 5% or more, over at least 3 shared days, 80% of them within 0.5% of the middle one
+export const ADJ_FILE = 'adjustments.json';
+export async function readAdjustments(dir) { try { const a = JSON.parse(await fs.readFile(path.join(dir || DIR, ADJ_FILE), 'utf8')); a.symbols = a.symbols || {}; return a; } catch (e) { if (e.code !== 'ENOENT') throw e; return { symbols: {} }; } }
+export async function writeAdjustments(adj, dir) { const d = dir || DIR; await fs.mkdir(d, { recursive: true }); const symbols = {}; for (const s of Object.keys(adj.symbols).sort()) if (adj.symbols[s].length) symbols[s] = [...adj.symbols[s]].sort((a, b) => (a.exDate < b.exDate ? -1 : a.exDate > b.exDate ? 1 : 0));
+  await fs.writeFile(path.join(d, ADJ_FILE), JSON.stringify({ asOf: new Date().toISOString().slice(0, 10), rule: 'for every bar before exDate: price ÷ factor, volume × factor (engine.applyAdjustments); the year files stay as written', symbols }, null, 1) + '\n'); }
+/** Has the source restated what is on file? `stored(date)`: the close on file for that day, or null; `bars`: today's answer.
+ *  → null, or { exDate, factor, overlap }: the bars on file before exDate are on a scale `factor` times the source's. */
+export function restated(stored, bars, R = RESTATE) {
+  const ks = []; for (const b of bars) { const s = stored(b.d); if (s != null && s > 0 && b.c > 0) ks.push(s / b.c); } if (ks.length < R.overlap) return null;
+  const mid = [...ks].sort((a, b) => a - b)[Math.floor(ks.length / 2)]; if (Math.abs(Math.log(mid)) < Math.log(1 + R.min)) return null;
+  if (ks.filter(k => Math.abs(k / mid - 1) <= R.within).length < R.share * ks.length) return null;
+  return { exDate: bars[0].d, factor: +mid.toFixed(6), overlap: ks.length };
+}
+/** Record a step for a symbol unless one is already recorded for that day. → true if added. */
+export function addAdjustment(adj, sym, e) { const list = adj.symbols[sym] || (adj.symbols[sym] = []); if (list.some(x => x.exDate === e.exDate)) return false; list.push(Object.assign({ apply: true }, e)); return true; }
+/** A symbol's bars from `first` on have been replaced by fresh ones: its entries dated after `first` no longer apply to them, and
+ *  still apply to the bars before — so they move to `first`, as one entry. → the number moved. */
+export function carryAdjustments(adj, sym, first, hasOlder) {
+  const list = adj.symbols[sym]; if (!list) return 0; const later = list.filter(e => e.exDate > first); if (!later.length) return 0;
+  const keep = list.filter(e => e.exDate <= first); const product = later.filter(e => e.apply !== false).reduce((p, e) => p * e.factor, 1);
+  if (hasOlder && Math.abs(product - 1) > 1e-9) { const at = keep.find(e => e.exDate === first); if (at) at.factor = +(at.factor * product).toFixed(6); else keep.push({ exDate: first, factor: +product.toFixed(6), seen: new Date().toISOString().slice(0, 10), source: `carried at a backfill: ${later.length} earlier entr${later.length === 1 ? 'y' : 'ies'}`, apply: true }); }
+  if (keep.length) adj.symbols[sym] = keep; else delete adj.symbols[sym]; return later.length;
+}
+/** The entries a store check's report calls for: every split-sized step it found, as stored ÷ fresh before the step. */
+export function adjustmentsFromCheck(report) { const out = []; for (const x of (report && report.large) || []) for (const b of x.big || []) out.push({ sym: x.symbol, exDate: b.date, factor: +Math.exp(-b.size).toFixed(6), seen: report.stamp, source: `store check of ${report.stamp}` + (b.split ? `: split ${b.split.ratio} on ${b.split.date}` : ': no split on record'), apply: true }); return out; }
 
 /** Parse one Yahoo chart result into {bars:[{d,o,h,l,c,v,t}], splits:{date:'n:d'}}; adjusted via adjclose/close. */
 export function parseChart(json) {
@@ -88,31 +128,44 @@ export function mergeBars(files, sym, bars, isIndex) {
   for (const f of Object.values(files)) { const N = f.dates.length; for (const S of Object.values(f.symbols)) for (const a of ['o', 'h', 'l', 'c', 'v', 't']) while (S[a].length < N) S[a].push(null); for (const a of ['o', 'h', 'l', 'c']) while (f.index[a].length < N) f.index[a].push(null); }
 }
 
-export async function run({ backfill, limit, symbols, years }) {
-  const universe = JSON.parse(await fs.readFile(path.join(ROOT, 'compounder', 'data', 'us', 'universe.json'), 'utf8'));
+export async function run({ backfill, limit, symbols, years, adjustFrom, dir, universeFile }) {
+  if (adjustFrom) { const adj = await readAdjustments(dir); const list = adjustmentsFromCheck(JSON.parse(await fs.readFile(adjustFrom, 'utf8'))); let added = 0; for (const e of list) { const { sym, ...rest } = e; if (addAdjustment(adj, sym, rest)) added++; }
+    await writeAdjustments(adj, dir); console.log(`adjustments: ${added} added from ${path.basename(adjustFrom)} (${list.length - added} already on file); ${Object.keys(adj.symbols).length} symbols carry one`); return { added, symbols: Object.keys(adj.symbols).length }; }
+  const universe = JSON.parse(await fs.readFile(universeFile || path.join(ROOT, 'compounder', 'data', 'us', 'universe.json'), 'utf8')); const chartFn = run.chartFn || chart; const today = new Date().toISOString().slice(0, 10);
   let list = universe.companies.filter(c => c.domestic && !c.financial).map(c => c.ticker).filter(Boolean);
   if (symbols) list = symbols.filter(s => s !== INDEX);
   if (limit) list = list.slice(0, limit);
   const range = backfill ? `${years || 6}y` : '10d';
   const files = {}; const thisYear = new Date().getUTCFullYear();
-  if (!backfill) for (let y = thisYear - 1; y <= thisYear; y++) { const f = await readYear(y); if (f) files[y] = f; }
+  if (!backfill) for (let y = thisYear - 1; y <= thisYear; y++) { const f = await readYear(y, dir); if (f) files[y] = f; }
+  // a backfill of some symbols only merges into what is on file (before 28 Dec 2026 it wrote year files holding those symbols alone)
+  else if (symbols || limit) for (let y = thisYear - (years || 6) - 1; y <= thisYear; y++) { const f = await readYear(y, dir); if (f) files[y] = f; }
+  const adj = await readAdjustments(dir); let adjChanged = 0; const restatedLog = [];
+  const onFile = sym => d => { const f = files[d.slice(0, 4)]; if (!f || !f.symbols[sym]) return null; const k = f.dates.indexOf(d); return k >= 0 ? f.symbols[sym].c[k] : null; };
   const log = { ok: 0, missing: [], errors: [] }; let n = 0; const t0 = Date.now();
-  const idx = await chart(INDEX, range); if (idx.error) log.errors.push([INDEX, idx.error]); else mergeBars(files, INDEX, idx.bars, true);
+  const idx = await chartFn(INDEX, range); if (idx.error) log.errors.push([INDEX, idx.error]); else mergeBars(files, INDEX, idx.bars, true);
   for (const sym of list) {
-    n++; const r = await chart(sym, range);
+    n++; const r = await chartFn(sym, range);
     if (r.error) { (r.error === 'not found' || r.error === 'no data' ? log.missing : log.errors).push([sym, r.error]); }
-    else { log.ok++; mergeBars(files, sym, r.bars, false); for (const [d, s] of Object.entries(r.splits)) (files[d.slice(0, 4)] && (files[d.slice(0, 4)].splits[sym] = Object.assign(files[d.slice(0, 4)].splits[sym] || {}, { [d]: s }))); }
+    else { log.ok++;
+      if (r.bars.length) {
+        if (backfill) adjChanged += carryAdjustments(adj, sym, r.bars[0].d, true);
+        else { const hit = restated(onFile(sym), r.bars); if (hit) { const near = Object.entries(r.splits || {}).sort().pop();
+          if (addAdjustment(adj, sym, { exDate: hit.exDate, factor: hit.factor, seen: today, source: `the daily run: ${hit.overlap} days on file differed from the fresh ones by this ratio` + (near ? `; split ${near[1]} on ${near[0]}` : '') })) { adjChanged++; restatedLog.push(`${sym} ×${(1 / hit.factor).toFixed(4)} before ${hit.exDate}`); } } } }
+      mergeBars(files, sym, r.bars, false); for (const [d, s] of Object.entries(r.splits)) (files[d.slice(0, 4)] && (files[d.slice(0, 4)].splits[sym] = Object.assign(files[d.slice(0, 4)].splits[sym] || {}, { [d]: s }))); }
     if (n % 200 === 0) console.log(`  ${n}/${list.length} symbols, ${log.ok} ok, ${log.missing.length} missing, ${log.errors.length} errors, ${Math.round((Date.now() - t0) / 1000)}s`);
   }
-  for (const f of Object.values(files)) await writeYear(f);
+  for (const f of Object.values(files)) await writeYear(f, dir);
+  if (adjChanged) await writeAdjustments(adj, dir);
+  if (restatedLog.length) console.log(`restated by the source since the last run — older bars are now corrected at load (${ADJ_FILE}): ${restatedLog.join(', ')}`);
   const meta = { asOf: new Date().toISOString().slice(0, 10), source: 'Yahoo Finance chart API (adjusted closes)', index: INDEX, symbols: log.ok, missing: log.missing.length, errors: log.errors.length,
     // every year on disk, not just the ones this run touched (an incremental run only loads the last two)
-    years: await yearsOnDisk(),
+    years: await yearsOnDisk(dir), adjusted: Object.keys(adj.symbols).length, restatedToday: restatedLog.length,
     lastDate: Object.values(files).map(f => f.dates[f.dates.length - 1] || '').sort().pop() || null, missingList: log.missing.map(x => x[0]).slice(0, 200), errorList: log.errors.slice(0, 50) };
-  await fs.writeFile(path.join(DIR, 'meta.json'), JSON.stringify(meta, null, 2));
+  await fs.writeFile(path.join(dir || DIR, 'meta.json'), JSON.stringify(meta, null, 2));
   console.log(`prices: ${log.ok} symbols ok, ${log.missing.length} missing, ${log.errors.length} errors; years ${meta.years.join(' ')}; last ${meta.lastDate}`);
   return meta;
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) run({ backfill: flag('backfill'), limit: Number(opt('limit', 0)) || null, symbols: opt('symbols') ? opt('symbols').split(',') : null, years: Number(opt('years', 6)) }).catch(e => { console.error(e); process.exit(1); });
+if (isMain) run({ backfill: flag('backfill'), limit: Number(opt('limit', 0)) || null, symbols: opt('symbols') ? opt('symbols').split(',') : null, years: Number(opt('years', 6)), adjustFrom: opt('adjust-from', null) }).catch(e => { console.error(e); process.exit(1); });

@@ -27,7 +27,9 @@ try {
   const pdir = path.join(dir, 'prices'); const yearFiles = [];
   const seen = new Set();
   for (const f of (await fs.readdir(pdir)).sort()) if (/^\d{4}\.json(\.gz)?$/.test(f) && !seen.has(f.slice(0, 4))) { seen.add(f.slice(0, 4)); const raw = await fs.readFile(path.join(pdir, f)); yearFiles.push(JSON.parse((f.endsWith('.gz') ? zlib.gunzipSync(raw) : raw).toString())); }
-  if (yearFiles.length) { bars = E.buildBars(yearFiles, []); priceMeta = JSON.parse(await fs.readFile(path.join(pdir, 'meta.json'), 'utf8')).asOf; }
+  // prices/adjustments.json (README, C4b): where the source restated a symbol's history after a split, the older bars on file are corrected here, at load
+  const adjustments = JSON.parse(await fs.readFile(path.join(pdir, 'adjustments.json'), 'utf8').catch(e => { if (e.code !== 'ENOENT') throw e; return 'null'; }));
+  if (yearFiles.length) { bars = E.buildBars(yearFiles, [], adjustments ? { adjustments } : undefined); priceMeta = JSON.parse(await fs.readFile(path.join(pdir, 'meta.json'), 'utf8')).asOf; }
 } catch (e) { if (e.code !== 'ENOENT') throw e; }
 if (bars) {
   // the bar on or before asOf
