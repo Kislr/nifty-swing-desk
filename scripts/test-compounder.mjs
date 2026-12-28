@@ -817,4 +817,23 @@ if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.
   const N = await quietF(() => HF.main(['--data', tmp, '--store', st, '--out', pathF.join(tmp, 'out2'), '--stamp', '2026-12-28', '--no-fetch'])); const nb = k => N.tally.by[HF.CLASSES[k]].filers;
   assert(asked.length === 10 && nb(1) === 1 && nb(2) === 1 && nb(7) === 1 && nb(8) === 6 && N.fetched === false, 'holes by field: with --no-fetch nothing is asked of EDGAR and only the repository\'s own Form 25 and Form 15 dates sort the filers');
   delete HF.main.get; await fsF.rm(tmp, { recursive: true, force: true }); }
+// ---- one merger's continued series against what a holder received (README, known limit C3) ----
+{ const MC = await import('./compounder-merger-case.mjs'); const PX = await import('./compounder-prices-us.mjs'); const fsM = await import('node:fs/promises'); const osM = await import('node:os'); const pathM = await import('node:path');
+  const tmp = await fsM.mkdtemp(pathM.join(osM.tmpdir(), 'compounder-merger-')); const st = pathM.join(tmp, 'store'); await fsM.mkdir(pathM.join(st, 'prices'), { recursive: true });
+  const dates = ['2019-11-15', '2019-11-18', '2019-11-19', '2019-11-20', '2019-11-21']; const cash = 6.25, stock = 0.5427; const u = [10.0, 10.1, 10.2, 6.4, 6.5], b = [6.2, 6.3, 6.35, null, null];
+  const received = cash + stock * 6.4;   // 9.72328 a share held on the 19th, marked at the close of the 20th
+  const adj = [9.0, 9.09, 9.18, +(9.18 * received / 10.2).toFixed(6), +(9.18 * received / 10.2 * 6.5 / 6.4).toFixed(6)];   // an adjusted close that carries the terms across the day
+  await PX.writeYear({ year: 2019, dates, symbols: { GNEW: { c: adj, u, t: dates.map(() => 1) }, BUYR: { c: b, u: b, t: dates.map(() => 1) } }, index: { name: 'x', c: dates.map(() => 1) }, splits: {} }, pathM.join(st, 'prices'));
+  await fsM.writeFile(pathM.join(st, 'filers.json'), JSON.stringify({ 501: [{ ticker: 'GNEW', how: 'tie', first: '2015-06-29', last: '2026-12-24', until: '2019-11-19' }], 502: [{ ticker: 'BUYR', how: 'cik', first: '2014-02-01', last: '2019-11-19' }, { ticker: 'GNEW', how: 'cik', first: '2015-06-29', last: '2026-12-24' }] }));
+  const casesF = pathM.join(tmp, 'cases.json'); await fsM.writeFile(casesF, JSON.stringify({ cases: [{ cik: 501, name: 'OLD PAPER CO', buyerCik: 502, completed: '2019-11-19', cash, stock, terms: 'cash and shares', source: 'a made-up filing' }] }));
+  const quietM = async fn => { const l = console.log; console.log = () => {}; try { return await fn(); } finally { console.log = l; } };
+  const R = await quietM(() => MC.main(['--store', st, '--cases', casesF, '--out', pathM.join(tmp, 'out'), '--stamp', '2026-12-28'])); const md = await fsM.readFile(pathM.join(tmp, 'out', 'compounder-merger-case-2026-12-28.md'), 'utf8'); const det = JSON.parse(await fsM.readFile(pathM.join(st, 'merger-case-detail.json'), 'utf8'));
+  assert(R.day0 === '2019-11-19' && R.day1 === '2019-11-20' && R.work.agrees && /^the terms/.test(R.work.fits) && Math.abs(R.work.retHolder - (received / 10.2 - 1)) < 1e-6 && Math.abs(R.work.gapShare) < 1e-4 && Math.abs(R.work.spread - (10.2 / (cash + stock * 6.35) - 1)) < 1e-6,
+    'merger case: a holder\'s value is the cash plus the buyer\'s shares at the next close; a series whose adjusted close carries exactly that agrees to the cent, and the last price is measured against the terms at the buyer\'s close');
+  assert(!/GNEW|BUYR|10\.2\b|6\.4\b/.test(md) && /to the cent/.test(md) && det.series === 'GNEW' && det.buyerSeries === 'BUYR' && det.perShare.received === 9.7233 && det.day0.u === 10.2,
+    'merger case: the report for the repository carries the public terms and percentages — no ticker and no price; the prices and the cents are written beside the store');
+  const ratioOnly = MC.work({ cash, stock, u0: 10.2, u1: 6.4, c0: 10.2, c1: stock * 6.4 }), none = MC.work({ cash, stock, u0: 10.2, u1: 6.4, c0: 10.2, c1: 6.4 }), odd = MC.work({ cash, stock, u0: 10.2, u1: 6.4, c0: 10.2, c1: 8 });
+  assert(!ratioOnly.agrees && /share ratio alone/.test(ratioOnly.fits) && Math.abs(ratioOnly.gap + cash) < 1e-9 && !none.agrees && /no adjustment/.test(none.fits) && /none of the three/.test(odd.fits) && odd.spread === null,
+    'merger case: a series that is not the terms is told apart — the share ratio alone (the cash left out, a gap of exactly the cash), no adjustment at all, or neither');
+  await fsM.rm(tmp, { recursive: true, force: true }); }
 if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.log('all tests of the third hypothesis passed — on made-up numbers; the result is a home run');
