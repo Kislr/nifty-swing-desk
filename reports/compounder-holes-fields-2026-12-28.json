@@ -1,0 +1,52 @@
+{
+ "stamp": "2026-12-28",
+ "fetched": true,
+ "tally": {
+  "total": {
+   "filers": 97,
+   "cohorts": 652
+  },
+  "by": {
+   "EDGAR's exchange field names a national exchange today": {
+    "filers": 0,
+    "cohorts": 0
+   },
+   "a Form 25 after its first cohort in the band: a class of its securities was on an exchange while it was in the band": {
+    "filers": 1,
+    "cohorts": 9
+   },
+   "a Form 25 before its first cohort in the band only: it had left its exchange": {
+    "filers": 5,
+    "cohorts": 12
+   },
+   "registered under section 12(b), no Form 25 on file: a class on a national exchange at some time": {
+    "filers": 8,
+    "cohorts": 22
+   },
+   "over the counter by EDGAR's exchange field": {
+    "filers": 23,
+    "cohorts": 195
+   },
+   "registered under section 12(g) only: a class of shares, not on a national exchange": {
+    "filers": 47,
+    "cohorts": 283
+   },
+   "reported under section 15(d) only: no registered class of shares": {
+    "filers": 7,
+    "cohorts": 53
+   },
+   "a Form 15 on file, no Form 25 — the section was not read (run without --no-fetch)": {
+    "filers": 0,
+    "cohorts": 0
+   },
+   "no field says": {
+    "filers": 6,
+    "cohorts": 78
+   },
+   "EDGAR has no record of this filer": {
+    "filers": 0,
+    "cohorts": 0
+   }
+  }
+ }
+}
