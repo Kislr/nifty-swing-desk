@@ -797,6 +797,11 @@ if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.
     'store check: a split-sized step is matched to a split on record within three weeks, and the two momentum figures are worked out both ways — the unrestated split moves the return, the dividend moves neither by a point, and the one odd bar, which is no step, still shows in the distance from the high');
   assert(R.large[0].symbol === 'BBB' && R.large[0].big[0].factor === 10 && /\| BBB \| /.test(md) && !/\| FFF \| /.test(md) && /## The choice \(owner\)/.test(md) && JSON.stringify(await PX.readYear('2026', pdir)) === before,
     'store check: the report lists the symbols with a split-sized step inside the window, leaves the choice to the owner, and the store is not written');
+  // the symbols whose figures are far apart are named, whatever the reason; and once the store is read with corrections, the report states the choice as it was made
+  const far = R.figures.map(x => x.symbol).join(); const made = SK.reportLines(Object.assign({}, R, { store: Object.assign({}, R.store, { corrected: 1 }) })).join('\n');
+  assert(far === 'BBB' && R.figures[0].whole === 'large' && R.figures[0].steps === 1 && /### More than 10 points apart \(1 symbols\)/.test(md) && /\| BBB \| 1 \| split-sized \| /.test(md) && SK.figureLines([]).length === 0
+    && /## The choice, as made/.test(made) && !/## The choice \(owner\)/.test(made) && /--adjust-from/.test(made),
+    'store check: a symbol whose return or distance from the high is more than ten points apart is named with its steps, so a count is never the last word; with the store corrected at load, the report says what was chosen and how a new step is entered');
   delete SK.main.chartFn; await fsK.rm(tmp, { recursive: true, force: true }); }
 // ---- the departed filers with no series, by a field of a file (README, known limit C2) ----
 { const HF = await import('./compounder-holes-fields.mjs'); const fsF = await import('node:fs/promises'); const osF = await import('node:os'); const pathF = await import('node:path');
