@@ -1,7 +1,7 @@
 {
  "asOf": "2026-12-29",
  "note": "The pairs the count of 29 Dec 2026 listed (scripts/compounder-series-pairs.mjs; README, D0d; the earlier-years file, addenda 4 and 5), each read against EDGAR. SEC filer numbers, the names EDGAR gives them and what the filings say - nothing of Sharadar's. `until`: the day on which a holding priced through the surviving series is closed (README, D0c), or null where the series is what its holders went on holding. Read by nothing yet: the earlier-years run reads it when it is built (D6).",
- "rule": "An end date is entered where the holders of the surviving series received anything other than one share of the continuing company for each share they held. Where they received exactly one for one - or where the two series are the old and the new shares of one company after a reorganisation - the series is what was held and no end date is entered. The second half is the session's reading of 29 Dec 2026, the owner's to overrule.",
+ "rule": "An end date is entered where the holders of the surviving series received anything other than one share of the continuing company for each share they held. Where they received exactly one for one - or where the two series are the old and the new shares of one company after a reorganisation - the series is what was held and no end date is entered. The second half was the session's reading of 29 Dec 2026; the owner agreed it the same day (the earlier-years file, addendum 6).",
  "read": [
   {
    "cik": 1003111,
