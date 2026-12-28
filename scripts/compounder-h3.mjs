@@ -237,6 +237,16 @@ export async function run(o) {
   const gpa = (cik, date) => { const co = facts[cik]; if (!co) return null; const ys = C.visibleYears(co, date); const y = ys[ys.length - 1]; if (!y) return null; const v = k => (y[k] && typeof y[k].v === 'number' ? y[k].v : null);
     const assets = v('assets'), rev = v('rev'); const gp = v('gp') != null ? v('gp') : rev != null && v('cogs') != null ? rev - v('cogs') : null; return gp != null && assets > 0 ? gp / assets : null; };
 
+  /* Off unless asked for, and never asked for by the test of 26 Dec 2026, whose arithmetic this leaves as it was (README, known limit C1).
+     A market value is the close × the share count of the latest annual report; after a split dated later than that report the count is
+     stale by the split's ratio. With o.splitFactor(series, reportFiled, date) the count is brought up to the date: screenAt multiplies
+     price by shares, so the ratio goes on the price it is given. Used by scripts/compounder-splitcount.mjs, which counts and computes no return. */
+  const splitCache = new Map();
+  function splitPrices(PA, date) {
+    let out = splitCache.get(date); if (out) return out; out = {};
+    for (const [cik, p] of Object.entries(PA.prices)) { const co = facts[cik]; const ys = co ? C.visibleYears(co, date) : []; const y = ys[ys.length - 1]; const f = y ? o.splitFactor(p.series, y.filed, date) : 1; out[cik] = f > 0 && f !== 1 ? Object.assign({}, p, { price: p.price * f }) : p; }
+    splitCache.set(date, out); return out;
+  }
   /** One cohort under one screen definition and one universe: the ranked rows, each with its series, decile and control decile. */
   const rowCache = new WeakMap();
   function cohortRows(date, scr, survivorsOnly) {
@@ -244,7 +254,7 @@ export async function run(o) {
     const out = cohortRowsFresh(date, scr, survivorsOnly); byScr.set(key, out); return out;
   }
   function cohortRowsFresh(date, scr, survivorsOnly) {
-    const i = pos.get(date); const PA = pricesAt(i); const S = C.screenAt(store, scr, date, 'us', PA.prices);
+    const i = pos.get(date); const PA = pricesAt(i); const S = C.screenAt(store, scr, date, 'us', o.splitFactor ? splitPrices(PA, date) : PA.prices);
     const all = S.universe.filter(r => !survivorsOnly || !isDeparted.has(r.cik));
     const active = all.filter(r => !r.reason && r.latestFiled && r.latestFiled >= addDays(date, -ACTIVE_DAYS)); const priced0 = active.filter(r => r.price != null);
     // one series, one company (26 Dec 2026): a filer tied by name is left out on a date its series is priced for a filer tied by CIK — the registrant that took the listing over
@@ -257,6 +267,8 @@ export async function run(o) {
     const byGpa = ranked.slice().sort((a, b) => (b.gpa == null ? -Infinity : b.gpa) - (a.gpa == null ? -Infinity : a.gpa)); byGpa.forEach((r, k) => { r.ctlDecile = Math.min(D, Math.floor(k * D / ranked.length) + 1); });
     return { date, i, e: exitOf(date), ranked, counts: { screened: all.length, active: active.length, priced: priced.length, ranked: ranked.length, departedRanked: ranked.filter(r => isDeparted.has(r.cik)).length, byName: ranked.filter(r => byName(r.how)).length, byTie: ranked.filter(r => r.how === 'tie').length, sharedSeries: priced0.length - priced.length, offExchange: PA.stat.offExchange, noGpa: ranked.filter(r => r.gpa == null).length } };
   }
+  // who is in each cohort and nothing else: no path, no leg, no return (scripts/compounder-splitcount.mjs)
+  if (o.membersOnly) return { membersOnly: true, cohortDates, madeUp, cohorts: cohortDates.map(d => { const c = cohortRows(d, screen, false); return { date: d, counts: c.counts, rows: c.ranked.map(r => ({ cik: r.cik, series: r.series, decile: r.decile, cap: r.cap, latestFiled: r.latestFiled })) }; }) };
   const PICK = { bench: () => true, top: r => r.decile === 1, bottom: r => r.decile === D, quality: r => r.ok, control: r => r.ctlDecile === 1 && r.gpa != null };
 
   /** A whole row of the report: every cohort's legs for the portfolios asked for, the rolling curves and the conditions. */
