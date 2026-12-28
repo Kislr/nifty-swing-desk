@@ -26,7 +26,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chart, readYear, yearsOnDisk, readAdjustments } from './compounder-prices-us.mjs';
+import { chart, readYear, yearsOnDisk, readAdjustments, UNLIKE } from './compounder-prices-us.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const TOL = 0.002, BIG = 0.05, MIN_PRICE = 0.01, UNIT = 0.01, SPAN = 5, WINDOW = 273, LOOKBACK = 126, SKIP = 21, HIGH = 252, MIN_COMMON = 30, MAX_FETCH_ERRORS = 0.02, SPLIT_DAYS = 21, FAR = 10, STEPS_LISTED = 40;
@@ -106,9 +106,10 @@ export function readSymbol(stored, answer, storeSplits, windowFrom) {
   const k = Math.max(0, X.common - WINDOW); const S = figuresOf(X.s.slice(k)), F = figuresOf(X.f.slice(k));
   const big = X.jumps.filter(j => size(j) >= BIG).map(j => { const sp = splitNear(j.date, storeSplits, answer.splits); return { date: j.date, size: j.size, factor: +Math.exp(Math.abs(j.size)).toFixed(3), inWindow: j.date > windowFrom, split: sp }; });
   const retDiff = S.ret != null && F.ret != null ? +((S.ret - F.ret) * 100).toFixed(2) : null, offHighDiff = S.offHigh != null && F.offHigh != null ? +(S.offHigh - F.offHigh).toFixed(2) : null;
+  let agreeFrom = null; if (big.length > UNLIKE) { let i = X.common - 1; while (i > 0 && Math.abs(Math.log(X.s[i - 1] / X.f[i - 1]) - Math.log(X.s[i] / X.f[i])) <= TOL && Math.abs(Math.log(X.s[i] / X.f[i])) <= TOL) i--; agreeFrom = Math.abs(Math.log(X.s[i] / X.f[i])) <= TOL ? X.dates[i] : null; }   // the first day of the last run on which the two are the same
   const farApart = Math.abs(retDiff || 0) > FAR || Math.abs(offHighDiff || 0) > FAR;   // only these carry their days into the report
   return { status: 'compared', common: X.common, first: X.dates[0], last: X.dates[X.common - 1], steps: X.jumps.length, jumps: X.jumps, whole: cls(max(X.jumps)), window: cls(max(inWin)), big,
-    trail: farApart ? trailOf(X) : null, retDiff, offHighDiff,
+    trail: farApart ? trailOf(X) : null, agreeFrom, retDiff, offHighDiff,
     stored: { ret: S.ret != null ? +(S.ret * 100).toFixed(1) : null, offHigh: S.offHigh != null ? +S.offHigh.toFixed(1) : null }, fresh: { ret: F.ret != null ? +(F.ret * 100).toFixed(1) : null, offHigh: F.offHigh != null ? +F.offHigh.toFixed(1) : null } };
 }
 
@@ -149,6 +150,8 @@ export function reportLines(R) {
     '## The split-sized steps', '', '| | a split or spin-off on record within three weeks | none on record |', '|---|---:|---:|',
     `| inside the window | ${nf(T.largeInWindow.split)} | ${nf(T.largeInWindow.noSplit)} |`, `| earlier | ${nf(T.largeEarlier.split)} | ${nf(T.largeEarlier.noSplit)} |`, '',
     'A step with no split on record is a large one-off payout, a spin-off the source adjusts as a dividend, or unexplained.', '');
+  const unlike = R.large.filter(x => x.big.length > UNLIKE);
+  if (unlike.length) L.push(`**Not one series restated but two different ones:** ${unlike.map(x => `${x.symbol} (${x.big.length} split-sized steps${x.agreeFrom ? `; the two agree from ${x.agreeFrom}` : ''})`).join(', ')}. With more than ${UNLIKE} such steps the stored closes and the source's do not differ by a factor: they move apart and together from day to day, as two different shares do. No correction is entered for these (\`--adjust-from\` leaves them out); the symbol's history on file is to be read against what the source now answers for it.`, '');
   const list = R.large.filter(x => x.big.some(b => b.inWindow));
   if (list.length) { L.push(`### Inside the window (${list.length} symbols${list.length > 80 ? ', the first 80' : ''})`, '', '| symbol | step on | stored ÷ fresh moves by a factor of | split on record | return, stored → fresh | below high, stored → fresh |', '|---|---|---:|---|---:|---:|');
     for (const x of list.slice(0, 80)) { const b = x.big.filter(b => b.inWindow).sort((p, q) => Math.abs(q.size) - Math.abs(p.size))[0]; const pp = v => v == null ? '—' : v + '%';
@@ -191,7 +194,7 @@ export async function main(argv = []) {
   const T = tally(readings, quality);
   console.log(`asked ${T.symbols}: compared ${T.compared}, no fresh answer ${T.noFresh}, too few common days ${T.tooFew}, failed ${T.failed}`);
   if (T.failed > MAX_FETCH_ERRORS * T.symbols) { console.error(`${T.failed} of ${T.symbols} requests failed — more than ${MAX_FETCH_ERRORS * 100}%: nothing written. Run it again.`); for (const r of readings.filter(r => r.status === 'request failed').slice(0, 10)) console.error(`  ${r.symbol}: ${r.error}`); process.exitCode = 1; return null; }
-  const large = readings.filter(r => r.status === 'compared' && r.whole === 'large').map(r => ({ symbol: r.symbol, big: r.big, stored: r.stored, fresh: r.fresh, retDiff: r.retDiff, offHighDiff: r.offHighDiff }))
+  const large = readings.filter(r => r.status === 'compared' && r.whole === 'large').map(r => ({ symbol: r.symbol, agreeFrom: r.agreeFrom || null, big: r.big, stored: r.stored, fresh: r.fresh, retDiff: r.retDiff, offHighDiff: r.offHighDiff }))
     .sort((a, b) => Math.max(...b.big.map(x => Math.abs(x.size))) - Math.max(...a.big.map(x => Math.abs(x.size))));
   const far = v => v != null && Math.abs(v) > FAR; const apart = r => Math.max(Math.abs(r.retDiff || 0), Math.abs(r.offHighDiff || 0));
   const figures = readings.filter(r => r.status === 'compared' && (far(r.retDiff) || far(r.offHighDiff))).sort((a, b) => apart(b) - apart(a)).map(r => ({ symbol: r.symbol, steps: r.steps, whole: r.whole, window: r.window, common: r.common, first: r.first, last: r.last, stored: r.stored, fresh: r.fresh, retDiff: r.retDiff, offHighDiff: r.offHighDiff, jumps: r.jumps, trail: r.trail }));
