@@ -187,6 +187,9 @@ tr.detail td{background:var(--surface-2);white-space:normal;padding:12px 14px 14
 .card.journal{background:var(--journal);border-color:var(--journal-line);border-top:3px solid var(--journal-mark)}
 .card.journal th{background:var(--journal)} .card.journal .note:not(.warn):not(.down):not(.up),.card.journal .tag,.card.journal .score{background:color-mix(in srgb,var(--journal-mark) 12%,var(--surface))}
 .card.journal tr.row:hover td,.card.journal tr.detail td{background:color-mix(in srgb,var(--journal-mark) 10%,var(--journal))}
+/* momentum health (28 Dec 2026): the label inside a bubble of its colour; "stretched" is a tag of its own, in the accent colour */
+.pill.health{cursor:help;white-space:nowrap;padding:2px 9px} .pill.health.stretched{color:var(--accent);border-color:transparent;background:var(--accent-soft)}
+.health-cell{white-space:nowrap} ul.mom-left{margin:6px 0 0;padding-left:18px} ul.mom-left li{margin:4px 0}
 /* momentum: the rest of the ranked list behind "Show all" (15 Dec 2026) */
 #momTbl tr.mom-rest td{color:var(--fg-3)} #momTbl tr.mom-rest .sym{font-weight:600;color:var(--fg-2)} #momTbl tr.mom-cut td{border-bottom:2px solid var(--line)}
 .jrow td .num{font-size:12.5px}
@@ -280,8 +283,10 @@ h1 .help{vertical-align:3px;margin-left:4px}
   <section class="card" id="momCard">
     <h2>Momentum portfolio <button type="button" class="help" data-help="momentum">?</button> <span class="sub" id="momSub"></span></h2>
     <div id="momNote" class="note" style="margin-bottom:10px"></div>
+    <div class="muted small" id="momLegend" style="margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">Health: <span class="pill up health" title="None of the slowing or breaking measures is met">Intact</span> <span class="pill warn health" title="Under its 50-session average, or two of the slowing measures are met">Slowing</span> <span class="pill down health" title="Under its 50-session average and down over the month, 15% or more below its high, or off the ranked list">Breaking</span> <span class="pill health stretched" title="25% or more above its 50-session average">Stretched</span> <span>what the closes have done — a description, not a forecast</span> <button type="button" class="help" data-help="health">?</button></div>
     <div class="tbl-wrap"><table id="momTbl"><thead></thead><tbody></tbody></table></div>
     <div id="momMore" style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap" hidden><button class="btn small" id="momMoreBtn" type="button"></button><span class="muted small" id="momMoreNote"></span></div>
+    <div id="momLeft" class="note" style="margin-top:10px" hidden></div>
     <div id="momEmpty" class="empty" hidden></div>
   </section>
 
