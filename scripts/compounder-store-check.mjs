@@ -62,7 +62,28 @@ export function stepsOf(stored, fresh, { tol = TOL, minPrice = MIN_PRICE, unit =
     let move = L[i] - L[i - 1];
     if (tolAt(i) > tol) { let a = i - 1; while (a > 0 && i - a < span && !moved(a)) a--; let b = i; while (b + 1 < L.length && b - i + 1 < span && !moved(b + 1)) b++; move = mid(i, b + 1) - mid(a, i); }
     jumps.push({ date: dates[i], size: +move.toFixed(5) }); }
+  // A change of level with unsettled days around it (README, C4d — found 29 Dec 2026 on the first run of the rule above: of the reverse
+  // splits it was built for it found two and missed three). After a 1-for-30 restatement the source's closes are thirty times a close held
+  // to the cent, so the days after the step wobble as much as the days before, whatever their price says — and the rule above, which asks
+  // the day before and the day after to be quiet, sees no step. So, second: a one-day move of split size at which the middle value of the
+  // `span` days after differs from the middle of the `span` before by split size too, in the same direction, by more than three times the
+  // usual day-to-day wobble of those days, and mostly on that day. The largest first; none within `span` days of a step already found.
+  const have = new Set(jumps.map(j => dates.indexOf(j.date))); const near = i => { for (let k = i - span; k <= i + span; k++) if (have.has(k)) return true; return false; };
+  const cand = []; for (let i = 1; i < L.length; i++) if (Math.abs(L[i] - L[i - 1]) >= Math.log(1 + BIG)) cand.push(i); cand.sort((a, b) => Math.abs(L[b] - L[b - 1]) - Math.abs(L[a] - L[a - 1]));
+  for (const i of cand) { if (near(i)) continue; const raw = L[i] - L[i - 1]; const a = Math.max(0, i - span), b = Math.min(L.length, i + span); if (i - a < 2 || b - i < 2) continue;
+    const shift = mid(i, b) - mid(a, i); const w = []; for (let k = a + 1; k < b; k++) if (k !== i) w.push(Math.abs(L[k] - L[k - 1])); w.sort((x, y) => x - y); const wobble = w.length ? w[Math.floor(w.length / 2)] : 0;
+    if (Math.abs(shift) < Math.log(1 + BIG) || Math.sign(shift) !== Math.sign(raw) || Math.abs(raw) < 0.5 * Math.abs(shift) || Math.abs(shift) <= 3 * wobble) continue;
+    jumps.push({ date: dates[i], size: +shift.toFixed(5), level: true }); have.add(i); }
+  jumps.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
   return { common: L.length, dates, s, f, jumps };
+}
+/** For reading a symbol that is far apart with nothing to show for it: inside the last `window` common days, the largest one-day moves of
+ *  ln(stored ÷ fresh), and both closes on every `every`-th day. Both series are public — the store, and the source it was copied from. */
+export function trailOf(X, { window = WINDOW, top = 12, every = 5 } = {}) {
+  const n = X.common, k = Math.max(1, n - window); const L = i => Math.log(X.s[i] / X.f[i]); const moves = [];
+  for (let i = k; i < n; i++) moves.push({ date: X.dates[i], move: +(L(i) - L(i - 1)).toFixed(5) }); moves.sort((a, b) => Math.abs(b.move) - Math.abs(a.move));
+  const sample = []; for (let i = n - 1; i >= k - 1 && i >= 0; i -= every) sample.unshift([X.dates[i], X.s[i], X.f[i]]);
+  return { moves: moves.slice(0, top).filter(m => m.move !== 0), sample };
 }
 
 /** The two figures the weekly screen's momentum overlay reads, on one series' last bars: the 126-session return that skips the last 21, and how far the last close is below its 252-session high (%). */
@@ -84,8 +105,10 @@ export function readSymbol(stored, answer, storeSplits, windowFrom) {
   const cls = m => m === 0 ? 'agrees' : m < BIG ? 'small' : 'large';
   const k = Math.max(0, X.common - WINDOW); const S = figuresOf(X.s.slice(k)), F = figuresOf(X.f.slice(k));
   const big = X.jumps.filter(j => size(j) >= BIG).map(j => { const sp = splitNear(j.date, storeSplits, answer.splits); return { date: j.date, size: j.size, factor: +Math.exp(Math.abs(j.size)).toFixed(3), inWindow: j.date > windowFrom, split: sp }; });
+  const retDiff = S.ret != null && F.ret != null ? +((S.ret - F.ret) * 100).toFixed(2) : null, offHighDiff = S.offHigh != null && F.offHigh != null ? +(S.offHigh - F.offHigh).toFixed(2) : null;
+  const farApart = Math.abs(retDiff || 0) > FAR || Math.abs(offHighDiff || 0) > FAR;   // only these carry their days into the report
   return { status: 'compared', common: X.common, first: X.dates[0], last: X.dates[X.common - 1], steps: X.jumps.length, jumps: X.jumps, whole: cls(max(X.jumps)), window: cls(max(inWin)), big,
-    retDiff: S.ret != null && F.ret != null ? +((S.ret - F.ret) * 100).toFixed(2) : null, offHighDiff: S.offHigh != null && F.offHigh != null ? +(S.offHigh - F.offHigh).toFixed(2) : null,
+    trail: farApart ? trailOf(X) : null, retDiff, offHighDiff,
     stored: { ret: S.ret != null ? +(S.ret * 100).toFixed(1) : null, offHigh: S.offHigh != null ? +S.offHigh.toFixed(1) : null }, fresh: { ret: F.ret != null ? +(F.ret * 100).toFixed(1) : null, offHigh: F.offHigh != null ? +F.offHigh.toFixed(1) : null } };
 }
 
@@ -147,6 +170,7 @@ export function figureLines(figures) {
   for (const x of figures.slice(0, 60)) L.push(`| ${x.symbol} | ${x.steps} | ${what(x)} | ${pp(x.stored.ret)} → ${pp(x.fresh.ret)} | ${pp(x.stored.offHigh)} → ${pp(x.fresh.offHigh)} | ${nf(x.common)}, ${x.first} |`);
   const pct = z => { const v = (Math.exp(z) - 1) * 100; return (v > 0 ? '+' : '') + v.toFixed(Math.abs(v) < 10 ? 2 : 0) + '%'; };
   for (const x of figures.slice(0, 60)) if (x.jumps && x.jumps.length) L.push('', `**${x.symbol}** — stored ÷ fresh moves on: ${x.jumps.slice(-STEPS_LISTED).map(j => `${j.date} ${pct(j.size)}`).join(', ')}${x.jumps.length > STEPS_LISTED ? ` (the last ${STEPS_LISTED} of ${x.jumps.length})` : ''}.`);
+  for (const x of figures.slice(0, 60)) if (x.trail && x.trail.moves.length) L.push('', `**${x.symbol}** — its largest one-day moves of stored ÷ fresh inside the window: ${x.trail.moves.slice(0, 6).map(m => `${m.date} ${pct(m.move)}`).join(', ')}.`);
   L.push('', 'A symbol here with no step, or only dividend-sized ones, differs for another reason — single bars that are off without staying off, a run of days the two do not share, or several small steps that add up. It is to be read by hand.', ''); return L;
 }
 
@@ -170,7 +194,7 @@ export async function main(argv = []) {
   const large = readings.filter(r => r.status === 'compared' && r.whole === 'large').map(r => ({ symbol: r.symbol, big: r.big, stored: r.stored, fresh: r.fresh, retDiff: r.retDiff, offHighDiff: r.offHighDiff }))
     .sort((a, b) => Math.max(...b.big.map(x => Math.abs(x.size))) - Math.max(...a.big.map(x => Math.abs(x.size))));
   const far = v => v != null && Math.abs(v) > FAR; const apart = r => Math.max(Math.abs(r.retDiff || 0), Math.abs(r.offHighDiff || 0));
-  const figures = readings.filter(r => r.status === 'compared' && (far(r.retDiff) || far(r.offHighDiff))).sort((a, b) => apart(b) - apart(a)).map(r => ({ symbol: r.symbol, steps: r.steps, whole: r.whole, window: r.window, common: r.common, first: r.first, last: r.last, stored: r.stored, fresh: r.fresh, retDiff: r.retDiff, offHighDiff: r.offHighDiff, jumps: r.jumps }));
+  const figures = readings.filter(r => r.status === 'compared' && (far(r.retDiff) || far(r.offHighDiff))).sort((a, b) => apart(b) - apart(a)).map(r => ({ symbol: r.symbol, steps: r.steps, whole: r.whole, window: r.window, common: r.common, first: r.first, last: r.last, stored: r.stored, fresh: r.fresh, retDiff: r.retDiff, offHighDiff: r.offHighDiff, jumps: r.jumps, trail: r.trail }));
   const R = { stamp, range, store: { years: store.years, lastDate, symbols: symbols.length, corrected: store.corrected || 0 }, windowFrom, rules: { TOL, BIG, MIN_PRICE, UNIT, WINDOW, LOOKBACK, SKIP, HIGH, MIN_COMMON }, tally: T, large, figures,
     notCompared: readings.filter(r => r.status !== 'compared').map(r => ({ symbol: r.symbol, status: r.status, error: r.error || null })) };
   await fs.mkdir(out, { recursive: true }); await fs.writeFile(path.join(out, `compounder-store-check-${stamp}.md`), reportLines(R).join('\n')); await fs.writeFile(path.join(out, `compounder-store-check-${stamp}.json`), JSON.stringify(R, null, 1));
