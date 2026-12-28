@@ -1,0 +1,70 @@
+{
+ "asOf": "2026-12-29",
+ "note": "The pairs the count of 29 Dec 2026 listed (scripts/compounder-series-pairs.mjs; README, D0d; the earlier-years file, addenda 4 and 5), each read against EDGAR. SEC filer numbers, the names EDGAR gives them and what the filings say - nothing of Sharadar's. `until`: the day on which a holding priced through the surviving series is closed (README, D0c), or null where the series is what its holders went on holding. Read by nothing yet: the earlier-years run reads it when it is built (D6).",
+ "rule": "An end date is entered where the holders of the surviving series received anything other than one share of the continuing company for each share they held. Where they received exactly one for one - or where the two series are the old and the new shares of one company after a reorganisation - the series is what was held and no end date is entered. The second half is the session's reading of 29 Dec 2026, the owner's to overrule.",
+ "read": [
+  {
+   "cik": 1003111,
+   "name": "NEON Communications Group, Inc. (formerly GLOBIX CORP)",
+   "what": "old and new shares of one company after a Chapter 11 plan",
+   "until": null,
+   "source": "Form 10-K filed 2003-12-18 (accession 0000950117-03-005346), Item 5: the common stock outstanding before the plan's effective date was cancelled, and the first reported trade of the new common stock was on 31 Oct 2002. The company later bought NEON Communications (Form 8-K filed 2005-03-11) and took its name in 2007: the surviving series is the buyer's own."
+  },
+  {
+   "cik": 813781,
+   "name": "EXIDE TECHNOLOGIES",
+   "what": "old and new shares of one company after a Chapter 11 plan",
+   "until": null,
+   "source": "Form 8-K filed 2004-05-06, items 3, 5 and 7 (accession 0000950144-04-004949); read from the filing index, the text not opened"
+  },
+  {
+   "cik": 1058033,
+   "name": "NORTHWEST AIRLINES CORP",
+   "what": "old and new shares of one company after a Chapter 11 plan",
+   "until": null,
+   "source": "Form 8-K filed 2007-05-21, item 1.03 (accession 0001104659-07-041840), and Form 8-K filed 2007-05-31, items 1.01 to 9.01 (accession 0001104659-07-044401); read from the filing index, the texts not opened"
+  },
+  {
+   "cik": 26780,
+   "name": "DANA Inc",
+   "what": "old and new shares of one company after a Chapter 11 plan",
+   "until": null,
+   "source": "Form 8-K filed 2007-12-27, item 1.03 (accession 0000950152-07-009843), and Form 8-K filed 2008-02-06, items 1.01 to 9.01 (accession 0000950152-08-000843); read from the filing index, the texts not opened"
+  },
+  {
+   "cik": 916457,
+   "name": "CALPINE CORP",
+   "what": "old and new shares of one company after a Chapter 11 plan",
+   "until": null,
+   "source": "Form 8-K filed 2007-12-27, item 1.03 (accession 0001193125-07-272185), and Form 8-K filed 2008-02-01, items 1.01 to 9.01 (accession 0001193125-08-017427); read from the filing index, the texts not opened"
+  },
+  {
+   "cik": 29806,
+   "name": "CONSTAR INTERNATIONAL INC",
+   "what": "old and new shares of one company after a Chapter 11 plan",
+   "until": null,
+   "source": "Form 8-K filed 2009-05-20, item 1.03 (accession 0001193125-09-115682), and Form 8-K filed 2009-06-04, items 1.01 to 9.01 (accession 0001193125-09-125169); read from the filing index, the texts not opened"
+  },
+  {
+   "cik": 842162,
+   "name": "LEAR CORP",
+   "what": "old and new shares of one company after a Chapter 11 plan",
+   "until": null,
+   "source": "Form 8-K filed 2009-11-05, item 1.03 (accession 0000950123-09-058484), and Form 8-K filed 2009-11-09, items 1.01 to 9.01 (accession 0000950123-09-060340); read from the filing index, the texts not opened"
+  },
+  {
+   "cik": 1301063,
+   "name": "Alpha Natural Resources, Inc. (formerly Foundation Coal Holdings, Inc.)",
+   "what": "a merger in which the surviving series' holders received one share for one",
+   "until": null,
+   "source": "Form 8-K filed 2009-07-31, item 2.01 (accession 0000950123-09-028243): each share of the old Alpha became one share of the surviving company; each Foundation share became 1.0840 shares. The series that stops is Foundation's and ends with its conversion."
+  },
+  {
+   "cik": 310158,
+   "name": "Merck & Co., Inc. (formerly Schering-Plough Corp)",
+   "what": "a merger in which the surviving series' holders received one share for one",
+   "until": null,
+   "source": "Form 8-K filed 2009-11-04, item 2.01 (accession 0001193125-09-223917): each share of the old Merck became one share of the new; each Schering-Plough share became $10.50 in cash and 0.5767 of a share. The series that stops is Schering-Plough's and ends with its conversion."
+  }
+ ]
+}
