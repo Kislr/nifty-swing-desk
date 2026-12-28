@@ -1,0 +1,159 @@
+#!/usr/bin/env node
+/* Compounder — is the public price store out of step with its source? (README, known limit C4; 28 Dec 2026)
+ *
+ *   node scripts/compounder-store-check.mjs               every symbol in the store against a fresh answer (about 3,150 requests, 15–25 min)
+ *   options: --limit N   --symbols QLYS,IESC   --years 13   --dir <prices folder>   --data <compounder/data/us>   --out reports
+ *
+ * The fault. compounder-prices-us.mjs stores adjusted closes and, every weekday, asks for the last ten sessions and writes them over
+ * what it holds. An adjusted close is adjusted as of the day it was asked for: after a split or a dividend the source restates the
+ * whole history, the job restates ten sessions of it, and every older bar keeps the old scale. The stored series then has a step
+ * that the source's has not — the size of the split, or of the dividend — about ten sessions before the event. The paper record
+ * sidesteps it (it asks for each holding's whole history afresh); the weekly v0.2 report's momentum figures read the store as it is.
+ *
+ * What this counts. For each symbol it asks for the history again and compares, date by date, the stored close with the fresh one.
+ * Where the two agree up to a constant factor the store is as good as the source. A STEP is a date at which the ratio of the two
+ * moves by more than 0.2% and stays moved (a single odd bar that comes back is not a step). Steps under 5% are dividend-sized: the
+ * stored series drifts from a total return towards a price return, which for a momentum rank is a difference of definition more
+ * than a fault. Steps of 5% or more are split-sized: across one of those a stored return is plainly wrong. Both are counted over
+ * the whole history and over the window the weekly screen reads today — the last 273 sessions: a 126-session return, the 21 it
+ * skips, and a 52-week high. It also works out the two momentum figures themselves, stored and fresh, and counts how many differ.
+ *
+ * It changes nothing: no file of the store is written. It writes reports/compounder-store-check-<date>.md and .json. If more than
+ * 2% of the requests fail it writes nothing and exits 1 — a count from a patchy answer would be a count of the patches.
+ * Whether to reload the symbols it finds, or leave them and say so, is the owner's choice once the count is in (README, C4).
+ * Source: Yahoo Finance's chart endpoint, the store's own source, through the store's own reader. No key. Node 20+.
+ */
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chart, readYear, yearsOnDisk } from './compounder-prices-us.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const TOL = 0.002, BIG = 0.05, MIN_PRICE = 0.25, WINDOW = 273, LOOKBACK = 126, SKIP = 21, HIGH = 252, MIN_COMMON = 30, MAX_FETCH_ERRORS = 0.02, SPLIT_DAYS = 21;
+const day = d => Date.parse(d + 'T00:00:00Z') / 86400000;
+const gone = e => e === 'not found' || e === 'no data';
+
+/** The whole store as one series a symbol: → { series: Map symbol → { d: [dates], c: [closes] }, splits: { symbol: { date: 'n:d' } }, dates: [the calendar], years } */
+export async function loadStore(dir) {
+  const years = await yearsOnDisk(dir); const series = new Map(); const splits = {}; const dates = [];
+  for (const y of years) { const f = await readYear(y, dir); if (!f) continue; dates.push(...f.dates);
+    for (const [s, S] of Object.entries(f.symbols)) { let a = series.get(s); if (!a) series.set(s, a = { d: [], c: [] }); for (let i = 0; i < f.dates.length; i++) if (S.c[i] != null) { a.d.push(f.dates[i]); a.c.push(S.c[i]); } }
+    for (const [s, m] of Object.entries(f.splits || {})) splits[s] = Object.assign(splits[s] || {}, m); }
+  return { series, splits, dates, years };
+}
+
+/** The steps between a stored series and a fresh one. `stored`: { d, c }; `fresh`: Map date → close.
+ *  → { common, dates: [the compared dates], s: [stored], f: [fresh], jumps: [{ date, size }] } — size is the move in ln(stored / fresh) at that date. */
+export function stepsOf(stored, fresh, { tol = TOL, minPrice = MIN_PRICE } = {}) {
+  const dates = [], s = [], f = [], L = [];
+  for (let i = 0; i < stored.d.length; i++) { const a = stored.c[i], b = fresh.get(stored.d[i]); if (a == null || b == null || a < minPrice || b < minPrice) continue; dates.push(stored.d[i]); s.push(a); f.push(b); L.push(Math.log(a / b)); }
+  const jumps = [];
+  for (let i = 1; i < L.length; i++) { const move = L[i] - L[i - 1]; if (Math.abs(move) <= tol) continue;
+    const settledBefore = i < 2 || Math.abs(L[i - 1] - L[i - 2]) <= tol, staysAfter = i + 1 >= L.length || Math.abs(L[i + 1] - L[i]) <= tol;
+    if (settledBefore && staysAfter) jumps.push({ date: dates[i], size: +move.toFixed(5) }); }
+  return { common: L.length, dates, s, f, jumps };
+}
+
+/** The two figures the weekly screen's momentum overlay reads, on one series' last bars: the 126-session return that skips the last 21, and how far the last close is below its 252-session high (%). */
+export function figuresOf(c) {
+  const n = c.length; const end = n - 1 - SKIP, start = end - LOOKBACK; const ret = start >= 0 ? c[end] / c[start] - 1 : null;
+  let hi = 0; for (let i = Math.max(0, n - HIGH); i < n; i++) if (c[i] > hi) hi = c[i];
+  return { ret, offHigh: n ? (hi - c[n - 1]) / hi * 100 : null };
+}
+
+/** Is there a split on record that a step of this date could be? The stale bars end about ten sessions before the split. */
+export function splitNear(date, ...records) { for (const r of records) for (const [d, ratio] of Object.entries(r || {})) { const gap = day(d) - day(date); if (gap >= -3 && gap <= SPLIT_DAYS) return { date: d, ratio }; } return null; }
+
+/** One symbol's reading. `windowFrom`: the first date of the screen's window. */
+export function readSymbol(stored, answer, storeSplits, windowFrom) {
+  if (!answer || answer.error) return { status: gone(answer && answer.error) ? 'no fresh answer' : 'request failed', error: answer ? answer.error : 'no answer' };
+  const fresh = new Map(answer.bars.map(b => [b.d, b.c])); const X = stepsOf(stored, fresh);
+  if (X.common < MIN_COMMON) return { status: 'too few common bars', common: X.common };
+  const size = j => Math.abs(j.size); const inWin = X.jumps.filter(j => j.date > windowFrom); const max = a => a.reduce((m, j) => Math.max(m, size(j)), 0);
+  const cls = m => m === 0 ? 'agrees' : m < BIG ? 'small' : 'large';
+  const k = Math.max(0, X.common - WINDOW); const S = figuresOf(X.s.slice(k)), F = figuresOf(X.f.slice(k));
+  const big = X.jumps.filter(j => size(j) >= BIG).map(j => { const sp = splitNear(j.date, storeSplits, answer.splits); return { date: j.date, size: j.size, factor: +Math.exp(Math.abs(j.size)).toFixed(3), inWindow: j.date > windowFrom, split: sp }; });
+  return { status: 'compared', common: X.common, first: X.dates[0], last: X.dates[X.common - 1], steps: X.jumps.length, whole: cls(max(X.jumps)), window: cls(max(inWin)), big,
+    retDiff: S.ret != null && F.ret != null ? +((S.ret - F.ret) * 100).toFixed(2) : null, offHighDiff: S.offHigh != null && F.offHigh != null ? +(S.offHigh - F.offHigh).toFixed(2) : null,
+    stored: { ret: S.ret != null ? +(S.ret * 100).toFixed(1) : null, offHigh: S.offHigh != null ? +S.offHigh.toFixed(1) : null }, fresh: { ret: F.ret != null ? +(F.ret * 100).toFixed(1) : null, offHigh: F.offHigh != null ? +F.offHigh.toFixed(1) : null } };
+}
+
+/** Every reading → the counts. `quality`: the tickers on this week's list. */
+export function tally(readings, quality = []) {
+  const T = { symbols: readings.length, compared: 0, noFresh: 0, failed: 0, tooFew: 0, whole: { agrees: 0, small: 0, large: 0 }, window: { agrees: 0, small: 0, large: 0 },
+    ret: { over1: 0, over10: 0, judged: 0 }, offHigh: { over1: 0, over10: 0, judged: 0 }, largeInWindow: { split: 0, noSplit: 0 }, largeEarlier: { split: 0, noSplit: 0 }, quality: { listed: quality.length, compared: 0, large: 0, small: 0, over1: 0 } };
+  const q = new Set(quality);
+  for (const r of readings) {
+    if (r.status === 'no fresh answer') { T.noFresh++; continue; } if (r.status === 'request failed') { T.failed++; continue; } if (r.status === 'too few common bars') { T.tooFew++; continue; }
+    T.compared++; T.whole[r.whole]++; T.window[r.window]++;
+    if (r.retDiff != null) { T.ret.judged++; if (Math.abs(r.retDiff) > 1) T.ret.over1++; if (Math.abs(r.retDiff) > 10) T.ret.over10++; }
+    if (r.offHighDiff != null) { T.offHigh.judged++; if (Math.abs(r.offHighDiff) > 1) T.offHigh.over1++; if (Math.abs(r.offHighDiff) > 10) T.offHigh.over10++; }
+    for (const b of r.big) T[b.inWindow ? 'largeInWindow' : 'largeEarlier'][b.split ? 'split' : 'noSplit']++;
+    if (q.has(r.symbol)) { T.quality.compared++; if (r.window === 'large') T.quality.large++; if (r.window === 'small') T.quality.small++; if ((r.retDiff != null && Math.abs(r.retDiff) > 1) || (r.offHighDiff != null && Math.abs(r.offHighDiff) > 1)) T.quality.over1++; }
+  }
+  return T;
+}
+
+const nf = n => Number(n).toLocaleString('en-US');
+export function reportLines(R) {
+  const T = R.tally, L = []; const pc = (a, b) => b ? (100 * a / b).toFixed(1) + '%' : '—';
+  L.push(`# Compounder — the public price store against a fresh answer (${R.stamp})`, '',
+    `**In one line:** of the ${nf(T.symbols)} symbols in the store, ${nf(T.compared)} could be compared with a fresh answer from the store's own source; ${nf(T.window.large)} have a split-sized step inside the window the weekly screen reads (the last ${WINDOW} sessions), ${nf(T.window.small)} have only dividend-sized steps there, and ${nf(T.window.agrees)} agree throughout it.`, '',
+    `Read by \`node scripts/compounder-store-check.mjs\` (README, known limit C4). The store keeps adjusted closes and restates only the last ten sessions each day, so after a split or a dividend its older bars keep the old scale. A *step* is a date at which stored ÷ fresh moves by more than ${TOL * 100}% and stays moved; under ${BIG * 100}% it is dividend-sized, at or above it split-sized. This run changed nothing in the store.`, '',
+    `Store: ${R.store.years[0]}–${R.store.years[R.store.years.length - 1]}, last day ${R.store.lastDate}; the window starts after ${R.windowFrom}. Asked for ${R.range} of history a symbol.`, '',
+    '## The count', '', '| a symbol\'s stored history | over the whole history | inside the screen\'s window |', '|---|---:|---:|',
+    `| agrees with the fresh answer | ${nf(T.whole.agrees)} (${pc(T.whole.agrees, T.compared)}) | ${nf(T.window.agrees)} (${pc(T.window.agrees, T.compared)}) |`,
+    `| dividend-sized steps only | ${nf(T.whole.small)} (${pc(T.whole.small, T.compared)}) | ${nf(T.window.small)} (${pc(T.window.small, T.compared)}) |`,
+    `| at least one split-sized step | ${nf(T.whole.large)} (${pc(T.whole.large, T.compared)}) | ${nf(T.window.large)} (${pc(T.window.large, T.compared)}) |`, '',
+    `Not compared: ${nf(T.noFresh)} the source no longer answers for (a symbol that stopped trading — nothing to compare with), ${nf(T.tooFew)} with fewer than ${MIN_COMMON} days in common, ${nf(T.failed)} whose request failed.`, '',
+    '## What the weekly screen reads', '', 'The two momentum figures, worked out on the stored bars and on the fresh ones for the same days:', '',
+    '| figure | symbols judged | differ by more than 1 point | by more than 10 points |', '|---|---:|---:|---:|',
+    `| ${LOOKBACK}-session return, skipping the last ${SKIP} | ${nf(T.ret.judged)} | ${nf(T.ret.over1)} | ${nf(T.ret.over10)} |`,
+    `| % below the ${HIGH}-session high | ${nf(T.offHigh.judged)} | ${nf(T.offHigh.over1)} | ${nf(T.offHigh.over10)} |`, '',
+    `This week's quality list (${T.quality.listed} names, ${T.quality.compared} compared): ${T.quality.large} with a split-sized step in the window, ${T.quality.small} with dividend-sized steps only, ${T.quality.over1} whose figures differ by more than a point.`, '',
+    '## The split-sized steps', '', '| | a split or spin-off on record within three weeks | none on record |', '|---|---:|---:|',
+    `| inside the window | ${nf(T.largeInWindow.split)} | ${nf(T.largeInWindow.noSplit)} |`, `| earlier | ${nf(T.largeEarlier.split)} | ${nf(T.largeEarlier.noSplit)} |`, '',
+    'A step with no split on record is a large one-off payout, a spin-off the source adjusts as a dividend, or unexplained.', '');
+  const list = R.large.filter(x => x.big.some(b => b.inWindow));
+  if (list.length) { L.push(`### Inside the window (${list.length} symbols${list.length > 80 ? ', the first 80' : ''})`, '', '| symbol | step on | stored ÷ fresh moves by a factor of | split on record | return, stored → fresh | below high, stored → fresh |', '|---|---|---:|---|---:|---:|');
+    for (const x of list.slice(0, 80)) { const b = x.big.filter(b => b.inWindow).sort((p, q) => Math.abs(q.size) - Math.abs(p.size))[0]; const pp = v => v == null ? '—' : v + '%';
+      L.push(`| ${x.symbol} | ${b.date} | ${b.factor} | ${b.split ? b.split.ratio + ' on ' + b.split.date : '—'} | ${pp(x.stored.ret)} → ${pp(x.fresh.ret)} | ${pp(x.stored.offHigh)} → ${pp(x.fresh.offHigh)} |`); } L.push(''); }
+  L.push('## What this does not say', '',
+    '- It compares the store with its own source on the day of the run. Where the source is itself wrong, both are.',
+    `- Days on which either close is under $${MIN_PRICE} are left out: at four decimals their ratio is rounding.`,
+    '- A symbol the source no longer answers for cannot be checked; its stored history ends where it ended.',
+    '- The paper record does not read the store for its returns, and the third hypothesis\'s test never did. This is about the weekly v0.2 report\'s momentum columns and anything later built on the store.', '',
+    '## The choice (owner)', '', '**Reload** the symbols with a split-sized step (their whole history written afresh — a one-off growth of the repository by about the size of those series), **or leave** them and say so on the weekly report. Dividend-sized steps are a difference of definition and can be left either way.', '');
+  return L;
+}
+
+export async function main(argv = []) {
+  const opt = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
+  const data = opt('data', path.join(ROOT, 'compounder', 'data', 'us')); const dir = opt('dir', path.join(data, 'prices')); const out = opt('out', path.join(ROOT, 'reports')); const chartFn = main.chartFn || chart;
+  const stamp = opt('stamp', new Date().toISOString().slice(0, 10));
+  const store = await loadStore(dir); if (!store.dates.length) throw new Error(`no price files in ${dir}`);
+  const windowFrom = store.dates[Math.max(0, store.dates.length - WINDOW - 1)]; const lastDate = store.dates[store.dates.length - 1];
+  const years = Number(opt('years', 0)) || (new Date().getUTCFullYear() - Number(store.years[0]) + 1); const range = years + 'y';   // back to the store's first year
+  let symbols = [...store.series.keys()].sort(); if (opt('symbols')) { const want = new Set(opt('symbols').split(',')); symbols = symbols.filter(s => want.has(s)); } if (Number(opt('limit', 0))) symbols = symbols.slice(0, Number(opt('limit')));
+  let quality = []; try { quality = (JSON.parse(await fs.readFile(path.join(data, 'screen-latest.json'), 'utf8')).quality || []).map(r => r.ticker).filter(Boolean); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  console.log(`store: ${symbols.length} symbols, ${store.years[0]}–${store.years[store.years.length - 1]}, last day ${lastDate}; asking for ${range} each`);
+  const readings = []; let n = 0; const t0 = Date.now();
+  for (const s of symbols) { let a; try { a = await chartFn(s, range); } catch (e) { a = { error: 'request failed: ' + (e && e.message ? e.message : e), bars: [] }; }
+    readings.push(Object.assign({ symbol: s }, readSymbol(store.series.get(s), a, store.splits[s], windowFrom)));
+    if (++n % 300 === 0) console.log(`  ${n}/${symbols.length} asked, ${Math.round((Date.now() - t0) / 1000)}s`); }
+  const T = tally(readings, quality);
+  console.log(`asked ${T.symbols}: compared ${T.compared}, no fresh answer ${T.noFresh}, too few common days ${T.tooFew}, failed ${T.failed}`);
+  if (T.failed > MAX_FETCH_ERRORS * T.symbols) { console.error(`${T.failed} of ${T.symbols} requests failed — more than ${MAX_FETCH_ERRORS * 100}%: nothing written. Run it again.`); for (const r of readings.filter(r => r.status === 'request failed').slice(0, 10)) console.error(`  ${r.symbol}: ${r.error}`); process.exitCode = 1; return null; }
+  const large = readings.filter(r => r.status === 'compared' && r.whole === 'large').map(r => ({ symbol: r.symbol, big: r.big, stored: r.stored, fresh: r.fresh, retDiff: r.retDiff, offHighDiff: r.offHighDiff }))
+    .sort((a, b) => Math.max(...b.big.map(x => Math.abs(x.size))) - Math.max(...a.big.map(x => Math.abs(x.size))));
+  const R = { stamp, range, store: { years: store.years, lastDate, symbols: symbols.length }, windowFrom, rules: { TOL, BIG, MIN_PRICE, WINDOW, LOOKBACK, SKIP, HIGH, MIN_COMMON }, tally: T, large,
+    notCompared: readings.filter(r => r.status !== 'compared').map(r => ({ symbol: r.symbol, status: r.status, error: r.error || null })) };
+  await fs.mkdir(out, { recursive: true }); await fs.writeFile(path.join(out, `compounder-store-check-${stamp}.md`), reportLines(R).join('\n')); await fs.writeFile(path.join(out, `compounder-store-check-${stamp}.json`), JSON.stringify(R, null, 1));
+  console.log(`whole history: agrees ${T.whole.agrees}, dividend-sized only ${T.whole.small}, split-sized ${T.whole.large}`);
+  console.log(`the screen's window (after ${windowFrom}): agrees ${T.window.agrees}, dividend-sized only ${T.window.small}, split-sized ${T.window.large}`);
+  console.log(`momentum figures differing by more than a point: return ${T.ret.over1} (over 10 points: ${T.ret.over10}), below-high ${T.offHigh.over1} (over 10: ${T.offHigh.over10})`);
+  console.log(`this week's quality list: ${T.quality.large} of ${T.quality.listed} with a split-sized step in the window, ${T.quality.over1} whose figures differ by more than a point`);
+  console.log(`wrote reports/compounder-store-check-${stamp}.md and .json`);
+  return R;
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2)).catch(e => { console.error(e.message || e); process.exit(1); });
