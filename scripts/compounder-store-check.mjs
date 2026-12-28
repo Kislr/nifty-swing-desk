@@ -40,10 +40,13 @@ export async function loadStore(dir) {
     for (const [s, S] of Object.entries(f.symbols)) { let a = series.get(s); if (!a) series.set(s, a = { d: [], c: [] }); for (let i = 0; i < f.dates.length; i++) if (S.c[i] != null) { a.d.push(f.dates[i]); a.c.push(S.c[i]); } }
     for (const [s, m] of Object.entries(f.splits || {})) splits[s] = Object.assign(splits[s] || {}, m); }
   // what a reader of the store sees: the year files with prices/adjustments.json applied (README, C4b) — every bar before an entry's day ÷ its factor
-  const adj = await readAdjustments(dir); let corrected = 0;
+  // and an entry { exDate, dropBefore } leaves out the bars before that day: they are another company's (README, C4e)
+  const adj = await readAdjustments(dir); let corrected = 0; const cut = [];
+  for (const [s, list] of Object.entries(adj.symbols)) { const a = series.get(s); if (!a) continue; const from = list.filter(e => e.apply !== false && e.dropBefore && e.exDate).map(e => e.exDate).sort().pop();
+    if (from) { let k = 0; while (k < a.d.length && a.d[k] < from) k++; a.d.splice(0, k); a.c.splice(0, k); cut.push({ symbol: s, from, dropped: k }); } }
   for (const [s, list] of Object.entries(adj.symbols)) { const a = series.get(s); const live = list.filter(e => e.apply !== false && e.factor > 0); if (!a || !live.length) continue; corrected++;
     for (let i = 0; i < a.d.length; i++) { let cum = 1; for (const e of live) if (a.d[i] < e.exDate) cum *= e.factor; if (cum !== 1) a.c[i] = +(a.c[i] / cum).toFixed(4); } }
-  return { series, splits, dates, years, corrected };
+  return { series, splits, dates, years, corrected, cut };
 }
 
 /** The steps between a stored series and a fresh one. `stored`: { d, c }; `fresh`: Map date → close.
@@ -150,6 +153,7 @@ export function reportLines(R) {
     '## The split-sized steps', '', '| | a split or spin-off on record within three weeks | none on record |', '|---|---:|---:|',
     `| inside the window | ${nf(T.largeInWindow.split)} | ${nf(T.largeInWindow.noSplit)} |`, `| earlier | ${nf(T.largeEarlier.split)} | ${nf(T.largeEarlier.noSplit)} |`, '',
     'A step with no split on record is a large one-off payout, a spin-off the source adjusts as a dividend, or unexplained.', '');
+  if (R.store.cut && R.store.cut.length) L.push(`**Read only from a day on** (\`adjustments.json\`, an entry with \`dropBefore\`): ${R.store.cut.map(c => `${c.symbol} from ${c.from}`).join(', ')}. The bars on file before that day are another company's — the symbol passed to a buyer — and every reader leaves them out.`, '');
   const unlike = R.large.filter(x => x.big.length > UNLIKE);
   if (unlike.length) L.push(`**Not one series restated but two different ones:** ${unlike.map(x => `${x.symbol} (${x.big.length} split-sized steps${x.agreeFrom ? `; the two agree from ${x.agreeFrom}` : ''})`).join(', ')}. With more than ${UNLIKE} such steps the stored closes and the source's do not differ by a factor: they move apart and together from day to day, as two different shares do. No correction is entered for these (\`--adjust-from\` leaves them out); the symbol's history on file is to be read against what the source now answers for it.`, '');
   const list = R.large.filter(x => x.big.some(b => b.inWindow));
@@ -198,7 +202,7 @@ export async function main(argv = []) {
     .sort((a, b) => Math.max(...b.big.map(x => Math.abs(x.size))) - Math.max(...a.big.map(x => Math.abs(x.size))));
   const far = v => v != null && Math.abs(v) > FAR; const apart = r => Math.max(Math.abs(r.retDiff || 0), Math.abs(r.offHighDiff || 0));
   const figures = readings.filter(r => r.status === 'compared' && (far(r.retDiff) || far(r.offHighDiff))).sort((a, b) => apart(b) - apart(a)).map(r => ({ symbol: r.symbol, steps: r.steps, whole: r.whole, window: r.window, common: r.common, first: r.first, last: r.last, stored: r.stored, fresh: r.fresh, retDiff: r.retDiff, offHighDiff: r.offHighDiff, jumps: r.jumps, trail: r.trail }));
-  const R = { stamp, range, store: { years: store.years, lastDate, symbols: symbols.length, corrected: store.corrected || 0 }, windowFrom, rules: { TOL, BIG, MIN_PRICE, UNIT, WINDOW, LOOKBACK, SKIP, HIGH, MIN_COMMON }, tally: T, large, figures,
+  const R = { stamp, range, store: { years: store.years, lastDate, symbols: symbols.length, corrected: store.corrected || 0, cut: store.cut || [] }, windowFrom, rules: { TOL, BIG, MIN_PRICE, UNIT, WINDOW, LOOKBACK, SKIP, HIGH, MIN_COMMON }, tally: T, large, figures,
     notCompared: readings.filter(r => r.status !== 'compared').map(r => ({ symbol: r.symbol, status: r.status, error: r.error || null })) };
   await fs.mkdir(out, { recursive: true }); await fs.writeFile(path.join(out, `compounder-store-check-${stamp}.md`), reportLines(R).join('\n')); await fs.writeFile(path.join(out, `compounder-store-check-${stamp}.json`), JSON.stringify(R, null, 1));
   console.log(`whole history: agrees ${T.whole.agrees}, dividend-sized only ${T.whole.small}, split-sized ${T.whole.large}`);
