@@ -75,6 +75,103 @@
   }
  },
  "large": [],
+ "figures": [
+  {
+   "symbol": "JOB",
+   "steps": 0,
+   "whole": "agrees",
+   "window": "agrees",
+   "common": 2618,
+   "first": "2014-10-30",
+   "last": "2026-12-24",
+   "stored": {
+    "ret": 2088.5,
+    "offHigh": 2
+   },
+   "fresh": {
+    "ret": -27.1,
+    "offHigh": 33.8
+   },
+   "retDiff": 2115.51,
+   "offHighDiff": -31.78
+  },
+  {
+   "symbol": "TOVX",
+   "steps": 0,
+   "whole": "agrees",
+   "window": "agrees",
+   "common": 2875,
+   "first": "2014-10-30",
+   "last": "2026-12-24",
+   "stored": {
+    "ret": 500,
+    "offHigh": 61.3
+   },
+   "fresh": {
+    "ret": -80,
+    "offHigh": 96.2
+   },
+   "retDiff": 580,
+   "offHighDiff": -34.82
+  },
+  {
+   "symbol": "ACH",
+   "steps": 0,
+   "whole": "agrees",
+   "window": "agrees",
+   "common": 81,
+   "first": "2026-07-17",
+   "last": "2026-12-24",
+   "stored": {
+    "ret": null,
+    "offHigh": 35
+   },
+   "fresh": {
+    "ret": null,
+    "offHigh": 97.8
+   },
+   "retDiff": null,
+   "offHighDiff": -62.81
+  },
+  {
+   "symbol": "LAB",
+   "steps": 14,
+   "whole": "small",
+   "window": "small",
+   "common": 3031,
+   "first": "2014-10-30",
+   "last": "2026-11-18",
+   "stored": {
+    "ret": -33.3,
+    "offHigh": 8.1
+   },
+   "fresh": {
+    "ret": -33.5,
+    "offHigh": 66.1
+   },
+   "retDiff": 0.13,
+   "offHighDiff": -58.01
+  },
+  {
+   "symbol": "SUPN",
+   "steps": 18,
+   "whole": "small",
+   "window": "small",
+   "common": 3016,
+   "first": "2014-12-29",
+   "last": "2026-12-24",
+   "stored": {
+    "ret": -36,
+    "offHigh": 39.6
+   },
+   "fresh": {
+    "ret": 3.6,
+    "offHigh": 0
+   },
+   "retDiff": -39.65,
+   "offHighDiff": 39.65
+  }
+ ],
  "notCompared": [
   {
    "symbol": "ACA",
