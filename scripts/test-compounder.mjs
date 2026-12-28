@@ -840,6 +840,19 @@ if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.
       'price store, low prices: the daily job sees the same restatement — each day\'s ratio is allowed what one cent is worth at its price; by the rule as it was, it saw none; closes that differ by rounding alone are not a restatement');
     assert(R.figures[0].jumps.length === 1 && R.figures[0].jumps[0].date === cal[241] && /\*\*BBB\*\* — stored ÷ fresh moves on: \d{4}-\d\d-\d\d \+900%\./.test(md) && R.rules.UNIT === 0.01 && R.rules.MIN_PRICE === 0.01 && /judged against what one cent is worth/.test(md),
       'store check: a symbol far apart carries the dates and sizes of its steps into the report, and the report states the rounding rule'); }
+  // a change of level with unsettled days around it (README, C4d — the first run of the rule above found two of five reverse splits): the days before the step were since
+  // revised by a cent here and there, and the ten days after it were first restated from a four-decimal quote — so neither side of the step is quiet
+  { const cents = x => +x.toFixed(2), four = x => +x.toFixed(4); const tr = i => 0.20 + 0.03 * Math.sin(i / 7) + 0.004 * Math.sin(i * 1.7); const rev = i => [0, 0.01, 0, -0.01, 0, 0, 0.01][(i * 7 + 3) % 7];
+    const st = i => (i < 241 ? cents(tr(i)) : i <= 250 ? four(four(tr(i)) * 30) : cents(tr(i) * 30)), fr = i => (i <= 250 ? four((cents(tr(i)) + (i < 241 ? rev(i) : 0)) * 30) : cents(tr(i) * 30)); const Sr = f => ({ d: cal, c: cal.map((d, i) => f(i)) }), Fr = f => new Map(cal.map((d, i) => [d, f(i)]));
+    const both = SK.stepsOf(Sr(st), Fr(fr)), first = SK.stepsOf(Sr(st), Fr(fr), { span: 0 }), noise = SK.stepsOf(Sr(i => cents(tr(i))), Fr(i => cents(tr(i)) + rev(i)));
+    const odd = SK.stepsOf(Sr(i => (i === 100 ? 30 : 20 + i * 0.05)), Fr(i => 20 + i * 0.05)), clean = SK.stepsOf(Sr(i => (i < 241 ? (20 + i * 0.05) / 10 : 20 + i * 0.05)), Fr(i => 20 + i * 0.05));
+    assert(both.jumps.length === 1 && both.jumps[0].date === cal[241] && both.jumps[0].level === true && Math.abs(both.jumps[0].size - Math.log(30)) < 0.06 && first.jumps.length === 0 && noise.jumps.length === 0 && odd.jumps.length === 0 && clean.jumps.length === 1 && !clean.jumps[0].level && Math.abs(clean.jumps[0].size - Math.log(10)) < 1e-3,
+      'store check, a change of level: where the days on both sides of a split-sized step wobble, the step is still one step — found by the middle values of the five days either side; the first rule alone finds none; wobble alone, or one odd bar, is no step; a clean step is found once, by the first rule');
+    const rd = SK.readSymbol(Sr(st), { bars: cal.map((d, i) => ({ d, c: fr(i) })), splits: { [cal[250]]: '1:30' } }, { [cal[250]]: '1:30' }, cal[cal.length - 274]); const ent = PX.adjustmentsFromCheck({ stamp: '2026-12-29', large: [{ symbol: 'LOW', big: rd.big }] });
+    const quiet = SK.readSymbol(Sr(i => 20 + i * 0.05), { bars: cal.map((d, i) => ({ d, c: 20 + i * 0.05 })), splits: {} }, {}, cal[cal.length - 274]);
+    assert(rd.window === 'large' && ent[0].factor === 0.033333 && ent[0].exDate === cal[241] && rd.trail && rd.trail.moves[0].date === cal[241] && rd.trail.sample.length === 55 && rd.trail.sample[54][0] === cal[319] && quiet.trail === null
+      && /\*\*BBB\*\* — its largest one-day moves of stored ÷ fresh inside the window: /.test(md),
+      'store check, a change of level: the entry it calls for takes the recorded ratio; a symbol far apart carries its largest one-day moves and every fifth day\'s two closes into the report, for reading — a symbol that agrees carries none'); }
   delete SK.main.chartFn; await fsK.rm(tmp, { recursive: true, force: true }); }
 // ---- the departed filers with no series, by a field of a file (README, known limit C2) ----
 { const HF = await import('./compounder-holes-fields.mjs'); const fsF = await import('node:fs/promises'); const osF = await import('node:os'); const pathF = await import('node:path');
@@ -909,6 +922,12 @@ if (fails) { console.error(`${fails} failing`); process.exit(1); } else console.
     'price store: after a backfill the entries that fell inside the refreshed span are carried, as one, to its first day (their product still holds for the older bars); a backfill of one symbol keeps every other symbol on file');
   const fromCheck = PX.adjustmentsFromCheck({ stamp: '2026-12-28', large: [{ symbol: 'Q', big: [{ date: '2026-11-23', size: Math.log(40), split: { ratio: '1:40', date: '2026-12-07' } }, { date: '2026-03-02', size: -Math.log(2), split: null }] }] });
   assert(fromCheck.length === 2 && Math.abs(fromCheck[0].factor - 0.025) < 1e-6 && fromCheck[1].factor === 2 && /split 1:40/.test(fromCheck[0].source) && /no split on record/.test(fromCheck[1].source), 'price store: a store check\'s report gives the entries for the steps it found — stored ÷ fresh before each step');
+  // --adjust-from with --symbols (29 Dec 2026): only the symbols named are entered — a step not yet understood is left for reading
+  { const adir = pathR.join(tmp, 'adjfrom'); await fsR.mkdir(adir, { recursive: true }); const rep = pathR.join(adir, 'report.json'); const l0 = console.log; console.log = () => {};
+    await fsR.writeFile(rep, JSON.stringify({ stamp: '2026-12-29', large: [{ symbol: 'AAA', big: [{ date: '2026-12-02', size: Math.log(30.4), split: { ratio: '1:30', date: '2026-12-15' } }] }, { symbol: 'BBB', big: [{ date: '2019-05-13', size: -0.1329, split: null }] }] }));
+    let one, rest, adjA, adjB; try { one = await PX.run({ adjustFrom: rep, dir: adir, symbols: ['AAA'] }); adjA = await PX.readAdjustments(adir); rest = await PX.run({ adjustFrom: rep, dir: adir }); adjB = await PX.readAdjustments(adir); } finally { console.log = l0; }
+    assert(one.added === 1 && adjA.symbols.AAA.length === 1 && adjA.symbols.AAA[0].factor === 0.033333 && !adjA.symbols.BBB && rest.added === 1 && adjB.symbols.BBB.length === 1 && adjB.symbols.AAA.length === 1,
+      'price store: corrections are entered from a report for the symbols named and no others; without names, for every step in it — and a step already on file is not entered twice'); }
   delete PX.run.chartFn; await fsR.rm(tmp, { recursive: true, force: true }); }
 // ---- the series that carry on past a purchase, counted (README, D0d — 29 Dec 2026) ----
 { const SP = await import('./compounder-series-pairs.mjs'); const fsS = await import('node:fs/promises'); const osS = await import('node:os'); const pathS = await import('node:path');
