@@ -1,0 +1,40 @@
+{
+ "stamp": "2026-12-28",
+ "window": {
+  "from": "2003-01-02",
+  "to": "2014-10-01"
+ },
+ "rules": {
+  "CARRY_DAYS": 7,
+  "HANDOVER_DAYS": 30,
+  "TALK_ABOVE": 100
+ },
+ "read": {
+  "rows": 74986,
+  "priceRows": 21107,
+  "notCommon": 1247,
+  "secondaryClass": 1518,
+  "noPriceDates": 0,
+  "noCik": 86,
+  "series": 18256,
+  "ciks": 18025,
+  "shared": 229
+ },
+ "count": {
+  "pairs": 9,
+  "ciks": 9,
+  "handover": 6,
+  "sequential": 73,
+  "byYear": {
+   "2004": 2,
+   "2007": 1,
+   "2008": 2,
+   "2009": 4
+  },
+  "anyDate": 25
+ },
+ "known": {
+  "completed": "2019-11-19",
+  "found": true
+ }
+}
