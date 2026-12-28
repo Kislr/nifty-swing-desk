@@ -1,0 +1,746 @@
+{
+ "asOf": "2026-12-28",
+ "rule": "for every bar before exDate: price ÷ factor, volume × factor (engine.applyAdjustments); the year files stay as written",
+ "symbols": {
+  "ADGM": [
+   {
+    "apply": true,
+    "exDate": "2026-10-27",
+    "factor": 0.033333,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:30 on 2026-11-09"
+   }
+  ],
+  "APRE": [
+   {
+    "apply": true,
+    "exDate": "2026-11-23",
+    "factor": 0.125152,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:8 on 2026-12-08"
+   }
+  ],
+  "APVO": [
+   {
+    "apply": true,
+    "exDate": "2026-12-08",
+    "factor": 0.111112,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:9 on 2026-12-21"
+   }
+  ],
+  "ARAI": [
+   {
+    "apply": true,
+    "exDate": "2026-10-30",
+    "factor": 0.020833,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:48 on 2026-11-12"
+   }
+  ],
+  "ARAY": [
+   {
+    "apply": true,
+    "exDate": "2026-10-27",
+    "factor": 0.025,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:40 on 2026-11-09"
+   }
+  ],
+  "ASBP": [
+   {
+    "apply": true,
+    "exDate": "2026-05-11",
+    "factor": 0.033333,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:30 on 2026-05-11"
+   }
+  ],
+  "ATYR": [
+   {
+    "apply": true,
+    "exDate": "2026-10-21",
+    "factor": 0.025,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:40 on 2026-10-29"
+   }
+  ],
+  "AUUD": [
+   {
+    "apply": true,
+    "exDate": "2026-11-10",
+    "factor": 0.071,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 71:1000 on 2026-11-23"
+   }
+  ],
+  "BFRG": [
+   {
+    "apply": true,
+    "exDate": "2026-11-16",
+    "factor": 0.1,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:10 on 2026-11-30"
+   }
+  ],
+  "BJDX": [
+   {
+    "apply": true,
+    "exDate": "2026-10-20",
+    "factor": 0.250186,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:4 on 2026-11-03"
+   }
+  ],
+  "BLNK": [
+   {
+    "apply": true,
+    "exDate": "2026-11-27",
+    "factor": 0.03331,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:30 on 2026-12-11"
+   }
+  ],
+  "CDT": [
+   {
+    "apply": true,
+    "exDate": "2026-10-27",
+    "factor": 0.05,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:20 on 2026-11-06"
+   },
+   {
+    "apply": true,
+    "exDate": "2026-12-08",
+    "factor": 0.0125,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:80 on 2026-12-21"
+   }
+  ],
+  "CENN": [
+   {
+    "apply": true,
+    "exDate": "2026-12-02",
+    "factor": 0.04,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:25 on 2026-12-14"
+   }
+  ],
+  "CETX": [
+   {
+    "apply": true,
+    "exDate": "2026-11-27",
+    "factor": 0.1666,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:6 on 2026-12-11"
+   }
+  ],
+  "CODX": [
+   {
+    "apply": true,
+    "exDate": "2026-11-11",
+    "factor": 0.04,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:25 on 2026-11-24"
+   }
+  ],
+  "CRIS": [
+   {
+    "apply": true,
+    "exDate": "2026-11-18",
+    "factor": 0.083333,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:12 on 2026-12-01"
+   }
+  ],
+  "CYAB": [
+   {
+    "apply": true,
+    "exDate": "2026-11-10",
+    "factor": 0.033333,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:30 on 2026-11-23"
+   }
+  ],
+  "CYPH": [
+   {
+    "apply": true,
+    "exDate": "2026-11-27",
+    "factor": 0.1,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:10 on 2026-12-11"
+   }
+  ],
+  "EDBL": [
+   {
+    "apply": true,
+    "exDate": "2026-11-03",
+    "factor": 0.199892,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:5 on 2026-11-17"
+   }
+  ],
+  "ENHA": [
+   {
+    "apply": true,
+    "exDate": "2026-10-19",
+    "factor": 0.1,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:10 on 2026-10-29"
+   }
+  ],
+  "GECC": [
+   {
+    "apply": true,
+    "exDate": "2026-12-03",
+    "factor": 1.052302,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   }
+  ],
+  "GOVX": [
+   {
+    "apply": true,
+    "exDate": "2026-10-29",
+    "factor": 0.041667,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:24 on 2026-11-11"
+   }
+  ],
+  "IDAI": [
+   {
+    "apply": true,
+    "exDate": "2025-01-06",
+    "factor": 0.066667,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:15 on 2025-01-06"
+   }
+  ],
+  "IEP": [
+   {
+    "apply": true,
+    "exDate": "2026-11-03",
+    "factor": 1.11792,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   }
+  ],
+  "IGC": [
+   {
+    "apply": true,
+    "exDate": "2026-12-02",
+    "factor": 0.1,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:10 on 2026-12-15"
+   }
+  ],
+  "INM": [
+   {
+    "apply": true,
+    "exDate": "2026-10-22",
+    "factor": 0.1,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:10 on 2026-11-05"
+   }
+  ],
+  "IPDN": [
+   {
+    "apply": true,
+    "exDate": "2026-09-14",
+    "factor": 0.02521,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:30 on 2026-09-14"
+   }
+  ],
+  "ISPC": [
+   {
+    "apply": true,
+    "exDate": "2026-11-11",
+    "factor": 0.166667,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:6 on 2026-11-24"
+   }
+  ],
+  "ITP": [
+   {
+    "apply": true,
+    "exDate": "2026-11-10",
+    "factor": 0.025,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:40 on 2026-11-23"
+   }
+  ],
+  "IVF": [
+   {
+    "apply": true,
+    "exDate": "2020-11-09",
+    "factor": 0.389988,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 5:8 on 2020-11-09"
+   }
+  ],
+  "JAGX": [
+   {
+    "apply": true,
+    "exDate": "2026-11-11",
+    "factor": 0.04,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:25 on 2026-11-24"
+   }
+  ],
+  "JSPR": [
+   {
+    "apply": true,
+    "exDate": "2026-10-27",
+    "factor": 0.033333,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:30 on 2026-11-06"
+   }
+  ],
+  "KALA": [
+   {
+    "apply": true,
+    "exDate": "2026-11-17",
+    "factor": 0.033333,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:30 on 2026-11-16"
+   }
+  ],
+  "KAPA": [
+   {
+    "apply": true,
+    "exDate": "2026-12-08",
+    "factor": 0.1,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:10 on 2026-12-21"
+   }
+  ],
+  "LSTA": [
+   {
+    "apply": true,
+    "exDate": "2026-11-10",
+    "factor": 0.066667,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:15 on 2026-11-23"
+   }
+  ],
+  "MOBX": [
+   {
+    "apply": true,
+    "exDate": "2026-11-03",
+    "factor": 0.142976,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:7 on 2026-11-17"
+   }
+  ],
+  "MYSZ": [
+   {
+    "apply": true,
+    "exDate": "2026-11-27",
+    "factor": 0.377472,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 377:1000 on 2026-12-11"
+   }
+  ],
+  "NIXX": [
+   {
+    "apply": true,
+    "exDate": "2026-11-09",
+    "factor": 0.05,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:20 on 2026-11-20"
+   }
+  ],
+  "NUWE": [
+   {
+    "apply": true,
+    "exDate": "2026-10-27",
+    "factor": 0.111112,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:9 on 2026-10-27"
+   }
+  ],
+  "NXTS": [
+   {
+    "apply": true,
+    "exDate": "2026-10-27",
+    "factor": 0.2,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:5 on 2026-11-09"
+   }
+  ],
+  "OFAL": [
+   {
+    "apply": true,
+    "exDate": "2026-10-27",
+    "factor": 0.099968,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:10 on 2026-11-10"
+   }
+  ],
+  "OFS": [
+   {
+    "apply": true,
+    "exDate": "2026-12-08",
+    "factor": 1.05346,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   }
+  ],
+  "OGEN": [
+   {
+    "apply": true,
+    "exDate": "2026-11-23",
+    "factor": 0.152998,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 153:1000 on 2026-12-07"
+   }
+  ],
+  "OLB": [
+   {
+    "apply": true,
+    "exDate": "2026-12-08",
+    "factor": 0.04,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:25 on 2026-12-21"
+   }
+  ],
+  "ONCO": [
+   {
+    "apply": true,
+    "exDate": "2026-10-23",
+    "factor": 0.1,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:10 on 2026-11-06"
+   }
+  ],
+  "OPTT": [
+   {
+    "apply": true,
+    "exDate": "2026-01-02",
+    "factor": 0.033333,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   },
+   {
+    "apply": true,
+    "exDate": "2026-12-02",
+    "factor": 0.150996,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 151:1000 on 2026-12-14"
+   }
+  ],
+  "OXSQ": [
+   {
+    "apply": true,
+    "exDate": "2026-12-07",
+    "factor": 1.053376,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   }
+  ],
+  "PARA": [
+   {
+    "apply": true,
+    "exDate": "2025-03-17",
+    "factor": 0.579436,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   },
+   {
+    "apply": true,
+    "exDate": "2025-06-16",
+    "factor": 0.154134,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   },
+   {
+    "apply": true,
+    "exDate": "2025-09-15",
+    "factor": 0.806033,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   },
+   {
+    "apply": true,
+    "exDate": "2025-12-18",
+    "factor": 0.587159,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   },
+   {
+    "apply": true,
+    "exDate": "2026-10-28",
+    "factor": 0.1,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:10 on 2026-10-27"
+   },
+   {
+    "apply": true,
+    "exDate": "2026-11-18",
+    "factor": 0.01,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:100 on 2026-11-23"
+   }
+  ],
+  "PCSA": [
+   {
+    "apply": true,
+    "exDate": "2026-12-02",
+    "factor": 0.111112,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:9 on 2026-12-14"
+   }
+  ],
+  "PFSA": [
+   {
+    "apply": true,
+    "exDate": "2026-11-13",
+    "factor": 0.125,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:8 on 2026-11-27"
+   }
+  ],
+  "PMCB": [
+   {
+    "apply": true,
+    "exDate": "2026-11-03",
+    "factor": 0.052632,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:19 on 2026-11-13"
+   }
+  ],
+  "PXED": [
+   {
+    "apply": true,
+    "exDate": "2026-11-10",
+    "factor": 1.136417,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   }
+  ],
+  "QNME": [
+   {
+    "apply": true,
+    "exDate": "2026-12-08",
+    "factor": 0.02,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:50 on 2026-12-21"
+   }
+  ],
+  "RIME": [
+   {
+    "apply": true,
+    "exDate": "2026-11-10",
+    "factor": 0.1,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:10 on 2026-11-23"
+   }
+  ],
+  "RLYB": [
+   {
+    "apply": true,
+    "exDate": "2026-11-23",
+    "factor": 9.853434,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:2 on 2026-11-23"
+   }
+  ],
+  "RWAY": [
+   {
+    "apply": true,
+    "exDate": "2026-11-06",
+    "factor": 1.052123,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   }
+  ],
+  "SENEA": [
+   {
+    "apply": true,
+    "exDate": "2026-11-03",
+    "factor": 5.00001,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 5:1 on 2026-11-17"
+   }
+  ],
+  "SGLY": [
+   {
+    "apply": true,
+    "exDate": "2026-11-13",
+    "factor": 0.1,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:10 on 2026-11-27"
+   }
+  ],
+  "SITM": [
+   {
+    "apply": true,
+    "exDate": "2026-11-23",
+    "factor": 2.999993,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 3:1 on 2026-12-07"
+   }
+  ],
+  "SLXN": [
+   {
+    "apply": true,
+    "exDate": "2026-10-29",
+    "factor": 0.041667,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:24 on 2026-11-11"
+   }
+  ],
+  "SMTK": [
+   {
+    "apply": true,
+    "exDate": "2026-11-10",
+    "factor": 0.2,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:5 on 2026-11-23"
+   }
+  ],
+  "SNDK": [
+   {
+    "apply": true,
+    "exDate": "2026-11-06",
+    "factor": 7.999988,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 8:1 on 2026-11-20"
+   }
+  ],
+  "SNTI": [
+   {
+    "apply": true,
+    "exDate": "2026-11-11",
+    "factor": 0.030303,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:33 on 2026-11-19"
+   }
+  ],
+  "SXTP": [
+   {
+    "apply": true,
+    "exDate": "2026-11-19",
+    "factor": 0.142857,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:7 on 2026-12-02"
+   }
+  ],
+  "TOPP": [
+   {
+    "apply": true,
+    "exDate": "2026-11-10",
+    "factor": 0.2,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:5 on 2026-11-23"
+   }
+  ],
+  "TPVG": [
+   {
+    "apply": true,
+    "exDate": "2026-12-03",
+    "factor": 1.087346,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   }
+  ],
+  "TRNR": [
+   {
+    "apply": true,
+    "exDate": "2026-12-08",
+    "factor": 0.045455,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:22 on 2026-12-21"
+   }
+  ],
+  "TRUG": [
+   {
+    "apply": true,
+    "exDate": "2026-11-16",
+    "factor": 0.200086,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:5 on 2026-12-01"
+   }
+  ],
+  "VBIO": [
+   {
+    "apply": true,
+    "exDate": "2026-11-16",
+    "factor": 0.250001,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:4 on 2026-11-30"
+   }
+  ],
+  "VGAS": [
+   {
+    "apply": true,
+    "exDate": "2026-12-08",
+    "factor": 1.495379,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   }
+  ],
+  "VISN": [
+   {
+    "apply": true,
+    "exDate": "2026-10-27",
+    "factor": 1.375462,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   }
+  ],
+  "VIVK": [
+   {
+    "apply": true,
+    "exDate": "2026-11-16",
+    "factor": 0.066667,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:15 on 2026-12-01"
+   }
+  ],
+  "VIVS": [
+   {
+    "apply": true,
+    "exDate": "2026-11-23",
+    "factor": 0.05,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:20 on 2026-12-07"
+   }
+  ],
+  "VOC": [
+   {
+    "apply": true,
+    "exDate": "2026-10-19",
+    "factor": 1.061104,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: no split on record"
+   }
+  ],
+  "VWAV": [
+   {
+    "apply": true,
+    "exDate": "2026-11-23",
+    "factor": 0.005,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:200 on 2026-12-07"
+   }
+  ],
+  "XXII": [
+   {
+    "apply": true,
+    "exDate": "2026-10-23",
+    "factor": 0.017241,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:58 on 2026-11-05"
+   },
+   {
+    "apply": true,
+    "exDate": "2026-12-11",
+    "factor": 0.1,
+    "seen": "2026-12-28",
+    "source": "store check of 2026-12-28: split 1:10 on 2026-12-23"
+   }
+  ]
+ }
+}
