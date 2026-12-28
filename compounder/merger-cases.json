@@ -1,0 +1,15 @@
+{
+ "note": "Mergers worked by hand against the price series the third hypothesis used (README, known limit C3). The terms are public: each is copied from the filing named in `source`. No price is kept here.",
+ "cases": [
+  {
+   "cik": 1635718,
+   "name": "Gannett Media Corp.",
+   "buyerCik": 1579684,
+   "completed": "2019-11-19",
+   "cash": 6.25,
+   "stock": 0.5427,
+   "terms": "each share converted into $6.25 in cash and 0.5427 of a share of the buyer, plus cash for any fraction of a share",
+   "source": "EDGAR, filer 1635718: Form 8-K of 19 Nov 2019, exhibit 99.1 (accession 0001193125-19-295996), and the merger proxy DEFM14A (accession 0001140361-19-018311)"
+  }
+ ]
+}
