@@ -73,6 +73,20 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .seg-btn{border:0;background:none;color:var(--fg-3);font-weight:700;font-size:12px;padding:4px 12px;cursor:pointer}
 .seg-btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
 .seg-btn:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* the page switcher on the title: one place, the same on both pages, so it does not move when the pills beside it change */
+.pagesw{position:relative;display:inline-block}
+.pagesw-btn{display:inline-flex;align-items:center;gap:10px;margin:2px 0 0;padding:4px 8px 4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer}
+.pagesw-btn:hover,.pagesw-btn[aria-expanded="true"]{border-color:var(--accent)}
+.pagesw-btn .chev{color:var(--accent);font-size:14px;line-height:1;transition:transform .15s}
+.pagesw-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.pagesw-menu{position:absolute;left:0;top:calc(100% + 6px);z-index:20;display:grid;gap:2px;width:min(340px,calc(100vw - 32px));padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px;font-weight:400;letter-spacing:0;text-wrap:wrap}
+.pagesw-menu[hidden]{display:none}
+.pagesw-menu a{display:grid;grid-template-columns:16px 1fr;gap:1px 8px;padding:8px 10px;border-radius:7px;color:var(--fg);text-decoration:none}
+.pagesw-menu a:hover,.pagesw-menu a:focus-visible{background:var(--surface-2);outline:none}
+.pagesw-menu a[aria-current="page"]{background:var(--accent-soft)}
+.pagesw-menu .tick{color:var(--accent);font-weight:700}
+.pagesw-menu b{font-size:14px;font-weight:700}
+.pagesw-menu small{grid-column:2;color:var(--fg-2);font-size:12px;line-height:1.4}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--surface)}
 .pill .dot{width:8px;height:8px;border-radius:50%;background:var(--fg-3)}
 .pill.up{color:var(--up);border-color:transparent;background:var(--up-soft)} .pill.up .dot{background:var(--up)}
@@ -246,14 +260,13 @@ h1 .help{vertical-align:3px;margin-left:4px}
     <div class="strip-in">
       <div class="grow">
         <div class="eyebrow">NSE · Swing setups · rules engine</div>
-        <h1>Nifty Swing Desk <button type="button" class="help" data-help="desk">?</button></h1>
+        <h1><span class="pagesw"><button type="button" class="pagesw-btn" id="pageSwBtn" aria-haspopup="true" aria-expanded="false" aria-controls="pageSwMenu" title="Switch between the two dashboards">Nifty Swing Desk <span class="chev" aria-hidden="true">&#9662;</span></button><span class="pagesw-menu" id="pageSwMenu" hidden><a href="./" aria-current="page"><span class="tick" aria-hidden="true">&#10003;</span><b>Nifty Swing Desk</b><small>NSE &middot; swing setups, momentum and the paper books</small></a><a href="compounder.html"><span class="tick" aria-hidden="true"></span><b>US Compounder</b><small>US &middot; quality screen, a research view. The screen failed its test on 26 Dec 2026.</small></a></span></span> <button type="button" class="help" data-help="desk">?</button></h1>
       </div>
       <span id="pillRegime" class="pill"><span class="dot"></span>No data yet</span>
       <span id="pillIndex" class="pill"><span class="dot"></span>Index —</span>
       <span id="pillBreadth" class="pill"><span class="dot"></span>Breadth —</span>
       <span id="pillAsOf" class="pill"><span class="dot"></span>Upload a snapshot</span>
       <span id="pillData" class="pill" title="Data source"><span class="dot"></span>Loading data…</span>
-      <a class="pill accent" href="compounder.html" style="text-decoration:none" title="The US compounder screen: a separate research page with its own data. The screen failed its test on 26 Dec 2026.">US Compounder &rarr;</a>
     </div>
   </header>
 
@@ -400,6 +413,15 @@ h1 .help{vertical-align:3px;margin-left:4px}
   <footer id="foot">This page applies fixed, published rules (sector leadership, relative strength, moving-average trend, 52-week breakouts, pullbacks in momentum names, ATR-based stops, candle confirmation, fixed-fraction sizing) to data you upload. It is a decision aid, not investment advice; nothing here is a recommendation to buy or sell. Figures are only as current as the last snapshot. Trading involves risk of loss — consult a SEBI-registered advisor for advice on your situation.</footer>
 </div>
 <div id="toast" class="toast" hidden></div>
+<script>
+/* the page switcher on the title: opens on a click, closes on a click elsewhere or Escape */
+(function () { var b = document.getElementById('pageSwBtn'), m = document.getElementById('pageSwMenu'); if (!b || !m) return;
+  function set(open) { m.hidden = !open; b.setAttribute('aria-expanded', String(open)); }
+  b.addEventListener('click', function () { set(m.hidden); });
+  document.addEventListener('click', function (e) { if (!m.hidden && !m.contains(e.target) && !b.contains(e.target)) set(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !m.hidden) { set(false); b.focus(); } });
+})();
+</script>
 <script src="engine.js"></script>
 <script src="momentum.js"></script>
 <script src="app.js"></script>
