@@ -26,7 +26,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chart, readYear, yearsOnDisk } from './compounder-prices-us.mjs';
+import { chart, readYear, yearsOnDisk, readAdjustments } from './compounder-prices-us.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const TOL = 0.002, BIG = 0.05, MIN_PRICE = 0.25, WINDOW = 273, LOOKBACK = 126, SKIP = 21, HIGH = 252, MIN_COMMON = 30, MAX_FETCH_ERRORS = 0.02, SPLIT_DAYS = 21;
@@ -39,7 +39,11 @@ export async function loadStore(dir) {
   for (const y of years) { const f = await readYear(y, dir); if (!f) continue; dates.push(...f.dates);
     for (const [s, S] of Object.entries(f.symbols)) { let a = series.get(s); if (!a) series.set(s, a = { d: [], c: [] }); for (let i = 0; i < f.dates.length; i++) if (S.c[i] != null) { a.d.push(f.dates[i]); a.c.push(S.c[i]); } }
     for (const [s, m] of Object.entries(f.splits || {})) splits[s] = Object.assign(splits[s] || {}, m); }
-  return { series, splits, dates, years };
+  // what a reader of the store sees: the year files with prices/adjustments.json applied (README, C4b) — every bar before an entry's day ÷ its factor
+  const adj = await readAdjustments(dir); let corrected = 0;
+  for (const [s, list] of Object.entries(adj.symbols)) { const a = series.get(s); const live = list.filter(e => e.apply !== false && e.factor > 0); if (!a || !live.length) continue; corrected++;
+    for (let i = 0; i < a.d.length; i++) { let cum = 1; for (const e of live) if (a.d[i] < e.exDate) cum *= e.factor; if (cum !== 1) a.c[i] = +(a.c[i] / cum).toFixed(4); } }
+  return { series, splits, dates, years, corrected };
 }
 
 /** The steps between a stored series and a fresh one. `stored`: { d, c }; `fresh`: Map date → close.
@@ -100,7 +104,7 @@ export function reportLines(R) {
   L.push(`# Compounder — the public price store against a fresh answer (${R.stamp})`, '',
     `**In one line:** of the ${nf(T.symbols)} symbols in the store, ${nf(T.compared)} could be compared with a fresh answer from the store's own source; ${nf(T.window.large)} have a split-sized step inside the window the weekly screen reads (the last ${WINDOW} sessions), ${nf(T.window.small)} have only dividend-sized steps there, and ${nf(T.window.agrees)} agree throughout it.`, '',
     `Read by \`node scripts/compounder-store-check.mjs\` (README, known limit C4). The store keeps adjusted closes and restates only the last ten sessions each day, so after a split or a dividend its older bars keep the old scale. A *step* is a date at which stored ÷ fresh moves by more than ${TOL * 100}% and stays moved; under ${BIG * 100}% it is dividend-sized, at or above it split-sized. This run changed nothing in the store.`, '',
-    `Store: ${R.store.years[0]}–${R.store.years[R.store.years.length - 1]}, last day ${R.store.lastDate}; the window starts after ${R.windowFrom}. Asked for ${R.range} of history a symbol.`, '',
+    `Store: ${R.store.years[0]}–${R.store.years[R.store.years.length - 1]}, last day ${R.store.lastDate}${R.store.corrected ? `, read as every reader reads it: with the corrections of \`prices/adjustments.json\` applied to ${nf(R.store.corrected)} symbols` : ''}; the window starts after ${R.windowFrom}. Asked for ${R.range} of history a symbol.`, '',
     '## The count', '', '| a symbol\'s stored history | over the whole history | inside the screen\'s window |', '|---|---:|---:|',
     `| agrees with the fresh answer | ${nf(T.whole.agrees)} (${pc(T.whole.agrees, T.compared)}) | ${nf(T.window.agrees)} (${pc(T.window.agrees, T.compared)}) |`,
     `| dividend-sized steps only | ${nf(T.whole.small)} (${pc(T.whole.small, T.compared)}) | ${nf(T.window.small)} (${pc(T.window.small, T.compared)}) |`,
@@ -146,7 +150,7 @@ export async function main(argv = []) {
   if (T.failed > MAX_FETCH_ERRORS * T.symbols) { console.error(`${T.failed} of ${T.symbols} requests failed — more than ${MAX_FETCH_ERRORS * 100}%: nothing written. Run it again.`); for (const r of readings.filter(r => r.status === 'request failed').slice(0, 10)) console.error(`  ${r.symbol}: ${r.error}`); process.exitCode = 1; return null; }
   const large = readings.filter(r => r.status === 'compared' && r.whole === 'large').map(r => ({ symbol: r.symbol, big: r.big, stored: r.stored, fresh: r.fresh, retDiff: r.retDiff, offHighDiff: r.offHighDiff }))
     .sort((a, b) => Math.max(...b.big.map(x => Math.abs(x.size))) - Math.max(...a.big.map(x => Math.abs(x.size))));
-  const R = { stamp, range, store: { years: store.years, lastDate, symbols: symbols.length }, windowFrom, rules: { TOL, BIG, MIN_PRICE, WINDOW, LOOKBACK, SKIP, HIGH, MIN_COMMON }, tally: T, large,
+  const R = { stamp, range, store: { years: store.years, lastDate, symbols: symbols.length, corrected: store.corrected || 0 }, windowFrom, rules: { TOL, BIG, MIN_PRICE, WINDOW, LOOKBACK, SKIP, HIGH, MIN_COMMON }, tally: T, large,
     notCompared: readings.filter(r => r.status !== 'compared').map(r => ({ symbol: r.symbol, status: r.status, error: r.error || null })) };
   await fs.mkdir(out, { recursive: true }); await fs.writeFile(path.join(out, `compounder-store-check-${stamp}.md`), reportLines(R).join('\n')); await fs.writeFile(path.join(out, `compounder-store-check-${stamp}.json`), JSON.stringify(R, null, 1));
   console.log(`whole history: agrees ${T.whole.agrees}, dividend-sized only ${T.whole.small}, split-sized ${T.whole.large}`);
