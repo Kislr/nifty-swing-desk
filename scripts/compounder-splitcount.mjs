@@ -74,13 +74,19 @@ export function factorFn(by, convention) {
 }
 const sharesOf = y => (y && y.sharesOut && y.sharesOut.v > 0 ? ['sharesOut', y.sharesOut.v] : y && y.sharesDil && y.sharesDil.v > 0 ? ['sharesDil', y.sharesDil.v] : [null, null]);
 /** Is the corrected count or the report's own the closer to the next annual report's? One judgment per company and report.
- *  `stale`: [{ cik, series, latestFiled }]. → { corrected, own, tie, noNext } */
-export function accuracy(stale, facts, F) {
-  const out = { corrected: 0, own: 0, tie: 0, noNext: 0 }; const seen = new Set();
+ *  `stale`: [{ cik, series, latestFiled }]. → { corrected, own, tie, noNext, by } — `by` sorts the judged cases three ways, so the
+ *  ones the correction gets wrong can be seen for what they are (README, C1c): by the size of the split, by how soon after the report
+ *  it came (needs `splits`, the map readSplits gives), and by which share count the report gave. */
+const SIZES = [['under 10%', 0.0953], ['10% to two for one', 0.6932], ['two for one or more', Infinity]], GAPS = [['within 10 days of the report', 10], ['11 to 45 days', 45], ['later', Infinity]];
+export function accuracy(stale, facts, F, splits = null) {
+  const out = { corrected: 0, own: 0, tie: 0, noNext: 0, by: { size: {}, gap: {}, kind: {} } }; const seen = new Set();
+  const tick = (group, label, which) => { const g = out.by[group][label] || (out.by[group][label] = { corrected: 0, own: 0 }); g[which]++; };
   for (const h of stale) { const key = h.cik + '|' + h.latestFiled; if (seen.has(key)) continue; seen.add(key); const co = facts[h.cik]; const all = co ? C.visibleYears(co, '9999-12-31') : [];
     const k = all.findIndex(y => y.filed === h.latestFiled); const y = k >= 0 ? all[k] : null; const [kind, s0] = sharesOf(y); const next = y ? all.slice(k + 1).find(z => z.filed > y.filed && z[kind] && z[kind].v > 0) : null;
     if (!s0 || !next) { out.noNext++; continue; } const f = F(h.series, y.filed, next.filed); if (f === 1) { out.noNext++; continue; }   // a later split undid it between the two reports: nothing to tell apart
-    const n = next[kind].v; const dc = Math.abs(Math.log(n / (s0 * f))), dn = Math.abs(Math.log(n / s0)); if (Math.abs(dc - dn) < 1e-9) out.tie++; else if (dc < dn) out.corrected++; else out.own++; }
+    const n = next[kind].v; const dc = Math.abs(Math.log(n / (s0 * f))), dn = Math.abs(Math.log(n / s0)); if (Math.abs(dc - dn) < 1e-9) { out.tie++; continue; } const which = dc < dn ? 'corrected' : 'own'; out[which]++;
+    tick('size', SIZES.find(s => Math.abs(Math.log(f)) < s[1])[0], which); tick('kind', kind === 'sharesOut' ? 'the cover-page count' : 'the year\'s average diluted count', which);
+    const first = splits && (splits.get(h.series) || []).find(s => s.date > y.filed); if (first) { const days = (Date.parse(first.date) - Date.parse(y.filed)) / 86400000; tick('gap', GAPS.find(g => days <= g[1])[0], which); } }
   return out;
 }
 /** The two memberships set against each other. `A` the test's own, `B` with the count brought up; both from run({ membersOnly }). */
@@ -107,6 +113,8 @@ export function reportLines(R) {
   L.push(`**How the 1% line is read (written before the count):** on the holdings whose membership changes — those that leave plus those that enter, over the benchmark's holdings. A stale count that leaves a company inside the band changes nothing: the portfolios are equal-weight and the order is by gates and ROCE, not by size. The wider count, every holding of a company with a stale count, is the second row above.`, '');
   L.push('## Which way a split\'s value runs — settled by the prices, not assumed', '', `For every split of a series in the store, the unadjusted close of the day before ÷ that of the day was set against the row's value and against 1/value. **${nf(c.tally.direct)} say the share count is multiplied by the value, ${nf(c.tally.inverse)} say divided**; ${nf(c.tally.neither)} fit neither, ${nf(c.tally.small)} were too small to tell from a day's move, ${nf(c.tally.noPrice)} had no price on the day. Used: **${c.used === 'direct' ? 'multiplied' : 'divided'}**${c.forced ? ' (given on the command line)' : ''}. The actions file holds ${nf(R.file.splits)} split rows in ${nf(R.file.rows)}${R.file.unreadable ? `; ${nf(R.file.unreadable)} could not be read and are left out` : ''}.`, '');
   L.push('## Is the correction right? — against the next annual report', '', `One judgment per company and report: the report's own count, and that count times the splits on file up to the next annual report, each against the count that next report gives. **The corrected count is the closer in ${nf(a.corrected)}, the report's own in ${nf(a.own)}**${a.tie ? `, level in ${nf(a.tie)}` : ''}; ${nf(a.noNext)} have no later report to judge by.`, '');
+  if (a.by) { const tbl = (title, group, order) => { const rows = order.filter(k => a.by[group][k]); if (!rows.length) return; L.push(`| ${title} | corrected closer | the report's own closer |`, '|---|---:|---:|'); for (const k of rows) L.push(`| ${k} | ${nf(a.by[group][k].corrected)} | ${nf(a.by[group][k].own)} |`); L.push(''); };
+    L.push('The same cases, sorted three ways — to see what the ones the correction gets wrong have in common:', ''); tbl('size of the split', 'size', SIZES.map(s => s[0])); tbl('how soon after the report', 'gap', GAPS.map(g => g[0])); tbl('the count the report gave', 'kind', ['the cover-page count', 'the year\'s average diluted count']); }
   L.push('## Cohort by cohort', '', '| cohort | benchmark | stale | leave | enter | top decile | stale | out / in |', '|---|---:|---:|---:|---:|---:|---:|---:|');
   for (const r of R.rows) L.push(`| ${r.date} | ${nf(r.bench)} | ${r.stale} | ${r.leave} | ${r.enter} | ${r.top} | ${r.staleTop} | ${r.topOut} / ${r.topIn} |`);
   L.push('', '## What this does not say', '', '- Nothing about returns: none was computed. Whether the verdict would differ is not known from a count.', '- Nothing about a split the actions file does not hold, or one the annual report\'s count already includes — the check against the next report is the measure of those.', '- The companies behind each number are in `splitcount-detail.json` beside the store, on the owner\'s computer only.');
@@ -125,7 +133,7 @@ export async function main(argv = []) {
   const base = { data, store, screen: arg('screen', path.join(ROOT, 'compounder', 'screen-v0.3.json')), from: arg('from', '2015-01-01'), to: arg('to', '2025-10-31'), deciles: Number(arg('deciles', 10)), cost: 0.0025, robustness: false, nameMatches: !flag('no-name-matches'), madeUp: flag('made-up'), vetted: arg('vetted', null), quiet: true, membersOnly: true };
   const A = await run(base), B = await run(Object.assign({}, base, { splitFactor: F })); const X = compare(A, B, F);
   const facts = {}; for (const f of (await fs.readdir(path.join(data, 'facts'))).sort()) if (f.endsWith('.json')) Object.assign(facts, JSON.parse(await fs.readFile(path.join(data, 'facts', f), 'utf8')));
-  const acc = accuracy(X.stale, facts, F); const stamp = arg('stamp', new Date().toISOString().slice(0, 10));
+  const acc = accuracy(X.stale, facts, F, S.by); const stamp = arg('stamp', new Date().toISOString().slice(0, 10));
   const R = { stamp, madeUp: !!A.madeUp, line: LINE, overLine: X.overLine, total: X.total, rows: X.rows, accuracy: acc, convention: { tally, used, forced: !!forced }, file: { rows: S.rows, splits: S.splits, unreadable: S.unreadable }, window: { from: base.from, to: base.to, cohorts: A.cohorts.length } };
   const OUT = arg('out', path.join(ROOT, 'reports')); await fs.mkdir(OUT, { recursive: true }); const name = `compounder-h3-splitcount-${stamp}${R.madeUp ? '-made-up' : ''}`;
   await fs.writeFile(path.join(OUT, name + '.md'), reportLines(R).join('\n') + '\n'); await fs.writeFile(path.join(OUT, name + '.json'), JSON.stringify(R, null, 1));
@@ -133,6 +141,7 @@ export async function main(argv = []) {
   const t = X.total; console.log(`${A.cohorts.length} cohorts; benchmark holdings ${nf(t.bench)}, top decile ${nf(t.top)}`);
   console.log(`stale: ${nf(t.stale)} (${pc(t.staleShare)}), ${nf(t.staleTop)} in the top decile; leave ${nf(t.leave)}, enter ${nf(t.enter)} → ${pc(t.changedShare)} of the benchmark's holdings change; top decile out ${t.topOut} / in ${t.topIn}`);
   console.log(`against the next annual report: corrected closer ${acc.corrected}, the report's own closer ${acc.own}, level ${acc.tie}, no later report ${acc.noNext}`);
+  for (const [g, title] of [['size', 'by size of split'], ['gap', 'by days from report to split'], ['kind', 'by the count the report gave']]) console.log(`  ${title}: ` + Object.entries(acc.by[g]).map(([k, v]) => `${k} ${v.corrected}/${v.own}`).join('; ') + '   (corrected closer / own closer)');
   console.log(`${X.overLine ? 'ABOVE' : 'below'} the 1% line (C0)${X.overLine ? ': one corrected run is to be reported beside the verdict' : ''}\nwrote reports/${name}.md and .json — commit those two; the detail file stays beside the store`);
   return R;
 }

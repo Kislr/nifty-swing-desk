@@ -37,7 +37,7 @@ if (bars) {
     const turn = []; for (let k = Math.max(0, j - 19); k <= j; k++) if (B.t[k] != null) turn.push(B.t[k]);
     prices[cik] = { price: B.c[j], date: bars.dates[j], avgTurnover: turn.length ? +(turn.reduce((a, b) => a + b, 0) / turn.length).toFixed(2) : null }; }
 }
-const S = C.screenAt({ universe, facts }, screen, asOf, market, prices);
+const S = C.screenAt({ universe, facts }, screen, asOf, market, prices);   // market value: the share count as reported, not brought up for splits — the weekly v0.2 report (README, known limit C1; step B11 decides its future)
 // Momentum overlay: the desk's momentum engine on the quality list, with the market's turnover floor in its own units ($M here).
 let mom = null;
 if (bars && S.quality.length) {

@@ -97,7 +97,7 @@ if (!cohortDates.length) { console.error('no cohort has twelve months of forward
 function runCohort(date, scr, cache, o) {
   o = Object.assign({ band: BAND, composite: 'pass-first' }, o || {});
   const i = pos[date]; const P = cache.prices[date] || (cache.prices[date] = pricesAt(i));
-  const S = C.screenAt(store, scr, date, market, P.prices);
+  const S = C.screenAt(store, scr, date, market, P.prices);   // market value: the share count as reported, not brought up for splits — the first two hypotheses, finished; not a path for new work (README, known limit C1)
   const exitDate = addDays(date, HOLD_DAYS); const ie = idxOnOrBefore(exitDate);
   const idx0 = bars.index && bars.index.c[i] != null ? bars.index.c[i] : null; const idx1 = bars.index ? (() => { let j = ie; while (j >= 0 && bars.index.c[j] == null) j--; return j >= 0 ? bars.index.c[j] : null; })() : null;
   const idxRet = idx0 != null && idx1 != null ? idx1 / idx0 - 1 : null;
