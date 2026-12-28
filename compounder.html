@@ -56,7 +56,20 @@ input:focus,a:focus-visible,summary:focus-visible,th:focus-visible{outline:2px s
 .pill.down{color:var(--down);border-color:transparent;background:var(--down-soft)} .pill.down .dot{background:var(--down)}
 .pill.warn{color:var(--warn);border-color:transparent;background:var(--warn-soft)} .pill.warn .dot{background:var(--warn)}
 .pill.up{color:var(--up);border-color:transparent;background:var(--up-soft)} .pill.up .dot{background:var(--up)}
-.pill.link{color:var(--accent);background:var(--accent-soft);border-color:transparent}
+/* the page switcher on the title: one place, the same on both pages, so it does not move when the pills beside it change */
+.pagesw{position:relative;display:inline-block}
+.pagesw-btn{display:inline-flex;align-items:center;gap:10px;margin:2px 0 0;padding:4px 8px 4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer}
+.pagesw-btn:hover,.pagesw-btn[aria-expanded="true"]{border-color:var(--accent)}
+.pagesw-btn .chev{color:var(--accent);font-size:14px;line-height:1;transition:transform .15s}
+.pagesw-btn[aria-expanded="true"] .chev{transform:rotate(180deg)}
+.pagesw-menu{position:absolute;left:0;top:calc(100% + 6px);z-index:20;display:grid;gap:2px;width:min(340px,calc(100vw - 32px));padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px;font-weight:400;letter-spacing:0;text-wrap:wrap}
+.pagesw-menu[hidden]{display:none}
+.pagesw-menu a{display:grid;grid-template-columns:16px 1fr;gap:1px 8px;padding:8px 10px;border-radius:7px;color:var(--fg);text-decoration:none}
+.pagesw-menu a:hover,.pagesw-menu a:focus-visible{background:var(--surface-2);outline:none}
+.pagesw-menu a[aria-current="page"]{background:var(--accent-soft)}
+.pagesw-menu .tick{color:var(--accent);font-weight:700}
+.pagesw-menu b{font-size:14px;font-weight:700}
+.pagesw-menu small{grid-column:2;color:var(--fg-2);font-size:12px;line-height:1.4}
 .card{background:var(--surface);border:1px solid var(--line-soft);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;min-width:0}
 .card.verdict{border-top:3px solid var(--down)}
 .note{font-size:12.5px;color:var(--fg-2);background:var(--surface-2);border-radius:6px;padding:8px 10px;line-height:1.5;max-width:none}
@@ -124,12 +137,11 @@ footer{font-size:12px;color:var(--fg-3);line-height:1.5;max-width:90ch}
     <div class="strip-in">
       <div class="grow">
         <div class="eyebrow">US · Quality screen · research view</div>
-        <h1>US Compounder <button type="button" class="help" data-help="page" aria-label="About this page">?</button></h1>
+        <h1><span class="pagesw"><button type="button" class="pagesw-btn" id="pageSwBtn" aria-haspopup="true" aria-expanded="false" aria-controls="pageSwMenu" title="Switch between the two dashboards">US Compounder <span class="chev" aria-hidden="true">&#9662;</span></button><span class="pagesw-menu" id="pageSwMenu" hidden><a href="./"><span class="tick" aria-hidden="true"></span><b>Nifty Swing Desk</b><small>NSE &middot; swing setups, momentum and the paper books</small></a><a href="compounder.html" aria-current="page"><span class="tick" aria-hidden="true">&#10003;</span><b>US Compounder</b><small>US &middot; quality screen, a research view. The screen failed its test on 26 Dec 2026.</small></a></span></span> <button type="button" class="help" data-help="page" aria-label="About this page">?</button></h1>
       </div>
       <span id="pillTest" class="pill down" data-help="pillTest"><span class="dot"></span>Test: failed</span>
       <span id="pillPaper" class="pill" data-help="pillPaper"><span class="dot"></span>Paper record —</span>
       <span id="pillAsOf" class="pill" data-help="pillAsOf"><span class="dot"></span>Loading…</span>
-      <a class="pill link" href="./">&larr; Nifty Swing Desk</a>
     </div>
   </header>
 
@@ -340,6 +352,15 @@ footer{font-size:12px;color:var(--fg-3);line-height:1.5;max-width:90ch}
   getJson(TEST).then(renderTest).catch(function (e) { $('testBody').textContent = 'The test result could not be loaded (' + e.message + ').'; $('tiles').textContent = ''; });
   getJson(RECORD).then(function (R) { renderPaper(R); renderList(R); }).catch(function (e) { var none = /: 404$/.test(e.message); $('paperBody').textContent = none ? 'The weekly job has not written the record yet. It runs on Mondays; the first cohort is the first trading day of January 2027.' : 'The paper record could not be loaded (' + e.message + ').';
     $('listNote').textContent = none ? 'The weekly job has not written the list yet. It runs on Mondays.' : 'The list could not be loaded.'; $('pillAsOf').lastChild.textContent = 'No data yet'; });
+})();
+</script>
+<script>
+/* the page switcher on the title: opens on a click, closes on a click elsewhere or Escape */
+(function () { var b = document.getElementById('pageSwBtn'), m = document.getElementById('pageSwMenu'); if (!b || !m) return;
+  function set(open) { m.hidden = !open; b.setAttribute('aria-expanded', String(open)); }
+  b.addEventListener('click', function () { set(m.hidden); });
+  document.addEventListener('click', function (e) { if (!m.hidden && !m.contains(e.target) && !b.contains(e.target)) set(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !m.hidden) { set(false); b.focus(); } });
 })();
 </script>
 <script src="compounder-help.js"></script>
