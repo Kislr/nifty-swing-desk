@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { chart, readYear, yearsOnDisk, readAdjustments } from './compounder-prices-us.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const TOL = 0.002, BIG = 0.05, MIN_PRICE = 0.25, WINDOW = 273, LOOKBACK = 126, SKIP = 21, HIGH = 252, MIN_COMMON = 30, MAX_FETCH_ERRORS = 0.02, SPLIT_DAYS = 21;
+export const TOL = 0.002, BIG = 0.05, MIN_PRICE = 0.25, WINDOW = 273, LOOKBACK = 126, SKIP = 21, HIGH = 252, MIN_COMMON = 30, MAX_FETCH_ERRORS = 0.02, SPLIT_DAYS = 21, FAR = 10;
 const day = d => Date.parse(d + 'T00:00:00Z') / 86400000;
 const gone = e => e === 'not found' || e === 'no data';
 
@@ -90,8 +90,8 @@ export function tally(readings, quality = []) {
   for (const r of readings) {
     if (r.status === 'no fresh answer') { T.noFresh++; continue; } if (r.status === 'request failed') { T.failed++; continue; } if (r.status === 'too few common bars') { T.tooFew++; continue; }
     T.compared++; T.whole[r.whole]++; T.window[r.window]++;
-    if (r.retDiff != null) { T.ret.judged++; if (Math.abs(r.retDiff) > 1) T.ret.over1++; if (Math.abs(r.retDiff) > 10) T.ret.over10++; }
-    if (r.offHighDiff != null) { T.offHigh.judged++; if (Math.abs(r.offHighDiff) > 1) T.offHigh.over1++; if (Math.abs(r.offHighDiff) > 10) T.offHigh.over10++; }
+    if (r.retDiff != null) { T.ret.judged++; if (Math.abs(r.retDiff) > 1) T.ret.over1++; if (Math.abs(r.retDiff) > FAR) T.ret.over10++; }
+    if (r.offHighDiff != null) { T.offHigh.judged++; if (Math.abs(r.offHighDiff) > 1) T.offHigh.over1++; if (Math.abs(r.offHighDiff) > FAR) T.offHigh.over10++; }
     for (const b of r.big) T[b.inWindow ? 'largeInWindow' : 'largeEarlier'][b.split ? 'split' : 'noSplit']++;
     if (q.has(r.symbol)) { T.quality.compared++; if (r.window === 'large') T.quality.large++; if (r.window === 'small') T.quality.small++; if ((r.retDiff != null && Math.abs(r.retDiff) > 1) || (r.offHighDiff != null && Math.abs(r.offHighDiff) > 1)) T.quality.over1++; }
   }
@@ -115,6 +115,7 @@ export function reportLines(R) {
     `| ${LOOKBACK}-session return, skipping the last ${SKIP} | ${nf(T.ret.judged)} | ${nf(T.ret.over1)} | ${nf(T.ret.over10)} |`,
     `| % below the ${HIGH}-session high | ${nf(T.offHigh.judged)} | ${nf(T.offHigh.over1)} | ${nf(T.offHigh.over10)} |`, '',
     `This week's quality list (${T.quality.listed} names, ${T.quality.compared} compared): ${T.quality.large} with a split-sized step in the window, ${T.quality.small} with dividend-sized steps only, ${T.quality.over1} whose figures differ by more than a point.`, '',
+    ...figureLines(R.figures),
     '## The split-sized steps', '', '| | a split or spin-off on record within three weeks | none on record |', '|---|---:|---:|',
     `| inside the window | ${nf(T.largeInWindow.split)} | ${nf(T.largeInWindow.noSplit)} |`, `| earlier | ${nf(T.largeEarlier.split)} | ${nf(T.largeEarlier.noSplit)} |`, '',
     'A step with no split on record is a large one-off payout, a spin-off the source adjusts as a dividend, or unexplained.', '');
@@ -127,8 +128,17 @@ export function reportLines(R) {
     `- Days on which either close is under $${MIN_PRICE} are left out: at four decimals their ratio is rounding.`,
     '- A symbol the source no longer answers for cannot be checked; its stored history ends where it ended.',
     '- The paper record does not read the store for its returns, and the third hypothesis\'s test never did. This is about the weekly v0.2 report\'s momentum columns and anything later built on the store.', '',
-    '## The choice (owner)', '', '**Reload** the symbols with a split-sized step (their whole history written afresh — a one-off growth of the repository by about the size of those series), **or leave** them and say so on the weekly report. Dividend-sized steps are a difference of definition and can be left either way.', '');
+    ...(R.store.corrected
+      ? ['## The choice, as made (28 Dec 2026; README, C4b)', '', 'The store is **repaired where it is read**: a split-sized step is entered in `prices/adjustments.json`, every reader applies it, and the daily job records a new one before it overwrites the bars that show it. A split-sized step counted above is one the file does not hold yet — `node scripts/compounder-prices-us.mjs --adjust-from <this report\'s .json>` enters it. Dividend-sized steps are a difference of definition and are left.', '']
+      : ['## The choice (owner)', '', '**Reload** the symbols with a split-sized step (their whole history written afresh — a one-off growth of the repository by about the size of those series), **or leave** them and say so on the weekly report. Dividend-sized steps are a difference of definition and can be left either way.', '']));
   return L;
+}
+/** The symbols whose figures are more than ten points apart, named: a count alone does not say why. */
+export function figureLines(figures) {
+  if (!figures || !figures.length) return []; const pp = v => v == null ? '—' : v + '%'; const what = x => x.whole === 'large' ? 'split-sized' : x.whole === 'small' ? 'dividend-sized only' : 'none';
+  const L = [`### More than ${FAR} points apart (${figures.length} symbols${figures.length > 60 ? ', the first 60' : ''})`, '', '| symbol | steps found | largest | return, stored → fresh | below high, stored → fresh | days compared, from |', '|---|---:|---|---:|---:|---|'];
+  for (const x of figures.slice(0, 60)) L.push(`| ${x.symbol} | ${x.steps} | ${what(x)} | ${pp(x.stored.ret)} → ${pp(x.fresh.ret)} | ${pp(x.stored.offHigh)} → ${pp(x.fresh.offHigh)} | ${nf(x.common)}, ${x.first} |`);
+  L.push('', 'A symbol here with no step, or only dividend-sized ones, differs for another reason — single bars that are off without staying off, a run of days the two do not share, or several small steps that add up. It is to be read by hand.', ''); return L;
 }
 
 export async function main(argv = []) {
@@ -150,7 +160,9 @@ export async function main(argv = []) {
   if (T.failed > MAX_FETCH_ERRORS * T.symbols) { console.error(`${T.failed} of ${T.symbols} requests failed — more than ${MAX_FETCH_ERRORS * 100}%: nothing written. Run it again.`); for (const r of readings.filter(r => r.status === 'request failed').slice(0, 10)) console.error(`  ${r.symbol}: ${r.error}`); process.exitCode = 1; return null; }
   const large = readings.filter(r => r.status === 'compared' && r.whole === 'large').map(r => ({ symbol: r.symbol, big: r.big, stored: r.stored, fresh: r.fresh, retDiff: r.retDiff, offHighDiff: r.offHighDiff }))
     .sort((a, b) => Math.max(...b.big.map(x => Math.abs(x.size))) - Math.max(...a.big.map(x => Math.abs(x.size))));
-  const R = { stamp, range, store: { years: store.years, lastDate, symbols: symbols.length, corrected: store.corrected || 0 }, windowFrom, rules: { TOL, BIG, MIN_PRICE, WINDOW, LOOKBACK, SKIP, HIGH, MIN_COMMON }, tally: T, large,
+  const far = v => v != null && Math.abs(v) > FAR; const apart = r => Math.max(Math.abs(r.retDiff || 0), Math.abs(r.offHighDiff || 0));
+  const figures = readings.filter(r => r.status === 'compared' && (far(r.retDiff) || far(r.offHighDiff))).sort((a, b) => apart(b) - apart(a)).map(r => ({ symbol: r.symbol, steps: r.steps, whole: r.whole, window: r.window, common: r.common, first: r.first, last: r.last, stored: r.stored, fresh: r.fresh, retDiff: r.retDiff, offHighDiff: r.offHighDiff }));
+  const R = { stamp, range, store: { years: store.years, lastDate, symbols: symbols.length, corrected: store.corrected || 0 }, windowFrom, rules: { TOL, BIG, MIN_PRICE, WINDOW, LOOKBACK, SKIP, HIGH, MIN_COMMON }, tally: T, large, figures,
     notCompared: readings.filter(r => r.status !== 'compared').map(r => ({ symbol: r.symbol, status: r.status, error: r.error || null })) };
   await fs.mkdir(out, { recursive: true }); await fs.writeFile(path.join(out, `compounder-store-check-${stamp}.md`), reportLines(R).join('\n')); await fs.writeFile(path.join(out, `compounder-store-check-${stamp}.json`), JSON.stringify(R, null, 1));
   console.log(`whole history: agrees ${T.whole.agrees}, dividend-sized only ${T.whole.small}, split-sized ${T.whole.large}`);
