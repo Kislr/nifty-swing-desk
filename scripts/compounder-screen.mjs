@@ -12,10 +12,21 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const C = require(path.join(ROOT, 'compounder.js'));
 const args = process.argv.slice(2); const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 && args[i + 1] ? args[i + 1] : d; };
 const market = opt('market', 'us'); const asOf = opt('asof', new Date().toISOString().slice(0, 10));
+const isLive = asOf === new Date().toISOString().slice(0, 10) && !args.includes('--no-sec');
 
 const screen = JSON.parse(await fs.readFile(path.join(ROOT, 'compounder', 'screen.json'), 'utf8'));
 const dir = path.join(ROOT, 'compounder', 'data', market);
 const universe = JSON.parse(await fs.readFile(path.join(dir, 'universe.json'), 'utf8'));
+// A ticker that has passed to another filer (README, C4e — 29 Dec 2026). The universe is a quarter old at worst; a company bought since
+// keeps its ticker here while SEC's list of today gives that ticker to its buyer — and the price store, which follows the symbol, goes on
+// with the buyer's prices. Such a company is no longer the listed one: it is taken out before anything is priced or ranked, and named in
+// the report. Only for a run as of today, with one request to SEC; if the list cannot be read the run goes on without the guard and says so.
+let passed = [], guard = isLive && market === 'us' ? 'not read' : 'not asked';
+if (guard === 'not read') { try { const { secTickers, passedTickers } = await import('./compounder-paper.mjs'); const maps = await secTickers((u, o) => fetch(u, Object.assign({}, o, { signal: AbortSignal.timeout(20000) })));
+    passed = passedTickers(universe.companies, maps.ownerOf);
+    if (passed.length > 25) { guard = 'too many'; console.log(`SEC's list gives ${passed.length} of the universe's tickers to another filer — more than a quarter's changes could be: none is taken out, and the list is to be looked at`); passed = []; }   // a list that disagrees this much is more likely wrong than right
+    else { guard = 'read'; const gone = new Set(passed.map(p => p.cik)); universe.companies = universe.companies.filter(c => !gone.has(c.cik)); }
+  } catch (e) { console.log(`SEC's ticker list was not read (${e.message || e}): no company is taken out for a ticker that has passed to another filer`); } }
 const facts = {}; for (const f of await fs.readdir(path.join(dir, 'facts'))) if (f.endsWith('.json')) Object.assign(facts, JSON.parse(await fs.readFile(path.join(dir, 'facts', f), 'utf8')));
 
 // Prices (optional): compounder/data/<market>/prices/YYYY.json (or the older .json.gz) in the desk's history shape → bars via engine.buildBars.
@@ -56,6 +67,7 @@ const slim = r => ({ rank: r.rank, cik: r.cik, ticker: r.ticker, name: r.name, s
   price: r.price, priceDate: r.priceDate, avgTurnover: r.avgTurnover, illiquid: r.illiquid, momentum: r.momentum, moving: r.moving,
   traits: Object.fromEntries(Object.entries(r.traits).map(([k, t]) => [k, { pass: t.pass, value: t.value, series: t.series, dilution: t.dilution, why: t.why }])) });
 const out = { asOf, market, screenVersion: S.screenVersion, dataVintage: universe.asOf, priceVintage: priceMeta, counts: S.counts, capNote: bars ? 'cap = last close × cover-page shares (diluted FY-average shares for dual-class filers with no cover-page total); public float where no price' : 'no price feed yet: cap = 10-K public float', momentum: mom,
+  tickerGuard: guard, tickerPassed: passed,
   quality: S.quality.map(slim), nearMiss: S.nearMiss.map(slim), allPassersOutOfBand: S.universe.filter(r => r.ok && r.inBand === false).map(slim), illiquidPassers: S.universe.filter(r => r.ok && r.inBand !== false && r.illiquid === true).map(slim) };
 const isToday = asOf === new Date().toISOString().slice(0, 10);
 await fs.writeFile(path.join(dir, isToday ? 'screen-latest.json' : `screen-${asOf}.json`), JSON.stringify(out));
@@ -63,6 +75,7 @@ await fs.writeFile(path.join(dir, isToday ? 'screen-latest.json' : `screen-${asO
 const M = screen.markets[market]; const L = [];
 L.push(`# Compounder screen — ${M.name}, as of ${asOf}`, '', `Screen v${screen.version} on the EDGAR store of ${universe.asOf}${bars ? ` and prices to ${mom ? mom.date : priceMeta}` : ''}. **Research aid, not investment advice.** ${bars ? `Market cap = last close × cover-page shares, or × diluted FY-average shares for dual-class filers whose cover-page count is tagged per class (${S.counts.pricedRows} companies priced); liquidity floor $${M.minAvgDailyDollarVolume}M average daily turnover.` : 'Market cap here is the 10-K public float (no price feed yet).'} The cap band is $${M.marketCap.min}M–$${M.marketCap.max}M.`, '');
 L.push(`## Funnel`, '', `| step | companies |`, `|---|---|`, `| screenable (10-K filers, non-financial) | ${S.counts.screened} |`, `| with 5+ fiscal years filed by ${asOf} | ${S.counts.enoughYears} |`, `| pass all five traits | ${S.counts.passAll} |`, `| …and inside the cap band and liquid (the quality list) | ${S.counts.inBand} |`, `| pass but below the liquidity floor | ${S.counts.illiquidPassers} |`, `| four passes, one trait not applicable (near-miss) | ${S.counts.nearMiss} |`, '');
+L.push(guard === 'read' ? `**Taken out before screening — the ticker now belongs to another filer on SEC's list (${passed.length}):** ${passed.map(p => `${p.ticker} (${p.name}; SEC ${p.cik} → ${p.to})`).join(', ') || 'none'}. Such a company has been bought or has given up its symbol since the universe was built; the prices on file under the symbol are no longer its own.` : guard === 'not read' || guard === 'too many' ? `**The ticker guard did not run:** SEC's ticker list ${guard === 'too many' ? 'disagreed with the universe on more than 25 tickers and was not trusted' : 'could not be read'}, so no company was taken out for a ticker that has passed to another filer.` : '', '');
 L.push(`Failed by trait (a company can fail several): ${Object.entries(S.counts.failedBy).map(([k, v]) => `${k} ${v}`).join(', ')}.`, `Not applicable by trait: ${Object.entries(S.counts.naBy).map(([k, v]) => `${k} ${v}`).join(', ')}.`, '');
 L.push(`## Quality list (${S.quality.length})`, '', `| # | ticker | company | industry | ROCE med | GM | 5y rev CAGR | shares 5y | OCF/NI | net debt/EBITDA | cap $M | latest FY |${mom ? ' 6m mom | off high | moving |' : ''}`, `|---|---|---|---|---|---|---|---|---|---|---|---|${mom ? '---|---|---|' : ''}`);
 const tl = t => `[${t}](https://stockanalysis.com/stocks/${String(t).toLowerCase().replace(/\./g, '-')}/)`;   // out-link to a live quote page
