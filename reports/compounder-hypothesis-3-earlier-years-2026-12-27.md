@@ -145,3 +145,40 @@ Addendum 2 says how the choice between the two share counts is made: measured, c
 **What is known about the yardstick, from the count of 28 Dec on 2015–2025** (`reports/compounder-h3-splitcount-2026-12-28.md`; README, C1 and C1c): once per company and report, the corrected count was the closer 238 times and the report's own 32. The misses sat in the large splits, where a reverse split often comes with heavy issuance and the next report's count can lie nearer the old figure even when the correction was right on the day. So the measure can be wrong in single cases; it is used because nothing better is on file, and because it is fixed before the run.
 
 Nothing else in this file changes.
+
+## Addendum 8 — 29 Dec 2026: the field table, read at Sharadar's own documentation
+
+**Read on 29 Dec 2026 in the owner's browser, not signed in and with no key:** `sharadar.com/docs/fundamentals` (the table's dimensions, its time-indexing and the description of each of its 112 indicators), `sharadar.com/docs/daily`, and the database's page on Nasdaq Data Link. What follows paraphrases; the file itself is the check — at the load every column named here is to be looked for by name, and a missing one stops the load. This replaces item 2 of "What has to differ", which said the fields would be taken "by the same name": for one of them that would have been wrong.
+
+**The rows used.** The annual as-reported dimension (ARY): restatements left out, each row indexed to the day its form 10 filing reached the SEC. A fiscal year is visible to the screen from that day, as in the repository's own store. More than one filing can give more than one row for a period: the row first filed is kept. A company that catches up on several late reports in one day shows only the latest of them, so a year can be missing from its history; the missing years are counted at the load and reported.
+
+| the screen's figure | Sharadar's field | where the two are known to differ, and what the adapter does |
+|---|---|---|
+| fiscal year end | report period | — |
+| filed | the date key (the SEC filing date in this dimension) | — |
+| revenue | revenue | given as 0 where the statements have no such line; the screen already treats a revenue of 0 as not usable |
+| cost of revenue, gross profit | cost of revenue, gross profit | the cost is given as 0 where the statements have no such line, which would make gross profit equal revenue. **Where the cost is 0 both are handed over as not given**, as in the store, where such a company has neither. The gross-margin trait is off in v0.3; this matters for the control, which ranks on gross profit ÷ assets |
+| operating profit (the store's `ebit`, EDGAR's `OperatingIncomeLoss`) | **operating income — not the field Sharadar calls EBIT** | Sharadar's EBIT is net income with interest and tax added back, so it takes in non-operating items. Its operating income is computed — gross profit less operating expenses — where the store has the company's own reported line; a company that reports no such line has none in the store and has one here |
+| net income | net income (to the parent, before preferred dividends) | the store falls back to consolidated profit where the parent's is not tagged |
+| operating cash flow | net cash flow from operations | — |
+| depreciation and amortisation | depreciation, amortisation and accretion | 0 where not reported; the screen already reads a missing figure as 0 here |
+| total assets | total assets | — |
+| current liabilities | current liabilities | blank for a company without a classified balance sheet (about a fifth of the file, mostly financial firms): ROCE is then not computable, as in the store |
+| cash | cash and equivalents | 0 where the statements have no such line, where the store has nothing and the leverage trait is not applicable. Left as Sharadar gives it; expected to be rare outside the excluded financial codes |
+| debt | **total debt only** | the current and non-current parts are given as 0 for a company without a classified balance sheet even when it has debt, and the screen adds the two parts before it looks at the total — so only the total is handed over. Sharadar's debt includes capital-lease and, by its description, operating-lease obligations, which US companies have carried on the balance sheet only since 2019: from then on it is more than the store's debt tags hold. In 2003–2013 operating leases were not on balance sheets |
+| diluted share count (the year's weighted average) | weighted average diluted shares; the weighted average basic count where it is missing | the store has the same fallback. Whether these are adjusted for later splits is **not stated** — measured, below |
+| share count for market value | the cover-page count × the share factor | **stated to be "after adjustment for stock splits"** — see below. The share factor is 1 except for a depositary receipt of other than one share and for a share class with a different share of earnings; the first kind is left out of the universe already |
+
+**Currency.** A company that does not report in dollars has its statements in its own currency. Every trait of the screen is a ratio within one set of statements, and market value is the dollar price times a share count, so nothing is converted.
+
+**The share count (addendum 2; addendum 7).** Sharadar's cover-page count is described as adjusted for stock splits; its price is adjusted for splits and not for dividends; its market value is the product of the two and the share factor, struck on the filing day in the fundamentals table and on each trading day in the daily table. So:
+
+1. **The file's own market value is not used as the yardstick of addendum 2** (item 6 of addendum 7, settled): in the fundamentals table it is dated on the filing day, up to fifteen months before a cohort; in the daily table it is the vendor's own adjusted count times its price — the corrected arithmetic itself, not an independent check on it.
+2. **Item 7 of addendum 7 said too much, and is withdrawn.** It said that if the vendor had already adjusted the counts, the measure would be empty. It is not. The adapter hands the screen each report's count brought back to the report's own day by the splits on file; the corrected count at a cohort's date is then the vendor's adjusted figure, and the yardstick is the vendor's adjusted figure of the next report. If the vendor adjusted a report whose count already held the split, its figure for that report is wrong by the split's ratio and stands apart from the next report's — and the measure says the report's own count is the closer. What the measure audits here is the vendor's adjustment of one report against the next. What it cannot see is an error the two reports share.
+3. **The check at the load stays** (README, D2): on 2015–2025 the repository's own store has the cover-page count each report gave. The file's count, brought back by the splits on file, is set against it for the companies with a split after a report. It says whether "adjusted" means what it is taken to mean here, before anything rests on it. The same is done for the weighted counts, which the documentation leaves unsaid.
+
+**What the check of the two stores (addendum 1, item 4) should be expected to show, said before it is run:** the two stores are not two copies of one thing. Operating profit is the company's own line in one and a computed one in the other; debt includes lease obligations in one and not the other from 2019; a company with no operating-income line, or reporting in another currency, is screenable in one and not the other. The check reports, gate by gate, how often the two agree, so that a shortfall can be laid to its cause. Its bars are unchanged.
+
+**Each choice in the table is the session's reading and the owner's to overrule before the load.** With this addendum the file is final.
+
+Nothing else in this file changes.
