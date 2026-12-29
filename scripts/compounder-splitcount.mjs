@@ -23,6 +23,9 @@
  * 1/value. The reading the prices bear out is the one used, and the tally is in the report. If fewer than 20 splits can be judged,
  * or fewer than 90% of those agree, the script stops and says so.
  *
+ * README, D0b: countCheck() below is the measure the earlier-years run makes before any return — which of the two share counts is the
+ * closer to an independent one, company-cohort by company-cohort. It is called by compounder-h3.mjs (--share-count measured).
+ *
  * Writes reports/compounder-h3-splitcount-DATE.md and .json — counts only: no ticker, no name, no SEC number — and, beside the store
  * and never in git, splitcount-detail.json with the companies behind each count. No dependencies; Node 20+. */
 import fs from 'node:fs/promises';
@@ -88,6 +91,51 @@ export function accuracy(stale, facts, F, splits = null) {
     tick('size', SIZES.find(s => Math.abs(Math.log(f)) < s[1])[0], which); tick('kind', kind === 'sharesOut' ? 'the cover-page count' : 'the year\'s average diluted count', which);
     const first = splits && (splits.get(h.series) || []).find(s => s.date > y.filed); if (first) { const days = (Date.parse(first.date) - Date.parse(y.filed)) / 86400000; tick('gap', GAPS.find(g => days <= g[1])[0], which); } }
   return out;
+}
+/** README, D0b — which share count decides a run, measured before any return is computed (earlier-years file, addendum 2, 27 Dec 2026).
+ *  `cases`: every company-cohort whose two market values differ — [{ date, cik, series, latestFiled, price, inBand }], `inBand` being
+ *  'own', 'corrected', 'both' or null: which arithmetic puts the company in the benchmark that day. Each of the two share counts — the
+ *  report's own, and that count brought up to the cohort's date by the splits on file — is set against an independent one:
+ *    - `fileValue({ cik, series, date })` → a market value in dollars from the file itself, or null. The caller gives it only when
+ *      the field table (README, D1) has settled that the file's field is dated on or near the cohort's date and owes nothing to
+ *      either arithmetic; without it, or where it gives nothing,
+ *    - the share count of the first annual report filed after the cohort's date that gives a count of the same kind. Later
+ *      information audits a figure here; it never chooses a holding.
+ *  A case with another split on file between the cohort's date and that next report is not judged: the yardstick would have to be
+ *  brought back by the same split file that is on trial. It is judged beside, with the count brought back, and decides nothing.
+ *  The arithmetic closer in more of the judged company-cohorts decides. Level, or nothing to judge by: the corrected count
+ *  stands (addendum 2, item 1). → counts only, and `detail` — the companies behind them, for the file beside the store. */
+export function countCheck(cases, facts, F, { fileValue = null } = {}) {
+  const blank = () => ({ corrected: 0, own: 0, tie: 0 });
+  const K = { cases: 0, judged: 0, corrected: 0, own: 0, tie: 0, notJudged: { noCount: 0, noNext: 0, furtherSplit: 0 }, further: blank(), perReport: blank(), inBand: Object.assign({ cases: 0 }, blank()), by: { size: {}, direction: {}, how: {} }, usedFileValue: !!fileValue };
+  const detail = []; const seenReport = new Set(); const yearsOf = new Map();
+  const tick = (group, label, which) => { const g = K.by[group][label] || (K.by[group][label] = blank()); g[which]++; };
+  for (const h of cases) {
+    let all = yearsOf.get(h.cik); if (!all) { const co = facts[h.cik]; all = co ? C.visibleYears(co, '9999-12-31') : []; yearsOf.set(h.cik, all); }
+    const y = all.find(z => z.filed === h.latestFiled) || null; const [kind, s0] = sharesOf(y); const f = y ? F(h.series, y.filed, h.date) : 1;
+    if (!(f > 0) || f === 1) continue;
+    K.cases++; if (h.inBand) K.inBand.cases++;
+    const row = { date: h.date, cik: h.cik, series: h.series, reportFiled: h.latestFiled, factor: +f.toPrecision(6), inBand: h.inBand || null, how: null, closer: null };
+    detail.push(row);
+    if (!s0) { K.notJudged.noCount++; row.closer = 'no count'; continue; }
+    let dc = null, dn = null, how = null;
+    const v = fileValue && h.price > 0 ? fileValue({ cik: h.cik, series: h.series, date: h.date }) : null;
+    if (v > 0) { how = 'the file\'s own market value'; dc = Math.abs(Math.log(v / (h.price * s0 * f))); dn = Math.abs(Math.log(v / (h.price * s0))); }
+    else {
+      const next = all.find(z => z.filed > h.date && z[kind] && z[kind].v > 0);
+      if (!next) { K.notJudged.noNext++; row.closer = 'no later report'; continue; }
+      const g = F(h.series, h.date, next.filed); const n = next[kind].v / (g > 0 ? g : 1);
+      dc = Math.abs(Math.log(n / (s0 * f))); dn = Math.abs(Math.log(n / s0)); how = 'the next annual report\'s count'; row.nextFiled = next.filed;
+      if (g !== 1) { const w = Math.abs(dc - dn) < 1e-9 ? 'tie' : dc < dn ? 'corrected' : 'own'; K.notJudged.furtherSplit++; K.further[w]++; row.how = how; row.closer = 'not judged: a further split before the next report (brought back: ' + w + ')'; continue; }
+    }
+    const which = Math.abs(dc - dn) < 1e-9 ? 'tie' : dc < dn ? 'corrected' : 'own';
+    K.judged++; K[which]++; row.how = how; row.closer = which; if (h.inBand) K.inBand[which]++;
+    const key = h.cik + '|' + h.latestFiled + '|' + row.factor; if (!seenReport.has(key)) { seenReport.add(key); K.perReport[which]++; }
+    if (which !== 'tie') { tick('size', SIZES.find(z => Math.abs(Math.log(f)) < z[1])[0], which); tick('direction', f > 1 ? 'forward splits' : 'reverse splits', which); tick('how', how, which); }
+  }
+  K.decides = K.own > K.corrected ? 'reported' : 'corrected';
+  K.why = K.own !== K.corrected ? 'measured' : K.judged ? 'level' : 'nothing to judge by';
+  return Object.assign(K, { detail });
 }
 /** The two memberships set against each other. `A` the test's own, `B` with the count brought up; both from run({ membersOnly }). */
 export function compare(A, B, F) {
