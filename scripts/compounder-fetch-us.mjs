@@ -140,15 +140,17 @@ async function sec(url, tries = 4) {
 /** The departed filers the screen could have held, as universe entries: the survivor count's own definition (departedInBand — an annual
  *  report in the 456 days before a cohort date, not in the store, not a financial, a reported float inside $300M–$10B), in CIK order.
  *  No ticker: EDGAR does not keep one for a filer that has left, and the price series is tied to the filer by the Sharadar loader. */
-export function departedList({ universe, survivors, dates = cohortDates() }) {
+export function departedList({ universe, survivors, dates = cohortDates(), renumbered = [] }) {
   if (!survivors || !survivors.filings || !survivors.departed) return [];
   const band = departedInBand({ filings: survivors.filings, universe, departed: survivors.departed, dates });
-  return [...band.entries()].sort((a, b) => a[0] - b[0]).map(([cik, e]) => { const d = survivors.departed[cik] || {}, f = survivors.filings[cik] || {};
+  // the old number of a company that carries on under a new one (renumbered.json; README, C4f) has not departed: its fiscal years stay in the store as that company's
+  const carriesOn = new Set(renumbered.map(c => Number(c.cik)));
+  return [...band.entries()].filter(([cik]) => !carriesOn.has(Number(cik))).sort((a, b) => a[0] - b[0]).map(([cik, e]) => { const d = survivors.departed[cik] || {}, f = survivors.filings[cik] || {};
     return { cik, ticker: null, tickers: [], name: d.name || e.name || null, exchange: null, sic: d.sic == null ? null : d.sic, sicDesc: d.sicDesc || null, fye: null, state: d.state || null, annualForm: '10-K', financial: false, domestic: true,
       departed: true, cohorts: e.dates.length, firstCohort: e.dates[0], lastCohort: e.dates[e.dates.length - 1], form25: !!e.form25, lastAnnual: (f.annual || []).slice(-1)[0] || null }; });
 }
 /** universe.json with its `departed` list written from survivors.json; `companies`, `count` and `screenable` as they were. Returns the document. */
-export function withDeparted(universe, survivors) { const list = departedList({ universe, survivors }); const doc = Object.assign({}, universe); delete doc.departed; delete doc.departedAsOf; delete doc.departedCount;
+export function withDeparted(universe, survivors, renumbered = []) { const list = departedList({ universe, survivors, renumbered }); const doc = Object.assign({}, universe); delete doc.departed; delete doc.departedAsOf; delete doc.departedCount;
   if (!list.length) return doc; return Object.assign(doc, { departedAsOf: survivors.asOf || null, departedCount: list.length, departed: list }); }
 const readSurvivors = async () => JSON.parse(await fs.readFile(path.join(OUT, 'survivors.json'), 'utf8').catch(() => 'null'));
 
@@ -177,7 +179,7 @@ export async function buildUniverse() {
   }
   await fs.mkdir(OUT, { recursive: true });
   const doc = withDeparted({ asOf: new Date().toISOString().slice(0, 10), source: 'sec.gov company_tickers_exchange.json + data.sec.gov submissions', count: out.length,
-    screenable: out.filter(c => c.domestic && !c.financial).length, companies: out }, await readSurvivors());   // the departed list is written again from survivors.json, so a rebuild does not drop it (15 Dec 2026)
+    screenable: out.filter(c => c.domestic && !c.financial).length, companies: out }, await readSurvivors(), await readRenumbered(path.join(OUT, 'renumbered.json')));   // the departed list is written again from survivors.json, so a rebuild does not drop it (15 Dec 2026)
   await fs.writeFile(path.join(OUT, 'universe.json'), JSON.stringify(doc));
   console.log(`wrote universe.json: ${doc.count} filers, ${doc.screenable} screenable (10-K filers, non-financial)${doc.departed ? `; ${doc.departedCount} departed filers kept beside them` : ''}${inherited ? `; ${inherited} with the annual form of the SEC number it took over from (renumbered.json)` : ''}`);
   return doc;
@@ -248,7 +250,7 @@ if (isMain) {
     if (doUni) uni = await buildUniverse();
     if (doDep || doDepFacts) { if (!uni) uni = JSON.parse(await fs.readFile(path.join(OUT, 'universe.json'), 'utf8'));
       if (doDep || !uni.departed) { const sv = await readSurvivors(); if (!sv) { console.error('compounder/data/us/survivors.json not found — run node scripts/compounder-survivors-us.mjs first'); process.exit(2); }
-        uni = withDeparted(uni, sv); await fs.writeFile(path.join(OUT, 'universe.json'), JSON.stringify(uni)); console.log(`universe.json: ${uni.count} filers and ${uni.screenable} screenable as before; ${uni.departedCount || 0} departed filers written beside them (survivors.json as of ${sv.asOf})`); }
+        uni = withDeparted(uni, sv, await readRenumbered(path.join(OUT, 'renumbered.json'))); await fs.writeFile(path.join(OUT, 'universe.json'), JSON.stringify(uni)); console.log(`universe.json: ${uni.count} filers and ${uni.screenable} screenable as before; ${uni.departedCount || 0} departed filers written beside them (survivors.json as of ${sv.asOf})`); }
       if (doDepFacts) { const ciks = opt('cik') ? opt('cik').split(',').map(Number) : null; await buildFacts(uni, { limit: Number(opt('limit', 0)) || null, ciks, fresh: flag('fresh'), departed: true }); } }
     if (doFacts) {
       if (!uni) uni = JSON.parse(await fs.readFile(path.join(OUT, 'universe.json'), 'utf8'));
