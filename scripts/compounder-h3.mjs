@@ -6,6 +6,11 @@
  *   options: --store <the loader's store>  --data <universe.json and facts/>  --out reports  --screen <file>  --from 2015-01-01
  *            --to 2025-10-31  --deciles 10  --cost 0.0025  --no-name-matches  --made-up  --vetted <file>
  *            --close-at-end   a series' end date closes a holding there (README, D0c; for the earlier-years run — the test of 26 Dec 2026 was made without it)
+ *            --share-count reported|corrected|measured   which share count a market value uses (README, D0b; earlier-years file, addendum 2).
+ *                             reported: the annual report's own — the default, and the test of 26 Dec 2026. corrected: brought up to the date by
+ *                             the splits on file. measured: each is set against an independent count before any return is computed, the closer
+ *                             in more company-cohorts decides, and the other is run beside the rows. The last two need --actions FILE (Sharadar's
+ *                             actions download) and take --convention direct|inverse where the prices do not settle a split's direction.
  * Ties (26 Dec 2026, owner): a filer the loader tied to the series Sharadar files under another SEC number (how: 'tie', from
  * <data>/listing-ties.json) is used as it stands, up to the entry's `until` where it has one; where two filers not tied by CIK share a
  * series on a date, the one whose annual report is the newer stands. Beside the rows, deciding nothing: rows 1 and 2 without the series
@@ -249,20 +254,27 @@ export async function run(o) {
      A market value is the close × the share count of the latest annual report; after a split dated later than that report the count is
      stale by the split's ratio. With o.splitFactor(series, reportFiled, date) the count is brought up to the date: screenAt multiplies
      price by shares, so the ratio goes on the price it is given. Used by scripts/compounder-splitcount.mjs, which counts and computes no return. */
+  // o.shareCount (README, D0b): 'reported' — the test of 26 Dec; 'corrected' — brought up to the date; 'measured' — settled below by countCheck, before any return.
+  // BRING says which the rows are computed with; the other arithmetic is run beside them and decides nothing.
+  const mode = o.shareCount || (o.splitFactor ? 'corrected' : 'reported'); if (!['reported', 'corrected', 'measured'].includes(mode)) throw new Error(`--share-count is reported, corrected or measured, not "${mode}"`);
+  let F = o.splitFactor || null, convention = null;
+  if (mode !== 'reported' && !F) { if (!o.splits) throw new Error(`--share-count ${mode} needs the splits: pass --actions FILE, Sharadar's actions download (the .zip as downloaded, or .csv)`);
+    const SC = await import('./compounder-splitcount.mjs'); const tally = SC.detectConvention(o.splits, P); const used = SC.chooseConvention(tally, o.convention || null); F = SC.factorFn(o.splits, used); convention = { tally, used, forced: !!o.convention }; }
+  let BRING = mode === 'corrected';
   const splitCache = new Map();
   function splitPrices(PA, date) {
     let out = splitCache.get(date); if (out) return out; out = {};
-    for (const [cik, p] of Object.entries(PA.prices)) { const co = facts[cik]; const ys = co ? C.visibleYears(co, date) : []; const y = ys[ys.length - 1]; const f = y ? o.splitFactor(p.series, y.filed, date) : 1; out[cik] = f > 0 && f !== 1 ? Object.assign({}, p, { price: p.price * f }) : p; }
+    for (const [cik, p] of Object.entries(PA.prices)) { const co = facts[cik]; const ys = co ? C.visibleYears(co, date) : []; const y = ys[ys.length - 1]; const f = y ? F(p.series, y.filed, date) : 1; out[cik] = f > 0 && f !== 1 ? Object.assign({}, p, { price: p.price * f }) : p; }
     splitCache.set(date, out); return out;
   }
   /** One cohort under one screen definition and one universe: the ranked rows, each with its series, decile and control decile. */
   const rowCache = new WeakMap();
-  function cohortRows(date, scr, survivorsOnly) {
-    let byScr = rowCache.get(scr); if (!byScr) rowCache.set(scr, byScr = new Map()); const key = (survivorsOnly ? 's:' : 'a:') + date; if (byScr.has(key)) return byScr.get(key);
-    const out = cohortRowsFresh(date, scr, survivorsOnly); byScr.set(key, out); return out;
+  function cohortRows(date, scr, survivorsOnly, bring = BRING) {
+    let byScr = rowCache.get(scr); if (!byScr) rowCache.set(scr, byScr = new Map()); const key = (survivorsOnly ? 's:' : 'a:') + (bring ? 'b:' : '') + date; if (byScr.has(key)) return byScr.get(key);
+    const out = cohortRowsFresh(date, scr, survivorsOnly, bring); byScr.set(key, out); return out;
   }
-  function cohortRowsFresh(date, scr, survivorsOnly) {
-    const i = pos.get(date); const PA = pricesAt(i); const S = C.screenAt(store, scr, date, 'us', o.splitFactor ? splitPrices(PA, date) : PA.prices);
+  function cohortRowsFresh(date, scr, survivorsOnly, bring) {
+    const i = pos.get(date); const PA = pricesAt(i); const S = C.screenAt(store, scr, date, 'us', bring ? splitPrices(PA, date) : PA.prices);
     const all = S.universe.filter(r => !survivorsOnly || !isDeparted.has(r.cik));
     const active = all.filter(r => !r.reason && r.latestFiled && r.latestFiled >= addDays(date, -ACTIVE_DAYS)); const priced0 = active.filter(r => r.price != null);
     // one series, one company (26 Dec 2026): a filer tied by name is left out on a date its series is priced for a filer tied by CIK — the registrant that took the listing over
@@ -273,8 +285,17 @@ export async function run(o) {
     const ranked = C.rankUniverse(priced.filter(r => r.inBand === true && r.illiquid !== true), D, 'pass-first', scr.composite);
     for (const r of ranked) { r.series = PA.prices[r.cik].series; r.how = PA.prices[r.cik].how; r.gpa = gpa(r.cik, date); }
     const byGpa = ranked.slice().sort((a, b) => (b.gpa == null ? -Infinity : b.gpa) - (a.gpa == null ? -Infinity : a.gpa)); byGpa.forEach((r, k) => { r.ctlDecile = Math.min(D, Math.floor(k * D / ranked.length) + 1); });
-    return { date, i, e: exitOf(date), ranked, counts: { screened: all.length, active: active.length, priced: priced.length, ranked: ranked.length, departedRanked: ranked.filter(r => isDeparted.has(r.cik)).length, byName: ranked.filter(r => byName(r.how)).length, byTie: ranked.filter(r => r.how === 'tie').length, sharedSeries: priced0.length - priced.length, offExchange: PA.stat.offExchange, noGpa: ranked.filter(r => r.gpa == null).length } };
+    return { date, i, e: exitOf(date), ranked, priced, counts: { screened: all.length, active: active.length, priced: priced.length, ranked: ranked.length, departedRanked: ranked.filter(r => isDeparted.has(r.cik)).length, byName: ranked.filter(r => byName(r.how)).length, byTie: ranked.filter(r => r.how === 'tie').length, sharedSeries: priced0.length - priced.length, offExchange: PA.stat.offExchange, noGpa: ranked.filter(r => r.gpa == null).length } };
   }
+  /* README, D0b — before any return is computed: every company-cohort whose two market values differ, each count against an independent one.
+     The cases are the companies the screen could have held that day — screenable, active, priced — with a split on file between the report and the date. */
+  let shareCheck = null;
+  if (mode === 'measured') { const SC = await import('./compounder-splitcount.mjs'); const cases = [];
+    for (const d of cohortDates) { const a = cohortRows(d, screen, false, false), b = cohortRows(d, screen, false, true); const inA = new Set(a.ranked.map(r => r.cik)), inB = new Set(b.ranked.map(r => r.cik)); const PA = pricesAt(a.i);
+      for (const r of a.priced) { const p = PA.prices[r.cik]; const f = F(p.series, r.latestFiled, d); if (!(f > 0) || f === 1) continue;
+        cases.push({ date: d, cik: r.cik, series: p.series, latestFiled: r.latestFiled, price: p.price, inBand: inA.has(r.cik) ? (inB.has(r.cik) ? 'both' : 'own') : inB.has(r.cik) ? 'corrected' : null }); } }
+    shareCheck = SC.countCheck(cases, facts, F, { fileValue: o.marketValue || null }); BRING = shareCheck.decides === 'corrected';
+    log(`share count, measured before any return: ${shareCheck.cases} company-cohorts differ; corrected closer ${shareCheck.corrected}, the report's own closer ${shareCheck.own}, level ${shareCheck.tie} → the ${BRING ? 'corrected' : "report's own"} count decides (${shareCheck.why})`); }
   // who is in each cohort and nothing else: no path, no leg, no return (scripts/compounder-splitcount.mjs)
   if (o.membersOnly) return { membersOnly: true, cohortDates, madeUp, cohorts: cohortDates.map(d => { const c = cohortRows(d, screen, false); return { date: d, counts: c.counts, rows: c.ranked.map(r => ({ cik: r.cik, series: r.series, decile: r.decile, cap: r.cap, latestFiled: r.latestFiled })) }; }) };
   const PICK = { bench: () => true, top: r => r.decile === 1, bottom: r => r.decile === D, quality: r => r.ok, control: r => r.ctlDecile === 1 && r.gpa != null };
@@ -304,6 +325,10 @@ export async function run(o) {
   const info = ['top', 'bottom', 'quality', 'control'];
   const row1 = runRow({ keys: info, keepCohorts: true }); log(`row 1 (main convention): ${Math.round((Date.now() - t0) / 1000)}s`);
   const row2 = runRow({ keys: info, pessimistic: true });
+  /* beside the rows, deciding nothing (README, D0b): rows 1 and 2 with the other share count */
+  let otherCount = null;
+  if (mode !== 'reported') { BRING = !BRING; const a = runRow({}), b = runRow({ pessimistic: true }); BRING = !BRING; const sum = k => a.cohorts.reduce((n, c) => n + c.n[k], 0);
+    otherCount = { which: BRING ? 'reported' : 'corrected', main: slim(a.tests.top), pessimistic: slim(b.tests.top), stats: { main: { top: a.stats.top, bench: a.stats.bench }, pessimistic: { top: b.stats.top, bench: b.stats.bench } }, holdings: { bench: sum('bench'), top: sum('top') } }; }
   const surv1 = runRow({ keys: ['top', 'control'], survivorsOnly: true }), surv2 = runRow({ keys: ['top', 'control'], survivorsOnly: true, pessimistic: true });
   /* beside the rows, deciding nothing (26 Dec 2026): rows 1 and 2 again with the holdings taken out of every portfolio and the benchmark whose series is one the
      cross-check left apart from the Yahoo store with no action of Sharadar's to explain it — the list is holes-detail.json beside the store, written by compounder-holes.mjs */
@@ -330,11 +355,11 @@ export async function run(o) {
   const closedAtEnd = { bench: 0, top: 0 }; for (const c of row1.cohorts) for (const r of c.rows) { const p = pathOf(r.series, pos.get(c.date), exitOf(c.date), r.cik); if (p && p.kc >= 0 && p.why === 'series end date') { closedAtEnd.bench++; if (PICK.top(r)) closedAtEnd.top++; } }   // company-cohorts on row 1 (README, D0c)
 
   const stamp = o.stamp || new Date().toISOString().slice(0, 10);
-  const result = { stamp, madeUp, screenVersion: screen.version, names, ties, disputed, params: { from: o.from, to: o.to, deciles: D, cost, holdDays: HOLD_DAYS, nameMatches: o.nameMatches, robustness: o.robustness, closeAtEnd: !!o.closeAtEnd, bars: { ddRatio: DD_RATIO, episodeFall: EPISODE_FALL, episodeShare: EPISODE_SHARE, returnSlack: RETURN_SLACK } },
+  const result = { stamp, madeUp, screenVersion: screen.version, names, ties, disputed, params: { from: o.from, to: o.to, deciles: D, cost, holdDays: HOLD_DAYS, nameMatches: o.nameMatches, robustness: o.robustness, closeAtEnd: !!o.closeAtEnd, shareCount: mode, bars: { ddRatio: DD_RATIO, episodeFall: EPISODE_FALL, episodeShare: EPISODE_SHARE, returnSlack: RETURN_SLACK } },
     store: { from: dates[0], to: dates[N - 1], series: P.sym.size, fileEnd: depFile.fileEnd || null, loaded: meta.asOf || null }, verdict, robust,
     row1: strip(row1), row2: strip(row2), survivors: { main: strip(surv1), pessimistic: strip(surv2) }, robustness: robustness.map(r => ({ threshold: r.threshold, base: r.base, value: r.value, main: slim(r.main), pessimistic: slim(r.pessimistic) })),
-    sectorMix: { top: mixTop, bench: mixBench }, closed: { bench: closedAgg('bench'), top: closedAgg('top') }, closedHow: whyAgg, closedAtEnd, seconds: Math.round((Date.now() - t0) / 1000) };
-  const detail = { stamp, note: 'Members and close-outs by cohort — names Sharadar tickers beside figures derived from its prices: this file stays beside the store and out of the repository.',
+    sectorMix: { top: mixTop, bench: mixBench }, closed: { bench: closedAgg('bench'), top: closedAgg('top') }, closedHow: whyAgg, closedAtEnd, shareCount: mode === 'reported' ? null : { mode, decides: BRING ? 'corrected' : 'reported', convention, check: shareCheck ? Object.assign({}, shareCheck, { detail: undefined }) : null, other: otherCount }, seconds: Math.round((Date.now() - t0) / 1000) };
+  const detail = { stamp, shareCount: shareCheck ? shareCheck.detail : undefined, note: 'Members and close-outs by cohort — names Sharadar tickers beside figures derived from its prices: this file stays beside the store and out of the repository.',
     cohorts: row1.cohorts.map(c => ({ date: c.date, exit: c.exit, top: c.rows.filter(PICK.top).map(r => r.series), control: c.rows.filter(PICK.control).map(r => r.series), quality: c.rows.filter(PICK.quality).map(r => r.series), bottom: c.rows.filter(PICK.bottom).map(r => r.series), benchmark: c.rows.map(r => r.series), band: c.rows.length,
       closed: c.rows.map(r => ({ r, p: pathOf(r.series, pos.get(c.date), exitOf(c.date), r.cik) })).filter(x => x.p && x.p.kc >= 0).map(x => ({ series: x.r.series, cik: x.r.cik, decile: x.r.decile, kind: x.p.kind, haircut: x.p.haircut, on: dates[pos.get(c.date) + x.p.kc], at: +x.p.a[x.p.kc].toFixed(4), why: x.p.why })) })) };
   return { result, detail, lines: reportLines(result, { M, screen, universe, departed: departed.length }) };
@@ -346,12 +371,29 @@ const strip = r => ({ markDates: r.markDates, curves: Object.fromEntries(Object.
 /* ---------- the report ---------- */
 const f = (x, d = 1) => (x == null || !isFinite(x) ? '—' : (x * 100).toFixed(d) + '%'); const sg = (x, d = 1) => (x == null || !isFinite(x) ? '—' : (x >= 0 ? '+' : '') + (x * 100).toFixed(d) + '%');
 const pp = (x, d = 1) => (x == null || !isFinite(x) ? '—' : (x >= 0 ? '+' : '') + (x * 100).toFixed(d) + ' pts'); const n2 = x => (x == null || !isFinite(x) ? '—' : x.toFixed(2)); const nf = x => Number(x).toLocaleString('en-US'); const yn = p => (p === true ? 'yes' : p === false ? '**no**' : '**not testable**');
+/** README, D0b: the share-count measure, written into the report ahead of the verdict and the returns. Counts only. */
+export function shareCountLines(S) {
+  const L = []; const K = S.check, c = S.convention; const name = w => (w === 'corrected' ? 'count brought up to the date' : 'report\'s own count'); const tri = x => `${nf(x.corrected)} / ${nf(x.own)} / ${nf(x.tie)}`;
+  const fault = 'A market value is the close × a share count. After a split dated later than the annual report, the report\'s own count is stale by the split\'s ratio; the count brought up to the date by the splits on file is not — unless the report\'s count already held the split, or the split record is itself wrong, and then it counts the split twice.';
+  if (!K) { L.push(`## Which share count — the ${name(S.decides)}, as asked for`, '', `${fault} This run was asked for the ${name(S.decides)} (\`--share-count ${S.mode}\`); nothing was measured. Rows 1 and 2 with the other count are beside the rows further down and decide nothing.`, ''); }
+  else {
+    L.push(`## Which share count — measured before any return was computed`, '', `${fault} So neither is assumed (earlier-years file, addendum 2, 27 Dec 2026). For every company-cohort in which the two give a different market value — a company the screen could have held that day, with a split on file between its report and the date — each count is set against an independent one: ${K.usedFileValue ? 'the file\'s own market value where it has one, otherwise ' : ''}the share count of the first annual report filed after the cohort's date. Later information audits a figure here; it chooses no holding.`, '',
+      `| | company-cohorts |`, `|---|---:|`, `| the two market values differ | ${nf(K.cases)} |`, `| — of them in the benchmark under either count | ${nf(K.inBand.cases)} |`, `| judged | ${nf(K.judged)} |`, `| **the count brought up to the date is the closer** | **${nf(K.corrected)}** |`, `| **the report's own count is the closer** | **${nf(K.own)}** |`, `| level | ${nf(K.tie)} |`,
+      `| not judged — no later annual report with a count | ${nf(K.notJudged.noNext)} |`, `| not judged — another split on file before the next report | ${nf(K.notJudged.furtherSplit)} |`, `| not judged — the report gives no share count | ${nf(K.notJudged.noCount)} |`, '',
+      `**The ${name(S.decides)} decides this run** — ${K.why === 'measured' ? 'it is the closer in more of the judged company-cohorts' : K.why === 'level' ? 'the judged company-cohorts are level, so the corrected count stands as decided on 27 Dec 2026' : 'nothing could be judged, so the corrected count stands as decided on 27 Dec 2026'}. Rows 1 and 2 with the ${name(S.other ? S.other.which : S.decides === 'corrected' ? 'reported' : 'corrected')} are beside the rows further down and decide nothing.`, '',
+      `Beside this count, deciding nothing (corrected closer / the report's own closer / level): one judgment per company and report, ${tri(K.perReport)}; the company-cohorts in the benchmark under either count, ${tri(K.inBand)}; the cases with another split before the next report, judged with that report's count brought back by it, ${tri(K.further)} — they are left out of the count that decides because the yardstick would lean on the split file that is on trial.`, '');
+    const ORDER = ['forward splits', 'reverse splits', 'under 10%', '10% to two for one', 'two for one or more']; const tbl = (title, group) => { const rows = Object.keys(K.by[group]).sort((x, y) => ORDER.indexOf(x) - ORDER.indexOf(y)); if (!rows.length) return; L.push(`| ${title} | corrected closer | the report's own closer |`, '|---|---:|---:|'); for (const k of rows) L.push(`| ${k} | ${nf(K.by[group][k].corrected)} | ${nf(K.by[group][k].own)} |`); L.push(''); };
+    tbl('direction of the split', 'direction'); tbl('size of the split', 'size'); tbl('judged against', 'how'); }
+  if (c) L.push(`Which way a split's value runs was read off the prices, not assumed: ${nf(c.tally.direct)} splits say the share count is multiplied by the value, ${nf(c.tally.inverse)} say divided; ${nf(c.tally.neither)} fit neither, ${nf(c.tally.small)} were too small to tell from a day's move, ${nf(c.tally.noPrice)} had no price on the day. Used: **${c.used === 'direct' ? 'multiplied' : 'divided'}**${c.forced ? ' (given on the command line)' : ''}.`, '');
+  return L;
+}
 export function reportLines(R, ctx) {
   const L = []; const { row1, row2 } = R; const t1 = row1.tests.top, t2 = row2.tests.top; const cs = row1.cohorts; const D = R.params.deciles;
   const avg = k => Math.round(mean(cs.map(c => c.n[k])));
   L.push(`# The compounder's third hypothesis, tested — ${R.stamp}${R.madeUp ? ' — MADE-UP FILES, NOT A RESULT' : ''}`, '');
   if (R.madeUp) L.push(`> **This run is a trial of the script on made-up prices.** The store it read was not written from Sharadar's files (or \`--made-up\` was passed), so every figure below is arithmetic on invented numbers and says nothing about the screen. The verdict is read only from a run on the real store, from home.`, '');
   L.push(`Screen v${R.screenVersion}, frozen, on ${cs.length} quarterly cohorts, ${cs[0].date} → ${cs[cs.length - 1].date}, each held twelve months (last exit ${cs[cs.length - 1].exit}). The claim, the benchmark, the three conditions, the rows and the delisting convention are those of \`reports/compounder-hypothesis-3-2026-11-23.md\`, final before any price of a departed company was loaded; nothing here was chosen after a result was seen. Universe: every filer with five fiscal years filed and a 10-K in the previous 15 months — ${nf(ctx.universe.screenable || ctx.universe.companies.length)} store companies and the ${nf(ctx.departed)} that have left — priced from the survivor-complete store (${R.store.from} → ${R.store.to}), inside the $${ctx.M.marketCap.min}M–$${nf(ctx.M.marketCap.max)}M band on the date and above the $${ctx.M.minAvgDailyDollarVolume}M-a-day floor: ${nf(avg('bench'))} companies a cohort on average, held equal-weight, are the benchmark; the top decile is ${nf(avg('top'))}. Costs: ${(R.params.cost * 1e4).toFixed(0)} basis points a side, on every portfolio alike. **Research aid, not investment advice.** No ticker, name or price of any share is in this report.`, '');
+  if (R.shareCount) L.push(...shareCountLines(R.shareCount));
   L.push(`## Verdict: ${R.verdict}${R.verdict === 'PASS' ? ' — on the three conditions, both rows and the shifts; the four readings below are read before it stands' : ''}`, '',
     `| condition (bars fixed on 23 Nov 2026) | row 1 — the convention as written | pass | row 2 — every delisting that is not an acquisition a total loss | pass |`, `|---|---|---|---|---|`,
     `| **1 Drawdown** — the top decile's largest fall is no more than ${f(DD_RATIO, 0)} of the benchmark's | ${f(t1.c1.top)} against ${f(t1.c1.bench)}: ${t1.c1.ratio == null ? '—' : n2(t1.c1.ratio)} | ${yn(t1.c1.pass)} | ${f(t2.c1.top)} against ${f(t2.c1.bench)}: ${t2.c1.ratio == null ? '—' : n2(t2.c1.ratio)} | ${yn(t2.c1.pass)} |`,
@@ -369,6 +411,10 @@ export function reportLines(R, ctx) {
   L.push('');
   if (R.params.robustness) { L.push(`## Row 3 — every enabled threshold ±20%, one at a time`, '', `The benchmark does not move with a threshold; only the top decile does. (The ROCE level is the rank in v0.3 and its threshold only draws the quality list, so shifting it leaves the top decile where it was.)`, '', `| threshold | as written | shifted to | drawdown ratio | episodes | Sharpe, top − benchmark | return, top − benchmark | row 1 — this is row 3 | row 2, for information |`, `|---|---|---|---|---|---|---|---|---|`);
     for (const r of R.robustness) L.push(`| ${r.threshold} | ${r.base} | ${r.value} | ${r.main.c1.ratio == null ? '—' : n2(r.main.c1.ratio)} | ${r.main.c2.won} of ${r.main.c2.n} | ${r.main.c3.sharpeTop == null || r.main.c3.sharpeBench == null ? '—' : (r.main.c3.sharpeTop - r.main.c3.sharpeBench >= 0 ? '+' : '') + (r.main.c3.sharpeTop - r.main.c3.sharpeBench).toFixed(2)} | ${pp(r.main.c3.gap)} | ${yn(r.main.pass)} | ${yn(r.pessimistic.pass)} |`); L.push(''); }
+  if (R.shareCount && R.shareCount.other) { const o = R.shareCount.other, m = o.main, z = o.pessimistic; const sh = t => (t.c3.sharpeTop == null || t.c3.sharpeBench == null ? '—' : (t.c3.sharpeTop - t.c3.sharpeBench >= 0 ? '+' : '') + (t.c3.sharpeTop - t.c3.sharpeBench).toFixed(2)); const own = o.which === 'reported';
+    L.push(`## Beside the rows — the other share count`, '', `Rows 1 and 2 again with ${own ? 'the annual report\'s own share count, not brought up for splits — the arithmetic of the test of 26 Dec 2026' : 'the share count brought up to the date by the splits on file'}: ${nf(o.holdings.bench)} benchmark holdings and ${nf(o.holdings.top)} in the top decile, against ${nf(cs.reduce((p, c) => p + c.n.bench, 0))} and ${nf(cs.reduce((p, c) => p + c.n.top, 0))} above. The band, the deciles and the benchmark are redrawn with it. This decides nothing (earlier-years file, addendum 2).`, '',
+      `| | top decile, a year | benchmark, a year | drawdown ratio | episodes | Sharpe, top − benchmark | return, top − benchmark | passes |`, `|---|---|---|---|---|---|---|---|`,
+      `| row 1 with it | ${sg(o.stats.main.top && o.stats.main.top.cagr)} | ${sg(o.stats.main.bench && o.stats.main.bench.cagr)} | ${m.c1.ratio == null ? '—' : n2(m.c1.ratio)} | ${m.c2.won} of ${m.c2.n} | ${sh(m)} | ${pp(m.c3.gap)} | ${yn(m.pass)} |`, `| row 2 with it | ${sg(o.stats.pessimistic.top && o.stats.pessimistic.top.cagr)} | ${sg(o.stats.pessimistic.bench && o.stats.pessimistic.bench.cagr)} | ${z.c1.ratio == null ? '—' : n2(z.c1.ratio)} | ${z.c2.won} of ${z.c2.n} | ${sh(z)} | ${pp(z.c3.gap)} | ${yn(z.pass)} |`, ''); }
   if (R.disputed) { const d = R.disputed, m = d.main, z = d.pessimistic; const sh = t => (t.c3.sharpeTop == null || t.c3.sharpeBench == null ? '—' : (t.c3.sharpeTop - t.c3.sharpeBench >= 0 ? '+' : '') + (t.c3.sharpeTop - t.c3.sharpeBench).toFixed(2));
     L.push(`## Beside the rows — without the prices the two sources dispute`, '', `Rows 1 and 2 again with ${nf(d.companies)} companies' holdings taken out of every portfolio and of the benchmark: the ones the cross-check left apart from the Yahoo store with no split, dividend or other action of Sharadar's to explain it (the list of ${d.listStamp || 'no date'}, beside the store). On row 1 they are ${nf(d.heldBench)} of the benchmark's company-cohorts and ${nf(d.heldTop)} of the top decile's. The deciles are not redrawn. This decides nothing; it says whether the verdict leans on a price that could not be confirmed.`, '',
       `| | drawdown ratio | episodes | Sharpe, top − benchmark | return, top − benchmark | passes |`, `|---|---|---|---|---|---|`,
@@ -415,7 +461,9 @@ export async function main(argv) {
   const arg = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d; }; const flag = k => argv.includes('--' + k);
   const data = arg('data', path.join(ROOT, 'compounder', 'data', 'us')); const storeDir = arg('store', path.join(data, 'sharadar', 'store'));
   const o = { data, store: storeDir, screen: arg('screen', path.join(ROOT, 'compounder', 'screen-v0.3.json')), from: arg('from', '2015-01-01'), to: arg('to', '2025-10-31'), deciles: Number(arg('deciles', 10)), cost: Number(arg('cost', COST)),
-    robustness: !flag('no-robustness'), nameMatches: !flag('no-name-matches'), madeUp: flag('made-up'), vetted: arg('vetted', null), closeAtEnd: flag('close-at-end') };
+    robustness: !flag('no-robustness'), nameMatches: !flag('no-name-matches'), madeUp: flag('made-up'), vetted: arg('vetted', null), closeAtEnd: flag('close-at-end'), shareCount: arg('share-count', 'reported'), convention: arg('convention', null), stamp: arg('stamp', null) };
+  if (o.shareCount !== 'reported') { const af = arg('actions', null); if (!af) { console.error(`--share-count ${o.shareCount} needs --actions FILE: Sharadar's actions download (the .zip as downloaded, or .csv)`); process.exit(2); }
+    try { const SC = await import('./compounder-splitcount.mjs'); o.splits = (await SC.readSplits(af)).by; } catch (e) { console.error(e.message); process.exit(2); } }
   let out; try { out = await run(o); } catch (e) { console.error(e.message); process.exit(2); }
   const OUT = arg('out', path.join(ROOT, 'reports')); await fs.mkdir(OUT, { recursive: true }); const name = `compounder-backtest-us-h3-${out.result.stamp}${out.result.madeUp ? '-made-up' : ''}`;
   await fs.writeFile(path.join(OUT, name + '.md'), out.lines.join('\n') + '\n'); await fs.writeFile(path.join(OUT, name + '.json'), JSON.stringify(out.result, null, 1));
