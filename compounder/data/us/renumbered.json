@@ -1,0 +1,9 @@
+{
+ "asOf": "2026-12-29",
+ "note": "Companies that carry on under a new SEC number: a new holding company, a change of domicile, a merger in which the old company's holders are given the new company's shares one for one. Entered by hand, each read on EDGAR first (README, C4f — the owner's decision of 29 Dec 2026). The weekly screen's ticker guard leaves such a company in; when the universe is next built from SEC's list, the new number takes the old number's annual form and carries its fiscal years as first reported; the paper record follows a holding under the new number.",
+ "rule": "An entry is made only where the filing says that each share of the old company became exactly one share of the new one and nothing else was given for it, and that the new company is the successor issuer under the same symbol. Where the new company bought another business the same day, it is entered all the same — a company that buys another is still that company — and the entry says so. A company whose holders were given anything other than one share for one is not entered: it was bought, and the guard takes it out.",
+ "companies": [
+  { "cik": 96021, "to": 2134688, "ticker": "SYY", "name": "SYSCO CORP", "newName": "Sysco Holdings Corp", "since": "2026-12-16", "read": "2026-12-29",
+    "source": "EDGAR, Form 8-K12B of Sysco Holdings Corporation filed 16 Dec 2026, accession 0001104659-26-137625: each share of Sysco Corporation common stock was converted into the right to receive one share of Sysco Holdings common stock; Sysco Holdings is the successor issuer under Rule 12g-3(a), files under SEC number 2134688, and trades on the NYSE under the same symbol, SYY. The same agreement brought JRD Unico, Inc. into the new company that day, so the figures it reports from then on include that purchase." }
+ ]
+}
