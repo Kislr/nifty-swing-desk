@@ -265,6 +265,8 @@ export async function main(argv = []) {
   // a company that carries on under a new SEC number (a re-registration, a new holding company) is the same share: entered by hand in
   // departures.json as { cik, kind: 'renumbered', to: <the new SEC number> }, it is followed under the new number and not ended
   const renumbered = new Map((((await readJson(path.join(pdir, 'departures.json'), { departures: [] })).departures) || []).filter(d => d && d.kind === 'renumbered' && d.to != null).map(d => [Number(d.cik), Number(d.to)]));
+  // and the store's own hand list of such companies (README, C4f — 29 Dec 2026), which the weekly screen reads too: one company is entered once
+  for (const c of ((await readJson(path.join(dir, 'renumbered.json'), { companies: [] })).companies) || []) if (c && c.cik != null && c.to != null && !renumbered.has(Number(c.cik))) renumbered.set(Number(c.cik), Number(c.to));
   const tickerNow = (cik, prefer) => { const l = maps.tickersOf.get(Number(cik)) || (renumbered.has(Number(cik)) ? maps.tickersOf.get(renumbered.get(Number(cik))) : null); return !l ? null : prefer && l.includes(prefer) ? prefer : l[0]; }; const ownerOf = t => (maps.ownerOf.has(t) ? maps.ownerOf.get(t) : null);
   const symbolsOf = cohort => [...new Set(cohort.rows.flatMap(r => [tickerNow(r.cik, r.ticker), r.ticker]).filter(Boolean))];
   console.log(`paper record: screen v${screen.version}; EDGAR store of ${factsAsOf}; prices to ${last}`);
