@@ -31,6 +31,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { departedInBand } from './compounder-sharadar-coverage.mjs';
 import { cohortDates } from './compounder-survivors-us.mjs';
+import { readRenumbered, annualOf } from './compounder-renumbered.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'compounder', 'data', 'us');
@@ -159,23 +160,26 @@ export async function buildUniverse() {
   for (const r of listed) { const c = byCik[r.cik] || (byCik[r.cik] = { cik: r.cik, name: r.name, tickers: [], exchange: r.exchange }); c.tickers.push(r.ticker); }
   const ciks = Object.keys(byCik).map(Number).sort((a, b) => a - b);
   console.log(`universe: ${rows.length} tickers on file, ${listed.length} on NYSE/Nasdaq, ${ciks.length} distinct filers`);
+  // a company that carries on under a new SEC number (README, C4f): until the new number files an annual report of its own, its form is the old number's
+  const tookOver = new Map((await readRenumbered(path.join(OUT, 'renumbered.json'))).map(c => [c.to, c.cik])); let inherited = 0;
   const out = []; let n = 0;
   for (const cik of ciks) {
     const s = await sec(`https://data.sec.gov/submissions/CIK${String(cik).padStart(10, '0')}.json`);
     n++; if (n % 250 === 0) console.log(`  submissions ${n}/${ciks.length}`);
     if (!s) continue;
     const forms = (s.filings && s.filings.recent && s.filings.recent.form) || [];
-    const annual = forms.find(f => /^(10-K|20-F|40-F)/.test(f)) || null;
+    let annual = forms.find(f => /^(10-K|20-F|40-F)/.test(f)) || null; let annualFrom = null;
+    if (!annual && tookOver.has(cik)) { const o = await sec(`https://data.sec.gov/submissions/CIK${String(tookOver.get(cik)).padStart(10, '0')}.json`); const a = annualOf(forms, (o && o.filings && o.filings.recent && o.filings.recent.form) || [], tookOver.get(cik)); annual = a.annual; annualFrom = a.from; if (annualFrom) inherited++; }
     const sic = Number(s.sic) || null;
     out.push({ cik, ticker: byCik[cik].tickers[0], tickers: byCik[cik].tickers, name: s.name || byCik[cik].name, exchange: byCik[cik].exchange,
       sic, sicDesc: s.sicDescription || null, fye: s.fiscalYearEnd || null, state: s.stateOfIncorporation || null, annualForm: annual ? annual.slice(0, 4) : null,
-      financial: sic != null && sic >= 6000 && sic <= 6799, domestic: annual ? /^10-K/.test(annual) : false });
+      financial: sic != null && sic >= 6000 && sic <= 6799, domestic: annual ? /^10-K/.test(annual) : false, ...(annualFrom ? { annualFrom } : {}) });
   }
   await fs.mkdir(OUT, { recursive: true });
   const doc = withDeparted({ asOf: new Date().toISOString().slice(0, 10), source: 'sec.gov company_tickers_exchange.json + data.sec.gov submissions', count: out.length,
     screenable: out.filter(c => c.domestic && !c.financial).length, companies: out }, await readSurvivors());   // the departed list is written again from survivors.json, so a rebuild does not drop it (15 Dec 2026)
   await fs.writeFile(path.join(OUT, 'universe.json'), JSON.stringify(doc));
-  console.log(`wrote universe.json: ${doc.count} filers, ${doc.screenable} screenable (10-K filers, non-financial)${doc.departed ? `; ${doc.departedCount} departed filers kept beside them` : ''}`);
+  console.log(`wrote universe.json: ${doc.count} filers, ${doc.screenable} screenable (10-K filers, non-financial)${doc.departed ? `; ${doc.departedCount} departed filers kept beside them` : ''}${inherited ? `; ${inherited} with the annual form of the SEC number it took over from (renumbered.json)` : ''}`);
   return doc;
 }
 
@@ -202,6 +206,13 @@ export async function buildFacts(universe, { limit, ciks, fresh, departed, get =
     if (Object.keys(fy).length) ok++;
     if (n % 100 === 0) { console.log(`  facts ${n}/${list.length} (${ok} with data, ${empty} none)`); for (const [s, d] of Object.entries(shards)) await fs.writeFile(path.join(dir, s + '.json'), JSON.stringify(d)); }
   }
+  // the old numbers on the hand list of renumbered companies (README, C4f): no longer in the universe, but their fiscal years are the history of a
+  // company that is — kept in the store, and pulled again where a fresh run or a first run has none. They have stopped filing, so one on file is left.
+  let kept = 0; if (!ciks && !limit) { const members = new Set(universe.companies.map(c => c.cik)); for (const e of await readRenumbered(path.join(OUT, 'renumbered.json'))) { if (members.has(e.cik) || !members.has(e.to)) continue; const shard = await load(shardOf(e.cik));
+      if (shard[e.cik] && Object.keys(shard[e.cik].fy || {}).length) { kept++; continue; }
+      const doc = await sec(`https://data.sec.gov/api/xbrl/companyfacts/CIK${String(e.cik).padStart(10, '0')}.json`); if (!doc) continue;
+      shard[e.cik] = { cik: e.cik, ticker: null, name: doc.entityName || e.name || null, renumberedTo: e.to, fetched: today, fy: extractFacts(doc) }; kept++; }
+    if (kept) console.log(`  ${kept} earlier SEC numbers of renumbered companies kept in the store (renumbered.json)`); }
   for (const [s, d] of Object.entries(shards)) await fs.writeFile(path.join(dir, s + '.json'), JSON.stringify(d));
   const meta = { asOf: today, companies: n, withData: ok, noXbrl: empty, fields: Object.fromEntries(Object.entries(FIELDS).map(([k, v]) => [k, v.tags])), pointInTime: 'v/filed = earliest 10-K reporting the period; r = latest differing restatement' };
   await fs.writeFile(path.join(OUT, 'facts.meta.json'), JSON.stringify(meta, null, 2));
