@@ -8,7 +8,9 @@
  * 2026-12-27.md), and the price store of the earlier window carries the index beside its prices. The repository's own price store has
  * the index from 2014 on; this fetches the years before, once. An index level is public and is committed, as the later years are.
  * It refuses to write a series with a hole in it: fewer than 240 trading days in a whole year, or more than 7 calendar days between
- * two closes. Where the new series and the store overlap, the two are set against each other and the largest difference is printed. */
+ * two closes. Where the new series and the store overlap, the two are set against each other and the largest difference is printed.
+ * The span is asked by its days, twelve before the first and ten after the last: asked as "max", Yahoo answers in bars of three months
+ * (the first run, 29 Dec 2026, was refused for that). An answer that is not in days is refused by name. */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +42,9 @@ export function overlap(doc, yearFile) {
 export async function main(argv = [], { chartFn = chart, readYearFn = readYear } = {}) {
   const arg = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
   const from = arg('from', FROM), to = arg('to', TO), out = arg('out', path.join(ROOT, 'compounder', 'data', 'us', 'index-early.json'));
-  const got = await chartFn(INDEX, 'max'); if (got.error) throw new Error(`the index was not read: ${got.error}`);
+  const shift = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const got = await chartFn(INDEX, { from: shift(from, -12), to: shift(to, 10) }); if (got.error) throw new Error(`the index was not read: ${got.error}`);
+  if (got.meta && got.meta.granularity && got.meta.granularity !== '1d') throw new Error(`the answer is in bars of ${got.meta.granularity}, not of a day; nothing written`);
   const doc = buildIndex(got.bars, { from, to });
   const seen = []; for (const y of Object.keys(doc.perYear)) { const yf = await readYearFn(y).catch(() => null); const o = overlap(doc, yf); if (o) seen.push({ year: y, ...o }); }
   doc.overlap = seen;

@@ -96,12 +96,20 @@ export function parseChart(json) {
     bars.push({ d: fmt.format(new Date(res.timestamp[i] * 1000)), o: o != null ? +(o * f).toFixed(4) : null, h: h != null ? +(h * f).toFixed(4) : null, l: l != null ? +(l * f).toFixed(4) : null, c: ac, v: v != null ? v : null, t: v != null ? +(ac * v / 1e6).toFixed(3) : null });
   }
   const splits = {}; const ev = res.events && res.events.splits; if (ev) for (const s of Object.values(ev)) splits[fmt.format(new Date(s.date * 1000))] = `${s.numerator}:${s.denominator}`;
-  return { bars, splits, meta: { currency: res.meta.currency, exchange: res.meta.exchangeName, type: res.meta.instrumentType } };
+  return { bars, splits, meta: { currency: res.meta.currency, exchange: res.meta.exchangeName, type: res.meta.instrumentType, granularity: res.meta.dataGranularity } };
+}
+
+/** The request for one symbol. `range` is Yahoo's own word ('10d', '6y') or two days { from, to } — the last day is not included.
+ *  A long span has to be asked by its days: for range=max Yahoo answers in bars of three months whatever interval is asked (seen 29 Dec 2026). */
+export function chartUrl(symbol, range) {
+  const secs = d => Date.parse(d + 'T00:00:00Z') / 1000;
+  const span = typeof range === 'string' ? `range=${range}` : `period1=${secs(range.from)}&period2=${secs(range.to)}`;
+  return `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol(symbol))}?${span}&interval=1d&events=div%2Csplit`;
 }
 
 let lastTick = 0; const RPS = Number(process.env.YAHOO_RPS || 6);
 export async function chart(symbol, range) {
-  const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol(symbol))}?range=${range}&interval=1d&events=div%2Csplit`;
+  const url = chartUrl(symbol, range);
   for (let t = 0; t < 4; t++) {
     const wait = lastTick + 1000 / RPS - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); lastTick = Date.now();
     const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json' } });
