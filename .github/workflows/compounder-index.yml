@@ -1,0 +1,32 @@
+name: Compounder US index, earlier years
+
+# README, D5: the Russell 2000's closes for 2002–2014, for the earlier-years run — the scaled size band and the price store of that
+# window. One request to Yahoo's chart API. Run by hand, once: Actions → Compounder US index, earlier years → Run workflow.
+# Commits compounder/data/us/index-early.json; it refuses to write a series with a hole in it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compounder-us
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Fetch the index
+        run: node scripts/compounder-index-us.mjs
+      - name: Commit the file
+        run: |
+          git config user.name "swing-desk-bot"
+          git config user.email "swing-desk-bot@users.noreply.github.com"
+          git add compounder/data/us/index-early.json
+          if git diff --cached --quiet; then echo "no changes"; else git commit -m "data: Russell 2000 closes 2002-2014 for the earlier-years run" && git pull --rebase origin main && git push; fi

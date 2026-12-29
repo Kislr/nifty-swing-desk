@@ -276,7 +276,7 @@ export function closingEvents(s, acts, { fileEnd, tolerance = TOLERANCE_DAYS } =
 /* ---------- the price pass ---------- */
 /** Streams the stocks file once, keeps the rows of `want` (a Set of tickers) dated `from` or later, and appends them to one temporary
  *  file per year under tmpDir. → { rows, kept, years, fileEnd, seen: Map ticker → {first, last, n} } */
-export async function splitPricesByYear(file, want, { from = '2013-01-01', tmpDir }) {
+export async function splitPricesByYear(file, want, { from = '2013-01-01', to = null, tmpDir }) {   // `to` (README, D2b): the last day kept, for a store of an earlier window; without it every day from `from` on, as before
   await fsp.mkdir(tmpDir, { recursive: true }); const outs = new Map(); const seen = new Map(); let head = null, col = null, rows = 0, kept = 0, fileEnd = '';
   const need = ['ticker', 'date', 'open', 'high', 'low', 'close', 'volume', 'closeadj', 'closeunadj'];
   for await (const lines of csvLineChunks(file)) {
@@ -284,7 +284,7 @@ export async function splitPricesByYear(file, want, { from = '2013-01-01', tmpDi
     if (!head) { head = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, '').toLowerCase()); const missing = need.filter(k => !head.includes(k)); if (missing.length) throw new Error(`this does not look like Sharadar's stocks table: no column ${missing.join(', ')} (columns found: ${head.join(', ')})`); col = need.map(k => head.indexOf(k)); i0 = 1; }
     for (let i = i0; i < lines.length; i++) { const line = lines[i]; if (!line) continue; rows++;
       const f = line.indexOf('"') >= 0 ? parseCsv(line)[0] : line.split(','); const date = f[col[1]]; if (date > fileEnd) fileEnd = date;
-      const t = f[col[0]]; if (date < from || !want.has(t)) continue; kept++;
+      const t = f[col[0]]; if (date < from || (to && date > to) || !want.has(t)) continue; kept++;
       const y = date.slice(0, 4); const row = [t, date, f[col[2]], f[col[3]], f[col[4]], f[col[5]], f[col[6]], f[col[7]], f[col[8]]].join(',');
       if (!buf.has(y)) buf.set(y, []); buf.get(y).push(row);
       const e = seen.get(t); if (!e) seen.set(t, { first: date, last: date, n: 1 }); else { if (date < e.first) e.first = date; if (date > e.last) e.last = date; e.n++; } }
