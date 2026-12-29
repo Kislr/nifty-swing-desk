@@ -182,3 +182,15 @@ Nothing else in this file changes.
 **Each choice in the table is the session's reading and the owner's to overrule before the load.** With this addendum the file is final.
 
 Nothing else in this file changes.
+
+## Addendum 9 — 29 Dec 2026: what building the adapter and the second price store left to say
+
+Addendum 8 called this file final. Building the adapter (`scripts/compounder-sharadar-adapter.mjs`; README, D3) and the price store of the window (`scripts/compounder-sharadar-early.mjs`; README, D2b) left five small rules to write down, each before any file is bought. **Each is the session's reading and the owner's to overrule before the load.**
+
+1. **How the load's share-count tally is read** (addendum 8, item 3). For each kind of count — the cover-page count and the weighted count — the load counts, among the reports with a split since, how many give the report's own figure and how many the report's own times the splits since. **The majority is the reading:** a count read as adjusted is brought back to the report's day by the splits on file; one read as the report's own is used as it stands. With nothing measured, the documentation's reading stands: the cover-page count adjusted, the weighted count the report's own. Where the majority is under nine in ten, the run's report says the reading is mixed, with the share; the measure of addendum 2 then audits it company-cohort by company-cohort, as it would anyway.
+2. **Which way a split's value runs** is read twice — from the prices, as in the count of 28 Dec, and from the same tally (times against divided). Where the two disagree, the run stops and says so.
+3. **A company is known by Sharadar's permanent number**, which stands where the SEC number stood, and is tied to its prices by Sharadar's ticker. A company with no such number, or a second company under a number already taken, is left out and counted.
+4. **A depositary receipt of other than one share** is a foreign-domiciled company whose share factor is other than 1 in any year on file: left out, counted. A domestic company with a share factor other than 1 — a share class with a different share of earnings — is kept, and its count for market value is the cover-page count times the factor, as the field table says.
+5. **The price store of the window is open:** every series of common stock, the plain or the primary class, domestic or foreign-domiciled, SIC outside 6000–6799 — the rule the fundamentals store keeps its companies by, on the same tickers table — with a price day from 1 Jul 2002 (half a year before the first cohort, for the turnover floor) to 31 Dec 2014 (the last holding ends 1 Oct 2014). It does not ask whose a series is. A company the fundamentals store keeps that has no series there cannot be in a cohort; how many there are is counted at the load and said before any return.
+
+Nothing else in this file changes.
