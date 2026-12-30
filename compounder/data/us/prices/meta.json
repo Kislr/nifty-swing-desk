@@ -1,9 +1,9 @@
 {
-  "asOf": "2026-12-29",
+  "asOf": "2026-12-30",
   "source": "Yahoo Finance chart API (adjusted closes)",
   "index": "^RUT",
-  "symbols": 3108,
-  "missing": 44,
+  "symbols": 3106,
+  "missing": 46,
   "errors": 0,
   "years": [
     "2014",
@@ -21,8 +21,8 @@
     "2026"
   ],
   "adjusted": 92,
-  "restatedToday": 10,
-  "lastDate": "2026-12-28",
+  "restatedToday": 0,
+  "lastDate": "2026-12-29",
   "missingList": [
     "NATH",
     "VAL",
@@ -43,6 +43,7 @@
     "LAB",
     "CCO",
     "SSTI",
+    "RPID",
     "PCRX",
     "ROKU",
     "KPTI",
@@ -54,6 +55,7 @@
     "ACVA",
     "NXTC",
     "ATKR",
+    "INM",
     "ACA",
     "UTZ",
     "BEATW",
