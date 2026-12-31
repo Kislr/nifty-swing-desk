@@ -1,5 +1,5 @@
 {
- "asOf": "2026-12-29",
+ "asOf": "2026-12-31",
  "rule": "for every bar before exDate: price ÷ factor, volume × factor (engine.applyAdjustments); an entry with dropBefore: the bars before exDate are another company's and are left out; the year files stay as written",
  "symbols": {
   "ACH": [
@@ -495,6 +495,15 @@
     "source": "store check of 2026-12-28: split 1:10 on 2026-11-06"
    }
   ],
+  "ONCY": [
+   {
+    "apply": true,
+    "exDate": "2026-12-16",
+    "factor": 0.025,
+    "seen": "2026-12-31",
+    "source": "the daily run: 9 days on file differed from the fresh ones by this ratio; split 1:40 on 2026-12-30"
+   }
+  ],
   "OPTT": [
    {
     "apply": true,
@@ -607,6 +616,15 @@
     "factor": 0.02,
     "seen": "2026-12-28",
     "source": "store check of 2026-12-28: split 1:50 on 2026-12-21"
+   }
+  ],
+  "RENX": [
+   {
+    "apply": true,
+    "exDate": "2026-12-16",
+    "factor": 0.166667,
+    "seen": "2026-12-31",
+    "source": "the daily run: 9 days on file differed from the fresh ones by this ratio; split 1:6 on 2026-12-30"
    }
   ],
   "RIME": [
